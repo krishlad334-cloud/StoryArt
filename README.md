@@ -1,0 +1,148 @@
+# STORY ART — Every Frame Tells a Story
+
+A full-stack E-commerce and Seven Days Live Art Auction platform built with **Next.js (App Router + TypeScript)**, **Node.js + Express.js (TypeScript)**, **MongoDB Atlas + Mongoose**, **Socket.IO**, **BullMQ + Redis**, **Razorpay**, **Shiprocket**, and **Cloudinary**.
+
+---
+
+## 1. Monorepo Architecture
+
+```text
+STORY-ART/
+├── frontend/          # Next.js 15 App Router + TypeScript + Tailwind CSS + Framer Motion + GSAP
+├── backend/           # Express.js + TypeScript + Mongoose + Socket.IO + BullMQ REST API
+├── docs/
+│   ├── architecture.md
+│   ├── database-schema.md
+│   └── api-documentation.md
+├── package.json       # Workspace orchestration scripts
+└── README.md
+```
+
+---
+
+## 2. Official Brand Palette & Design Tokens
+
+| Role | Name | Hex |
+|---|---|---|
+| Main Background | Warm Ivory | `#F8F4EC` |
+| Primary Accent | Soft Terracotta | `#D8A878` |
+| Secondary Accent / Success | Sage Green | `#A8B5A0` |
+| Cards & Secondary Sections | Champagne Beige | `#E8D8C5` |
+| Typography & Primary CTA | Warm Brown | `#675548` |
+| Elevated Surfaces & Product Cards | Pure White | `#FFFFFF` |
+
+Typography: **Cormorant Garamond** (editorial headings) paired with **Manrope** (UI, commerce & admin).
+
+---
+
+## 3. Prerequisites
+
+- **Node.js** v20+ (tested on v24.x) & **npm** v10+
+- **MongoDB Atlas** cluster URI (or local MongoDB Community Server)
+- **Redis** instance (optional locally — the backend automatically activates an in-process queue fallback when Redis is unavailable, and connects to BullMQ when `REDIS_URL` is configured)
+
+---
+
+## 4. Environment Configuration
+
+Copy the `.env.example` templates before starting:
+
+```bash
+# Backend
+cp backend/.env.example backend/.env
+
+# Frontend
+cp frontend/.env.example frontend/.env.local
+```
+
+### Third-Party Services Setup
+1. **MongoDB Atlas**: Create a free/dedicated M0+ cluster, allow your server IP / `0.0.0.0/0`, and set `MONGODB_URI` in `backend/.env`.
+2. **Cloudinary**: Create an API key/secret in Cloudinary Console and set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`. (When unset in local development, image uploads store safely under `backend/uploads/`.)
+3. **Razorpay (India)**: Obtain Test/Live keys (`rzp_test_...`) and webhook secret from Razorpay Dashboard. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` in `backend/.env` and `NEXT_PUBLIC_RAZORPAY_KEY_ID` in `frontend/.env.local`. Configure webhook URL to `https://<your-backend>/api/v1/payments/webhook`.
+4. **Shiprocket**: Configure `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD`, `SHIPROCKET_WEBHOOK_TOKEN`, `SHIPROCKET_PICKUP_LOCATION` for automated pan-India courier creation & tracking webhooks (`POST /api/v1/webhooks/shiprocket`). Manual courier/AWB tracking updates remain available in Admin Shipping when unconfigured.
+5. **Email Provider**: Configure either `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` or `EMAIL_PROVIDER=smtp` + `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`.
+6. **Redis**: Set `REDIS_URL` (e.g., Upstash or Render Redis) for distributed BullMQ scheduled auction & reservation expiration workers.
+
+---
+
+## 5. Development & Database Initialization
+
+Install dependencies:
+```bash
+npm --prefix backend install
+npm --prefix frontend install
+```
+
+Seed the database (categories, 12 curated artworks, digital master files, live & upcoming 7-day auctions, coupons, dynamic homepage sections, admin & collector accounts):
+```bash
+npm run seed
+```
+
+Create or reset a Super Admin account explicitly:
+```bash
+npm --prefix backend run create-admin
+```
+
+### Demo Accounts (from `npm run seed`)
+- **Super Admin**: `admin@storyart.gallery` / `StoryArtAdmin!2026`
+- **Product Manager**: `curator@storyart.gallery` / `StoryArtAdmin!2026`
+- **Collector 1**: `collector@storyart.gallery` / `Collector!2026`
+- **Collector 2**: `ananya@storyart.gallery` / `Collector!2026`
+
+Start development servers (single command from root, or two separate terminals):
+```bash
+# Start both backend & frontend together
+npm run dev
+
+# Or run separately:
+npm run dev:backend
+npm run dev:frontend
+```
+- Frontend: `http://localhost:3000`
+- Backend API: `http://localhost:5000/api/v1/health`
+
+---
+
+## 6. Production Build Commands
+
+```bash
+npm run build:backend
+npm run build:frontend
+```
+
+---
+
+## 7. Testing & Quality Assurance
+
+Run backend TypeScript verification & Vitest + Supertest integration suite (uses `mongodb-memory-server`):
+```bash
+npm run typecheck:backend
+npm run test:backend
+```
+
+Run frontend TypeScript check & Vitest unit tests:
+```bash
+npm run typecheck:frontend
+npm run test:frontend
+```
+
+Run Playwright E2E & responsive checks (320px–1920px):
+```bash
+npm --prefix frontend run test:e2e
+```
+
+---
+
+## 8. Deployment Guide
+
+### Backend on Render
+1. Create a new **Web Service** on Render pointing to the `backend` root directory.
+2. Build Command: `npm install && npm run build`
+3. Start Command: `npm start`
+4. Add all environment variables from `backend/.env.example` (set `NODE_ENV=production`, `CORS_ORIGINS=https://your-vercel-domain.vercel.app`, `FRONTEND_URL=https://your-vercel-domain.vercel.app`, `APP_URL=https://your-render-service.onrender.com`).
+
+### Frontend on Vercel
+1. Import the GitHub repository in Vercel and set **Root Directory** to `frontend`.
+2. Build Command: `npm run build`
+3. Set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SOCKET_URL`, `NEXT_PUBLIC_BACKEND_ORIGIN`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_RAZORPAY_KEY_ID`.
+# StoryArt
