@@ -17,6 +17,7 @@ test.describe('STORY ART Full-Stack E2E & Responsive Verification', () => {
     await page.getByRole('button', { name: /Preview Champagne Brass frame/i }).click();
     await expect(page.getByText('Champagne Brass').first()).toBeVisible();
     await expect(page.getByText(/Best-Selling Frames/i)).toBeVisible();
+    await expect(page.getByRole('link', { name: /Admin Login/i })).toBeVisible();
     await assertNoOverflow(page);
 
     await page.goto('/landing');
