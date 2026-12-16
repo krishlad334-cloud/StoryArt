@@ -298,13 +298,37 @@ export interface DownloadGrantRecord {
   secureDownloadUrl: string | null;
 }
 
+export interface HomepageSectionContent {
+  items?: Array<{ title: string; description: string; image: string; href: string }>;
+  highlights?: string[];
+  pillars?: Array<{ title: string; description: string }>;
+  quotes?: Array<{ quote: string; author: string; location: string }>;
+  images?: Array<{ src: string; caption: string }>;
+  eyebrow?: string;
+  heroImage?: string;
+  heroCaption?: string;
+  primaryCtaLink?: string;
+  primaryCtaLabel?: string;
+  ctaLink?: string;
+  ctaLabel?: string;
+  secondaryCtaLink?: string;
+  secondaryCtaLabel?: string;
+  highlightImage?: string;
+  image?: string;
+  placeholder?: string;
+  buttonLabel?: string;
+  text?: string;
+  badgeText?: string;
+  [key: string]: unknown;
+}
+
 export interface HomepageSection {
   _id: string;
   sectionKey: string;
   sectionType: string;
   title: string;
   subtitle?: string;
-  content: Record<string, any>;
+  content: HomepageSectionContent;
   displayOrder: number;
   isVisible: boolean;
 }

@@ -3,6 +3,14 @@ import fs from 'fs/promises';
 import path from 'path';
 import crypto from 'crypto';
 import { env, integrationStatus } from '../config/env';
+import { MediaAsset } from '../models/MediaAsset';
+
+const EXT_TO_MIME: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+};
 
 if (integrationStatus.cloudinaryConfigured) {
   cloudinary.config({
@@ -60,6 +68,16 @@ export const uploadPublicImage = async (
   await fs.writeFile(fullPath, fileBuffer);
 
   const relativePath = `/uploads/${safeSubdir}/${fileName}`.replace(/\\/g, '/');
+
+  if (fileBuffer.length <= 10 * 1024 * 1024) {
+    await MediaAsset.create({
+      relativePath,
+      mimeType: EXT_TO_MIME[ext] || 'image/jpeg',
+      sizeBytes: fileBuffer.length,
+      data: fileBuffer,
+    });
+  }
+
   return {
     url: `${env.appUrl}${relativePath}`,
     publicId: relativePath,
@@ -76,5 +94,6 @@ export const deleteUploadedImage = async (publicId: string): Promise<void> => {
   if (publicId.startsWith('/uploads/')) {
     const localPath = path.resolve(process.cwd(), publicId.replace(/^\/+/, ''));
     await fs.unlink(localPath).catch(() => undefined);
+    await MediaAsset.deleteOne({ relativePath: publicId }).catch(() => undefined);
   }
 };

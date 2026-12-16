@@ -1,0 +1,89 @@
+import { z } from 'zod';
+
+export const customFrameConfigSchema = z.object({
+  frameDesign: z.string().trim().min(1),
+  size: z.string().trim().min(1),
+  material: z.string().trim().min(1),
+  frameColor: z.string().trim().min(1),
+  matOption: z.string().trim().min(1),
+  uploadedImageUrl: z.string().optional(),
+  uploadedImageFilename: z.string().optional(),
+  previewSummary: z.string().optional(),
+});
+
+export const addCartItemSchema = z.object({
+  productId: z.string().min(1),
+  variantId: z.string().optional(),
+  quantity: z.number().int().min(1).max(20).default(1),
+  customConfig: customFrameConfigSchema.optional(),
+});
+
+export const updateCartItemSchema = z.object({
+  quantity: z.number().int().min(1).max(20).optional(),
+  variantId: z.string().optional(),
+});
+
+export const addressInputSchema = z.object({
+  fullName: z.string().trim().min(2).max(100),
+  phone: z.string().trim().min(8).max(20),
+  email: z
+    .string()
+    .trim()
+    .email()
+    .optional()
+    .or(z.literal(''))
+    .transform((v) => (v === '' ? undefined : v)),
+  line1: z.string().trim().min(3).max(200),
+  line2: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .or(z.literal(''))
+    .transform((v) => (v === '' ? undefined : v)),
+  city: z.string().trim().min(2).max(80),
+  state: z.string().trim().min(2).max(80),
+  postalCode: z.string().trim().min(4).max(15),
+  country: z.string().trim().default('India'),
+});
+
+export const createOrderSchema = z.object({
+  guestEmail: z.string().trim().email().optional(),
+  guestPhone: z.string().trim().min(8).max(20).optional(),
+  shippingAddress: addressInputSchema.optional(),
+  billingAddress: addressInputSchema.optional(),
+  shippingMethod: z.enum(['standard', 'express', 'digital_instant']).default('standard'),
+  paymentMethod: z.enum(['razorpay', 'cod']),
+  couponCode: z.string().trim().optional(),
+  notes: z.string().trim().max(500).optional(),
+  directItems: z
+    .array(
+      z.object({
+        productId: z.string().min(1),
+        variantId: z.string().optional(),
+        quantity: z.number().int().min(1).max(20),
+        customConfig: customFrameConfigSchema.optional(),
+      })
+    )
+    .optional(),
+});
+
+export const adjustInventorySchema = z.object({
+  productId: z.string().min(1),
+  variantId: z.string().min(1),
+  quantityDelta: z.number().int().refine((n) => n !== 0, 'Quantity change must be non-zero'),
+  actionType: z.enum(['restock', 'adjustment']).default('adjustment'),
+  note: z.string().trim().min(2).max(300),
+});
+
+export const updateDigitalAssetSchema = z.object({
+  title: z.string().trim().min(2).max(180).optional(),
+  licenseType: z.enum(['personal', 'commercial_extended']).optional(),
+  licenseText: z.string().trim().min(5).max(1000).optional(),
+  defaultDownloadLimit: z.number().int().min(1).max(100).optional(),
+  defaultExpiryDays: z.number().int().min(1).max(3650).optional(),
+  fileFormat: z.string().trim().min(2).max(120).optional(),
+  dimensionsLabel: z.string().trim().min(2).max(120).optional(),
+  version: z.string().trim().min(1).max(30).optional(),
+  isActive: z.boolean().optional(),
+});

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Upload, Shield, KeyRound, FileLock2 } from 'lucide-react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
@@ -35,7 +35,7 @@ export default function AdminSettingsPage() {
   const [assetTitle, setAssetTitle] = useState('');
   const [assetFile, setAssetFile] = useState<File | null>(null);
 
-  const loadAll = () => {
+  const loadAll = useCallback(() => {
     if (user?.role === 'super_admin') {
       apiFetch<typeof staff>('/admin/roles')
         .then((res) => setStaff(res.data))
@@ -50,11 +50,11 @@ export default function AdminSettingsPage() {
         setGrants(res.data.grants);
       })
       .catch(() => undefined);
-  };
+  }, [user?.role]);
 
   useEffect(() => {
     loadAll();
-  }, [user?.role]);
+  }, [loadAll]);
 
   const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();

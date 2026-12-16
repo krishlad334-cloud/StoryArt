@@ -98,10 +98,18 @@ export interface RequestOptions extends RequestInit {
   skipAuthRefresh?: boolean;
 }
 
+export interface ApiMeta {
+  page?: number;
+  limit?: number;
+  total?: number;
+  totalPages?: number;
+  [key: string]: unknown;
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestOptions = {}
-): Promise<{ data: T; message: string; meta?: Record<string, any> }> {
+): Promise<{ data: T; message: string; meta?: ApiMeta }> {
   const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`;
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
 
@@ -156,7 +164,7 @@ export async function apiFetch<T>(
     message?: string;
     code?: string;
     data: T;
-    meta?: Record<string, any>;
+    meta?: ApiMeta;
     details?: unknown;
   };
 

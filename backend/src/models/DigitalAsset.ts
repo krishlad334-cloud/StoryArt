@@ -10,6 +10,7 @@ export interface IDigitalAsset extends Document {
   fileFormat: string;
   dimensionsLabel: string;
   fileSizeBytes: number;
+  inlineData?: Buffer;
   licenseType: 'personal' | 'commercial_extended';
   licenseText: string;
   defaultDownloadLimit: number;
@@ -35,6 +36,8 @@ const digitalAssetSchema = new Schema<IDigitalAsset>(
     fileFormat: { type: String, required: true, default: 'PDF + High-Res PNG (300 DPI)' },
     dimensionsLabel: { type: String, required: true, default: '24 × 36 in (7200 × 10800 px)' },
     fileSizeBytes: { type: Number, required: true, min: 1 },
+    // Stored as a private backup buffer (max 12MB) so downloads keep working on ephemeral containers
+    inlineData: { type: Buffer, select: false },
     licenseType: {
       type: String,
       enum: ['personal', 'commercial_extended'],

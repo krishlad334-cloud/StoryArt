@@ -6,13 +6,14 @@ async function getHomepageData(): Promise<HomepagePayload> {
   try {
     const res = await fetch(`${API_BASE_URL}/homepage`, {
       cache: 'no-store',
+      signal: AbortSignal.timeout(4000),
     });
     if (res.ok) {
       const json = (await res.json()) as { data?: HomepagePayload };
       if (json.data) return json.data;
     }
   } catch {
-    // Fallback to initial empty skeleton payload if backend starts concurrently; client re-fetches immediately
+    // Fallback to initial empty skeleton payload if backend is waking up; client re-fetches immediately
   }
   return {
     sections: [],

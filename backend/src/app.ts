@@ -25,6 +25,7 @@ import uploadRoutes from './modules/uploads/upload.routes';
 import wishlistRoutes from './modules/wishlist/wishlist.routes';
 import { sendSuccess } from './utils/apiResponse';
 import { sanitizeObject } from './utils/sanitize';
+import { MediaAsset } from './models/MediaAsset';
 
 export const createApp = () => {
   const app = express();
@@ -79,8 +80,23 @@ export const createApp = () => {
 
   app.use('/api', generalApiLimiter);
 
-  // Publicly uploaded non-sensitive images (custom preview uploads / local gallery uploads)
+  // Publicly uploaded non-sensitive images (disk first, MongoDB MediaAsset fallback for ephemeral containers)
   app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
+  app.get('/uploads/*', async (req, res, next) => {
+    try {
+      const relativePath = req.path.startsWith('/uploads') ? req.path : `/uploads${req.path}`;
+      const asset = await MediaAsset.findOne({ relativePath }).select('+data').lean();
+      if (!asset?.data) {
+        next();
+        return;
+      }
+      res.setHeader('Content-Type', asset.mimeType || 'image/jpeg');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.send(asset.data);
+    } catch {
+      next();
+    }
+  });
 
   app.get('/api/v1/health', (_req, res) => {
     return sendSuccess(res, {

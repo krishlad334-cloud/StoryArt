@@ -81,7 +81,7 @@ export default function AdminCouponsPage() {
             onChange={(e) => setCode(e.target.value.toUpperCase())}
           />
         </div>
-        <div className="sm:col-span-3">
+        <div className="sm:col-span-2">
           <Input
             required
             placeholder="Description"
@@ -107,12 +107,21 @@ export default function AdminCouponsPage() {
             onChange={(e) => setDiscountValue(Number(e.target.value))}
           />
         </div>
-        <div className="sm:col-span-2">
+        <div className="sm:col-span-1">
           <Input
             type="number"
             placeholder="Min Cart"
             value={minCartValue}
             onChange={(e) => setMinCartValue(Number(e.target.value))}
+          />
+        </div>
+        <div className="sm:col-span-2">
+          <Input
+            type="date"
+            required
+            aria-label="Expiry Date"
+            value={expiryDate}
+            onChange={(e) => setExpiryDate(e.target.value)}
           />
         </div>
         <div className="sm:col-span-2">

@@ -4,6 +4,7 @@ import path from 'path';
 import { env } from '../config/env';
 
 const PRIVATE_ASSETS_DIR = path.resolve(process.cwd(), 'private-assets');
+const MAX_INLINE_BACKUP_BYTES = 12 * 1024 * 1024;
 
 export const ensurePrivateAssetsDir = async (): Promise<void> => {
   await fs.mkdir(PRIVATE_ASSETS_DIR, { recursive: true });
@@ -12,7 +13,7 @@ export const ensurePrivateAssetsDir = async (): Promise<void> => {
 export const savePrivateDigitalFile = async (
   buffer: Buffer,
   originalFilename: string
-): Promise<{ storageKey: string; fileSizeBytes: number }> => {
+): Promise<{ storageKey: string; fileSizeBytes: number; inlineData?: Buffer }> => {
   await ensurePrivateAssetsDir();
   const ext = path.extname(originalFilename) || '.pdf';
   const safeBase = path
@@ -25,12 +26,28 @@ export const savePrivateDigitalFile = async (
   return {
     storageKey,
     fileSizeBytes: buffer.length,
+    inlineData: buffer.length <= MAX_INLINE_BACKUP_BYTES ? buffer : undefined,
   };
 };
 
 export const getPrivateAssetFullPath = (storageKey: string): string => {
   const sanitized = path.basename(storageKey);
   return path.join(PRIVATE_ASSETS_DIR, sanitized);
+};
+
+export const readPrivateAssetContent = async (
+  storageKey: string,
+  inlineData?: Buffer
+): Promise<Buffer | null> => {
+  const diskPath = getPrivateAssetFullPath(storageKey);
+  try {
+    return await fs.readFile(diskPath);
+  } catch {
+    if (inlineData && inlineData.length > 0) {
+      return inlineData;
+    }
+    return null;
+  }
 };
 
 export const signGrantAccessUrl = (grantId: string, grantToken: string): string => {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Truck, RefreshCcw } from 'lucide-react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
@@ -32,18 +32,18 @@ export default function AdminOrdersPage() {
   const [statusNote, setStatusNote] = useState('');
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
-  const load = () => {
+  const load = useCallback(() => {
     const params = new URLSearchParams();
     if (search) params.set('search', search);
     if (statusFilter !== 'all') params.set('fulfillmentStatus', statusFilter);
     apiFetch<OrderRecord[]>(`/admin/orders?${params.toString()}`).then((res) =>
       setOrders(res.data)
     );
-  };
+  }, [search, statusFilter]);
 
   useEffect(() => {
     load();
-  }, [search, statusFilter]);
+  }, [load]);
 
   const handleUpdateStatus = async () => {
     if (!selected || !nextStatus) return;

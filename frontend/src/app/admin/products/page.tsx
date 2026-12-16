@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Search, Upload, Archive, Edit2, X } from 'lucide-react';
 import { Badge, Button, Input, Textarea } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
@@ -41,20 +41,20 @@ export default function AdminProductsPage() {
 
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
-  const loadData = () => {
+  const loadData = useCallback(() => {
     const params = search ? `?search=${encodeURIComponent(search)}` : '';
     apiFetch<Product[]>(`/admin/products${params}`).then((res) => setProducts(res.data));
-  };
+  }, [search]);
 
   useEffect(() => {
     loadData();
     apiFetch<Category[]>('/admin/categories').then((res) => {
       setCategories(res.data);
-      if (res.data[0] && !form.category) {
-        setForm((f) => ({ ...f, category: res.data[0]._id }));
+      if (res.data[0]) {
+        setForm((f) => (f.category ? f : { ...f, category: res.data[0]._id }));
       }
     });
-  }, [search]);
+  }, [loadData]);
 
   const openCreate = () => {
     setEditingId(null);

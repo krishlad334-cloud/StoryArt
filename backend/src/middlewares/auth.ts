@@ -9,12 +9,13 @@ export interface AuthenticatedRequest extends Request {
 }
 
 const extractAccessToken = (req: Request): string | null => {
-  if (req.cookies?.accessToken) {
-    return req.cookies.accessToken;
-  }
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authHeader.slice(7).trim();
+    const token = authHeader.slice(7).trim();
+    if (token) return token;
+  }
+  if (req.cookies?.accessToken) {
+    return req.cookies.accessToken;
   }
   return null;
 };

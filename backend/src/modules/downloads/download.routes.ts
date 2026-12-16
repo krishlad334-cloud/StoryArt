@@ -1,11 +1,10 @@
-import fs from 'fs';
 import { Router } from 'express';
 import { authenticate, AuthenticatedRequest } from '../../middlewares/auth';
 import { DigitalAsset } from '../../models/DigitalAsset';
 import { DownloadGrant } from '../../models/DownloadGrant';
 import { Order } from '../../models/Order';
 import {
-  getPrivateAssetFullPath,
+  readPrivateAssetContent,
   signGrantAccessUrl,
   verifyGrantSignature,
 } from '../../services/digitalStorageService';
@@ -78,13 +77,13 @@ router.get(
       throw new AppError('Payment has not been verified for this digital download', 403, 'PAYMENT_NOT_VERIFIED');
     }
 
-    const asset = await DigitalAsset.findById(grant.digitalAsset);
+    const asset = await DigitalAsset.findById(grant.digitalAsset).select('+inlineData');
     if (!asset || !asset.isActive) {
       throw new AppError('Digital file unavailable', 404, 'ASSET_NOT_FOUND');
     }
 
-    const filePath = getPrivateAssetFullPath(asset.storageKey);
-    if (!fs.existsSync(filePath)) {
+    const fileBuffer = await readPrivateAssetContent(asset.storageKey, asset.inlineData);
+    if (!fileBuffer) {
       throw new AppError('Master digital asset file missing from private vault', 404, 'FILE_MISSING');
     }
 
@@ -102,7 +101,7 @@ router.get(
       `attachment; filename="${asset.originalFilename.replace(/"/g, '')}"`
     );
     res.setHeader('Cache-Control', 'no-store');
-    fs.createReadStream(filePath).pipe(res);
+    res.send(fileBuffer);
   })
 );
 

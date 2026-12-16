@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import path from 'node:path';
 
 const mode = process.argv[2] === 'start' ? 'start' : 'dev';
@@ -43,10 +43,21 @@ const children = services.map((svc) => {
   return child;
 });
 
+let shuttingDown = false;
 const shutdown = (signal) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+
   for (const child of children) {
-    if (!child.killed) {
-      child.kill(signal);
+    if (!child.pid || child.killed) continue;
+    try {
+      if (isWin) {
+        execSync(`taskkill /pid ${child.pid} /T /F`, { stdio: 'ignore' });
+      } else {
+        child.kill(signal);
+      }
+    } catch {
+      // Process may already have exited cleanly
     }
   }
   process.exit(0);

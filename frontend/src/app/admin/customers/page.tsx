@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
@@ -25,14 +25,14 @@ export default function AdminCustomersPage() {
   } | null>(null);
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
-  const load = () => {
+  const load = useCallback(() => {
     const q = search ? `?search=${encodeURIComponent(search)}` : '';
     apiFetch<CustomerRow[]>(`/admin/customers${q}`).then((res) => setCustomers(res.data));
-  };
+  }, [search]);
 
   useEffect(() => {
     load();
-  }, [search]);
+  }, [load]);
 
   const inspectCustomer = async (id: string) => {
     const res = await apiFetch<typeof detail>(`/admin/customers/${id}`);

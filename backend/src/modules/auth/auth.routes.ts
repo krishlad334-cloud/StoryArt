@@ -1,7 +1,6 @@
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
-import { z } from 'zod';
 import { env } from '../../config/env';
 import { authenticate, AuthenticatedRequest } from '../../middlewares/auth';
 import { authRateLimiter } from '../../middlewares/rateLimiter';
@@ -20,39 +19,16 @@ import {
   verifyRefreshToken,
 } from '../../utils/jwt';
 import { getRolePermissions } from '../../utils/permissions';
+import {
+  changePasswordSchema,
+  forgotSchema,
+  loginSchema,
+  registerSchema,
+  resetSchema,
+  updateProfileSchema,
+} from '../../validators/auth.validators';
 
 const router = Router();
-
-const registerSchema = z.object({
-  name: z.string().trim().min(2).max(100),
-  email: z.string().trim().email().toLowerCase(),
-  mobile: z.string().trim().min(8).max(20),
-  password: z.string().min(8).max(128),
-});
-
-const loginSchema = z.object({
-  email: z.string().trim().email().toLowerCase(),
-  password: z.string().min(1),
-});
-
-const forgotSchema = z.object({
-  email: z.string().trim().email().toLowerCase(),
-});
-
-const resetSchema = z.object({
-  token: z.string().min(10),
-  password: z.string().min(8).max(128),
-});
-
-const updateProfileSchema = z.object({
-  name: z.string().trim().min(2).max(100).optional(),
-  mobile: z.string().trim().min(8).max(20).optional(),
-});
-
-const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1),
-  newPassword: z.string().min(8).max(128),
-});
 
 const serializeUser = (user: {
   _id: unknown;
@@ -251,8 +227,8 @@ router.post(
 router.post(
   '/logout',
   asyncHandler(async (req, res) => {
-    const incomingToken = req.cookies?.refreshToken;
-    if (incomingToken) {
+    const incomingToken = req.cookies?.refreshToken || req.body?.refreshToken;
+    if (incomingToken && typeof incomingToken === 'string') {
       const tokenHash = hashToken(incomingToken);
       await User.updateOne(
         { 'refreshTokens.tokenHash': tokenHash },

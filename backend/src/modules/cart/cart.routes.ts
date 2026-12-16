@@ -1,41 +1,18 @@
 import { Router } from 'express';
 import { Types } from 'mongoose';
-import { z } from 'zod';
 import { authenticate, AuthenticatedRequest, optionalAuth } from '../../middlewares/auth';
 import { validateRequest } from '../../middlewares/validateRequest';
 import { Cart, ICart } from '../../models/Cart';
-import { IProduct, Product } from '../../models/Product';
-import { validateAndComputeCoupon } from '../../services/couponService';
-import { calculateCustomFrameExtra, calculateOrderTotals } from '../../services/pricingService';
+import { Product } from '../../models/Product';
+import { prepareCheckoutItems } from '../../services/orderPreparationService';
+import { calculateCustomFrameExtra } from '../../services/pricingService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
+import { addCartItemSchema, updateCartItemSchema } from '../../validators/commerce.validators';
 
 const router = Router();
 router.use(optionalAuth);
-
-const addItemSchema = z.object({
-  productId: z.string().min(1),
-  variantId: z.string().optional(),
-  quantity: z.number().int().min(1).max(20).default(1),
-  customConfig: z
-    .object({
-      frameDesign: z.string().min(1),
-      size: z.string().min(1),
-      material: z.string().min(1),
-      frameColor: z.string().min(1),
-      matOption: z.string().min(1),
-      uploadedImageUrl: z.string().optional(),
-      uploadedImageFilename: z.string().optional(),
-      previewSummary: z.string().optional(),
-    })
-    .optional(),
-});
-
-const updateItemSchema = z.object({
-  quantity: z.number().int().min(1).max(20).optional(),
-  variantId: z.string().optional(),
-});
 
 const getGuestSessionId = (req: AuthenticatedRequest): string | null => {
   const headerId = req.headers['x-guest-session-id'];
@@ -92,106 +69,54 @@ export const hydrateCartSummary = async (
     };
   }
 
-  const productIds = cart.items.map((item) => item.product);
-  const products = await Product.find({ _id: { $in: productIds }, status: 'published' }).lean();
-  const productMap = new Map(products.map((p) => [String(p._id), p]));
+  const prepared = await prepareCheckoutItems({
+    sourceItems: cart.items.map((item) => ({
+      cartItemId: item._id,
+      productId: String(item.product),
+      variantId: item.variantId ? String(item.variantId) : undefined,
+      quantity: item.quantity,
+      customConfig: item.customConfig,
+    })),
+    couponCode: cart.appliedCouponCode,
+    userId,
+    shippingMethod,
+    strictCoupon: false,
+    ignoreMissingProducts: true,
+  });
 
-  let subtotal = 0;
-  let physicalSubtotal = 0;
-  let hasPhysicalItems = false;
-  let hasDigitalItems = false;
+  const hydratedItems = prepared.orderItems.map((item, idx) => {
+    const meta = prepared.itemsMeta[idx];
+    const customExtra = item.customConfig?.calculatedExtraPrice ?? 0;
+    const baseUnit = item.effectiveUnitPrice - customExtra;
 
-  const hydratedItems = [];
-  const couponItems = [];
-
-  for (const item of cart.items) {
-    const product = productMap.get(String(item.product)) as (IProduct & { _id: Types.ObjectId }) | undefined;
-    if (!product) continue;
-
-    const variant =
-      product.variants.find((v) => String(v._id) === String(item.variantId)) ||
-      product.variants[0];
-
-    const baseUnit = variant
-      ? variant.discountPrice ?? variant.price
-      : product.discountPrice ?? product.basePrice;
-
-    const customExtra = item.customConfig
-      ? calculateCustomFrameExtra(item.customConfig)
-      : 0;
-
-    const effectiveUnitPrice = baseUnit + customExtra;
-    const lineTotal = effectiveUnitPrice * item.quantity;
-    subtotal += lineTotal;
-
-    if (product.productType === 'digital') {
-      hasDigitalItems = true;
-    } else {
-      hasPhysicalItems = true;
-      physicalSubtotal += lineTotal;
-    }
-
-    couponItems.push({
-      productId: String(product._id),
-      categoryId: String(product.category),
-      lineTotal,
-    });
-
-    hydratedItems.push({
-      _id: item._id,
-      productId: product._id,
-      slug: product.slug,
-      title: product.title,
-      image: item.customConfig?.uploadedImageUrl || variant?.image || product.images[0]?.url,
-      productImage: variant?.image || product.images[0]?.url,
-      productType: product.productType,
-      variantId: variant?._id,
-      variantLabel: variant?.label || 'Standard',
-      availableStock: product.productType === 'digital' ? 999 : variant?.availableStock ?? 0,
+    return {
+      _id: meta?.cartItemId,
+      productId: item.product,
+      slug: item.slug,
+      title: item.title,
+      image: item.image,
+      productImage: meta?.productImage,
+      productType: item.productType,
+      variantId: item.variantId,
+      variantLabel: item.variantLabel,
+      availableStock: meta?.availableStock ?? 0,
       quantity: item.quantity,
       unitPrice: baseUnit,
       customExtra,
-      effectiveUnitPrice,
-      lineTotal,
+      effectiveUnitPrice: item.effectiveUnitPrice,
+      lineTotal: item.lineTotal,
       customConfig: item.customConfig || null,
-    });
-  }
-
-  let discountTotal = 0;
-  let validCouponCode: string | null = cart.appliedCouponCode || null;
-  let couponError: string | null = null;
-
-  if (cart.appliedCouponCode && hydratedItems.length > 0) {
-    try {
-      const couponResult = await validateAndComputeCoupon({
-        code: cart.appliedCouponCode,
-        userId,
-        subtotal,
-        items: couponItems,
-      });
-      discountTotal = couponResult.discountAmount;
-    } catch (err) {
-      validCouponCode = null;
-      couponError = err instanceof Error ? err.message : 'Coupon invalid';
-    }
-  }
-
-  const pricing = calculateOrderTotals({
-    subtotal,
-    discountTotal,
-    hasPhysicalItems,
-    physicalSubtotal,
-    shippingMethod,
+    };
   });
 
   return {
     items: hydratedItems,
-    appliedCouponCode: validCouponCode,
-    couponError,
-    hasPhysicalItems,
-    hasDigitalItems,
-    codEligible: hasPhysicalItems && !hasDigitalItems && hydratedItems.length > 0,
-    pricing,
+    appliedCouponCode: prepared.verifiedCouponCode || null,
+    couponError: prepared.couponError || null,
+    hasPhysicalItems: prepared.hasPhysical,
+    hasDigitalItems: prepared.hasDigital,
+    codEligible: prepared.hasPhysical && !prepared.hasDigital && hydratedItems.length > 0,
+    pricing: prepared.pricing,
   };
 };
 
@@ -212,7 +137,7 @@ router.get(
 
 router.post(
   '/items',
-  validateRequest({ body: addItemSchema }),
+  validateRequest({ body: addCartItemSchema }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const { productId, variantId, quantity, customConfig } = req.body;
     const cart = await getOrCreateCart(req);
@@ -290,7 +215,7 @@ router.post(
 
 router.patch(
   '/items/:itemId',
-  validateRequest({ body: updateItemSchema }),
+  validateRequest({ body: updateCartItemSchema }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const cart = await getOrCreateCart(req);
     if (!cart) throw new AppError('Cart not found', 404, 'CART_NOT_FOUND');

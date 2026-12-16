@@ -152,8 +152,8 @@ export const seedDatabase = async (skipDisconnect = false) => {
     categoryMap.set(def.slug, cat);
   }
 
-  // Digital Master Files in Private Vault
-  const existingAsset1 = await DigitalAsset.findOne({ title: 'Nordic Arch Minimalist Print Bundle' });
+  // Digital Master Files in Private Vault (disk + durable MongoDB inline backup)
+  const existingAsset1 = await DigitalAsset.findOne({ title: 'Nordic Arch Minimalist Print Bundle' }).select('+inlineData');
   let asset1 = existingAsset1;
   if (!asset1) {
     const saved1 = await savePrivateDigitalFile(
@@ -169,14 +169,24 @@ export const seedDatabase = async (skipDisconnect = false) => {
       fileFormat: 'Scalable Vector SVG + Print-Ready Master (300 DPI)',
       dimensionsLabel: '24 × 36 in (Scalable Unlimited DPI)',
       fileSizeBytes: saved1.fileSizeBytes,
+      inlineData: saved1.inlineData,
       licenseType: 'personal',
       defaultDownloadLimit: 5,
       defaultExpiryDays: 45,
       version: '2.0',
     });
+  } else if (existingAsset1 && !existingAsset1.inlineData) {
+    const saved1 = await savePrivateDigitalFile(
+      createPrintableSvgMaster('Nordic Arch Minimalist Triptych (300 DPI)', '#D8A878'),
+      'nordic-arch-minimalist-triptych.svg'
+    );
+    await DigitalAsset.updateOne(
+      { _id: existingAsset1._id },
+      { $set: { inlineData: saved1.inlineData, storageKey: saved1.storageKey, fileSizeBytes: saved1.fileSizeBytes } }
+    );
   }
 
-  const existingAsset2 = await DigitalAsset.findOne({ title: 'Sage Atelier Botanical Line Series' });
+  const existingAsset2 = await DigitalAsset.findOne({ title: 'Sage Atelier Botanical Line Series' }).select('+inlineData');
   let asset2 = existingAsset2;
   if (!asset2) {
     const saved2 = await savePrivateDigitalFile(
@@ -192,6 +202,7 @@ export const seedDatabase = async (skipDisconnect = false) => {
       fileFormat: 'Scalable Vector SVG + Print-Ready Master (300 DPI)',
       dimensionsLabel: '18 × 24 in (Scalable Unlimited DPI)',
       fileSizeBytes: saved2.fileSizeBytes,
+      inlineData: saved2.inlineData,
       licenseType: 'commercial_extended',
       licenseText:
         'Extended Studio License: Approved for residential, boutique hospitality, and interior staging print installations.',
@@ -199,6 +210,15 @@ export const seedDatabase = async (skipDisconnect = false) => {
       defaultExpiryDays: 90,
       version: '1.2',
     });
+  } else if (existingAsset2 && !existingAsset2.inlineData) {
+    const saved2 = await savePrivateDigitalFile(
+      createPrintableSvgMaster('Sage Atelier Botanical Study (300 DPI)', '#A8B5A0'),
+      'sage-atelier-botanical-study.svg'
+    );
+    await DigitalAsset.updateOne(
+      { _id: existingAsset2._id },
+      { $set: { inlineData: saved2.inlineData, storageKey: saved2.storageKey, fileSizeBytes: saved2.fileSizeBytes } }
+    );
   }
 
   // Curated Products

@@ -1,81 +1,25 @@
 import crypto from 'crypto';
 import { Router } from 'express';
 import { Types } from 'mongoose';
-import { z } from 'zod';
 import { env } from '../../config/env';
 import { authenticate, AuthenticatedRequest, optionalAuth } from '../../middlewares/auth';
 import { validateRequest } from '../../middlewares/validateRequest';
 import { Cart } from '../../models/Cart';
 import { Coupon } from '../../models/Coupon';
-import { IOrderItem, Order, OrderType } from '../../models/Order';
+import { Order, OrderType } from '../../models/Order';
 import { Payment } from '../../models/Payment';
 import { Product } from '../../models/Product';
 import { Shipment } from '../../models/Shipment';
-import { validateAndComputeCoupon } from '../../services/couponService';
 import { releaseOrderStock, reserveVariantStock } from '../../services/inventoryService';
 import { dispatchNotification } from '../../services/notificationService';
 import { confirmPaidOrder } from '../../services/orderLifecycleService';
-import { calculateCustomFrameExtra, calculateOrderTotals } from '../../services/pricingService';
+import { prepareCheckoutItems } from '../../services/orderPreparationService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
+import { createOrderSchema } from '../../validators/commerce.validators';
 
 const router = Router();
-
-const addressInputSchema = z.object({
-  fullName: z.string().trim().min(2).max(100),
-  phone: z.string().trim().min(8).max(20),
-  email: z
-    .string()
-    .trim()
-    .email()
-    .optional()
-    .or(z.literal(''))
-    .transform((v) => (v === '' ? undefined : v)),
-  line1: z.string().trim().min(3).max(200),
-  line2: z
-    .string()
-    .trim()
-    .max(200)
-    .optional()
-    .or(z.literal(''))
-    .transform((v) => (v === '' ? undefined : v)),
-  city: z.string().trim().min(2).max(80),
-  state: z.string().trim().min(2).max(80),
-  postalCode: z.string().trim().min(4).max(15),
-  country: z.string().trim().default('India'),
-});
-
-const createOrderSchema = z.object({
-  guestEmail: z.string().trim().email().optional(),
-  guestPhone: z.string().trim().min(8).max(20).optional(),
-  shippingAddress: addressInputSchema.optional(),
-  billingAddress: addressInputSchema.optional(),
-  shippingMethod: z.enum(['standard', 'express', 'digital_instant']).default('standard'),
-  paymentMethod: z.enum(['razorpay', 'cod']),
-  couponCode: z.string().trim().optional(),
-  notes: z.string().trim().max(500).optional(),
-  directItems: z
-    .array(
-      z.object({
-        productId: z.string().min(1),
-        variantId: z.string().optional(),
-        quantity: z.number().int().min(1).max(20),
-        customConfig: z
-          .object({
-            frameDesign: z.string(),
-            size: z.string(),
-            material: z.string(),
-            frameColor: z.string(),
-            matOption: z.string(),
-            uploadedImageUrl: z.string().optional(),
-            uploadedImageFilename: z.string().optional(),
-          })
-          .optional(),
-      })
-    )
-    .optional(),
-});
 
 const generateOrderNumber = (): string => {
   const d = new Date();
@@ -136,78 +80,24 @@ router.post(
       throw new AppError('Your shopping cart is empty', 400, 'EMPTY_CART');
     }
 
-    let hasPhysical = false;
-    let hasDigital = false;
-    let subtotal = 0;
-    let physicalSubtotal = 0;
+    const effectiveCouponCode = couponCode || userCart?.appliedCouponCode;
+    const prepared = await prepareCheckoutItems({
+      sourceItems,
+      couponCode: effectiveCouponCode,
+      userId: req.user?._id,
+      guestEmail,
+      shippingMethod,
+      strictCoupon: true,
+    });
 
-    const orderItems: IOrderItem[] = [];
-    const couponItems = [];
-
-    for (const reqItem of sourceItems) {
-      const product = await Product.findOne({ _id: reqItem.productId, status: 'published' });
-      if (!product) {
-        throw new AppError('One or more items in your order are no longer available', 404, 'PRODUCT_NOT_FOUND');
-      }
-
-      const variant =
-        (reqItem.variantId
-          ? product.variants.find((v) => String(v._id) === reqItem.variantId)
-          : product.variants[0]) || undefined;
-
-      if (product.productType !== 'digital' && !variant) {
-        throw new AppError(`Variant unavailable for ${product.title}`, 400, 'VARIANT_UNAVAILABLE');
-      }
-
-      const baseUnit = variant
-        ? variant.discountPrice ?? variant.price
-        : product.discountPrice ?? product.basePrice;
-
-      const customExtra = reqItem.customConfig
-        ? calculateCustomFrameExtra(reqItem.customConfig)
-        : 0;
-      const effectiveUnitPrice = baseUnit + customExtra;
-      const lineTotal = effectiveUnitPrice * reqItem.quantity;
-
-      subtotal += lineTotal;
-
-      if (product.productType === 'digital') {
-        hasDigital = true;
-      } else {
-        hasPhysical = true;
-        physicalSubtotal += lineTotal;
-      }
-
-      couponItems.push({
-        productId: String(product._id),
-        categoryId: String(product.category),
-        lineTotal,
-      });
-
-      orderItems.push({
-        product: product._id,
-        variantId: variant?._id,
-        title: product.title,
-        slug: product.slug,
-        sku: variant?.sku || product.sku,
-        image: reqItem.customConfig?.uploadedImageUrl || variant?.image || product.images[0]?.url,
-        productType: product.productType,
-        variantLabel: variant?.label || 'Digital Edition',
-        quantity: reqItem.quantity,
-        unitPrice: variant ? variant.price : product.basePrice,
-        discountPrice: variant?.discountPrice ?? product.discountPrice,
-        effectiveUnitPrice,
-        lineTotal,
-        weightGrams: variant?.weightGrams ?? 0,
-        customConfig: reqItem.customConfig
-          ? {
-              ...reqItem.customConfig,
-              calculatedExtraPrice: customExtra,
-            }
-          : undefined,
-        digitalAsset: product.digitalAsset || undefined,
-      });
-    }
+    const {
+      orderItems,
+      hasPhysical,
+      hasDigital,
+      appliedCouponId,
+      verifiedCouponCode,
+      pricing,
+    } = prepared;
 
     if (hasDigital && paymentMethod === 'cod') {
       throw new AppError(
@@ -233,34 +123,8 @@ router.post(
       );
     }
 
-    const effectiveCouponCode = couponCode || userCart?.appliedCouponCode;
-    let discountTotal = 0;
-    let appliedCouponId: Types.ObjectId | null = null;
-    let verifiedCouponCode: string | undefined;
-
-    if (effectiveCouponCode) {
-      const result = await validateAndComputeCoupon({
-        code: effectiveCouponCode,
-        userId: req.user?._id,
-        guestEmail,
-        subtotal,
-        items: couponItems,
-      });
-      discountTotal = result.discountAmount;
-      appliedCouponId = result.coupon._id as Types.ObjectId;
-      verifiedCouponCode = result.coupon.code;
-    }
-
     const orderType: OrderType =
       hasPhysical && hasDigital ? 'mixed' : hasDigital ? 'digital' : 'physical';
-
-    const pricing = calculateOrderTotals({
-      subtotal,
-      discountTotal,
-      hasPhysicalItems: hasPhysical,
-      physicalSubtotal,
-      shippingMethod: orderType === 'digital' ? 'digital_instant' : shippingMethod,
-    });
 
     const orderId = new Types.ObjectId();
     const reservedSoFar: Array<{ productId: Types.ObjectId; variantId?: Types.ObjectId; quantity: number }> = [];
@@ -406,14 +270,19 @@ router.post(
       throw new AppError('Order number and email are required', 400, 'LOOKUP_FIELDS_REQUIRED');
     }
 
-    const order = await Order.findOne({ orderNumber }).populate('shipmentRef').lean();
+    const order = await Order.findOne({ orderNumber })
+      .populate('shipmentRef')
+      .populate('user', 'email')
+      .lean();
     if (!order) {
       throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
     }
 
+    const populatedUser = order.user as { email?: string } | null;
     const matchesGuest = order.guestEmail?.toLowerCase() === email;
     const matchesShipping = order.shippingAddressSnapshot?.email?.toLowerCase() === email;
-    if (!matchesGuest && !matchesShipping) {
+    const matchesAccount = populatedUser?.email?.toLowerCase() === email;
+    if (!matchesGuest && !matchesShipping && !matchesAccount) {
       throw new AppError('Order email verification failed', 403, 'FORBIDDEN');
     }
 

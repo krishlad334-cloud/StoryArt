@@ -15,6 +15,7 @@ import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { slugify } from '../../utils/sanitize';
+import { adjustInventorySchema, updateDigitalAssetSchema } from '../../validators/commerce.validators';
 
 const router = Router();
 router.use(requireAdmin);
@@ -321,16 +322,9 @@ router.get(
 router.post(
   '/inventory/adjust',
   requirePermission('inventory:write'),
+  validateRequest({ body: adjustInventorySchema }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const schema = z.object({
-      productId: z.string().min(1),
-      variantId: z.string().min(1),
-      quantityDelta: z.number().int().refine((n) => n !== 0, 'Quantity change must be non-zero'),
-      actionType: z.enum(['restock', 'adjustment']).default('adjustment'),
-      note: z.string().trim().min(2).max(300),
-    });
-
-    const parsed = schema.parse(req.body);
+    const parsed = req.body;
     const updated = await adjustVariantStock({
       ...parsed,
       performedBy: req.user!._id,
@@ -390,6 +384,7 @@ router.post(
       fileFormat: String(req.body.fileFormat || 'High-Res Master Print File'),
       dimensionsLabel: String(req.body.dimensionsLabel || '24 × 36 in (300 DPI)'),
       fileSizeBytes: saved.fileSizeBytes,
+      inlineData: saved.inlineData,
       licenseType: req.body.licenseType === 'commercial_extended' ? 'commercial_extended' : 'personal',
       licenseText: req.body.licenseText || undefined,
       defaultDownloadLimit: Number(req.body.defaultDownloadLimit || 5),
@@ -407,6 +402,7 @@ router.post(
 router.patch(
   '/digital-assets/:id',
   requirePermission('digital_assets:write'),
+  validateRequest({ body: updateDigitalAssetSchema }),
   asyncHandler(async (req, res) => {
     const updated = await DigitalAsset.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true });
     if (!updated) throw new AppError('Digital asset not found', 404, 'ASSET_NOT_FOUND');

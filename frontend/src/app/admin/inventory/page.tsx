@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
@@ -40,18 +40,18 @@ export default function AdminInventoryPage() {
   const [note, setNote] = useState('Atelier restock');
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
-  const load = () => {
+  const load = useCallback(() => {
     apiFetch<{ items: InventoryRow[]; logs: InventoryLogRow[] }>(
       `/admin/inventory?lowStockOnly=${lowOnly}`
     ).then((res) => {
       setItems(res.data.items);
       setLogs(res.data.logs);
     });
-  };
+  }, [lowOnly]);
 
   useEffect(() => {
     load();
-  }, [lowOnly]);
+  }, [load]);
 
   const handleAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
