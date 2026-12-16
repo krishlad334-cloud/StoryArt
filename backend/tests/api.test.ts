@@ -360,4 +360,67 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(xlsxRes.status).toBe(200);
     expect(xlsxRes.headers['content-type']).toContain('spreadsheetml');
   });
+
+  it('Handles Bearer header precedence over stale cookie, order track-lookup, and ephemeral disk fallbacks', async () => {
+    const loginRes = await request(app).post('/api/v1/auth/login').send({
+      email: 'collector@storyart.gallery',
+      password: 'Collector!2026',
+    });
+    expect(loginRes.status).toBe(200);
+    const bearer = loginRes.body.data.accessToken as string;
+    expect(bearer).toBeTruthy();
+
+    // Explicit Bearer header overrides stale/malformed cookie
+    const bearerPriorityRes = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Cookie', ['accessToken=invalid.stale.cookie'])
+      .set('Authorization', `Bearer ${bearer}`);
+    expect(bearerPriorityRes.status).toBe(200);
+    expect(bearerPriorityRes.body.data.user.email).toBe('collector@storyart.gallery');
+
+    // Track lookup matches signed-in customer email even if shippingAddress.email was omitted
+    const { Order } = await import('../src/models/Order');
+    const ananyaOrder = await Order.findOne({ orderType: 'auction' }).lean();
+    expect(ananyaOrder).toBeTruthy();
+    const trackRes = await request(app).post('/api/v1/orders/track-lookup').send({
+      orderNumber: ananyaOrder!.orderNumber,
+      email: 'ananya@storyart.gallery',
+    });
+    expect(trackRes.status).toBe(200);
+    expect(trackRes.body.data.orderNumber).toBe(ananyaOrder!.orderNumber);
+
+    // Ephemeral disk fallback for private DigitalAsset downloads
+    const { DownloadGrant } = await import('../src/models/DownloadGrant');
+    const { DigitalAsset } = await import('../src/models/DigitalAsset');
+    const { getPrivateAssetFullPath } = await import('../src/services/digitalStorageService');
+    const fs = await import('fs/promises');
+    const path = await import('path');
+
+    const grant = await DownloadGrant.findOne().lean();
+    expect(grant).toBeTruthy();
+    const asset = await DigitalAsset.findById(grant!.digitalAsset).lean();
+    expect(asset).toBeTruthy();
+    await fs.unlink(getPrivateAssetFullPath(asset!.storageKey)).catch(() => undefined);
+
+    const dlList = await request(app).get('/api/v1/downloads').set('Cookie', customerCookie);
+    const dlUrl = new URL(dlList.body.data[0].secureDownloadUrl);
+    const fallbackDlRes = await request(app).get(dlUrl.pathname + dlUrl.search);
+    expect(fallbackDlRes.status).toBe(200);
+
+    // Ephemeral disk fallback for MediaAsset uploads
+    const samplePng = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    );
+    const uploadRes = await request(app)
+      .post('/api/v1/uploads/custom-frame')
+      .attach('image', samplePng, 'test-frame.png');
+    expect(uploadRes.status).toBe(201);
+    const pubPath = uploadRes.body.data.publicId as string;
+    await fs.unlink(path.resolve(process.cwd(), pubPath.replace(/^\/+/, ''))).catch(() => undefined);
+
+    const mediaRes = await request(app).get(pubPath);
+    expect(mediaRes.status).toBe(200);
+    expect(mediaRes.headers['content-type']).toContain('image/png');
+  });
 });
