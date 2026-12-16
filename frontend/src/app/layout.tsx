@@ -4,7 +4,11 @@ import { AppProviders } from '@/components/providers/AppProviders';
 import { CartDrawer } from '@/components/shop/CartDrawer';
 import { QuickViewModal } from '@/components/shop/QuickViewModal';
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.NODE_ENV === 'production'
+    ? 'https://storyart-beta.vercel.app'
+    : 'http://localhost:3000');
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

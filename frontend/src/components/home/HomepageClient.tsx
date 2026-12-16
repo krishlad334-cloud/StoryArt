@@ -132,13 +132,23 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   const rootRef = useRef<HTMLDivElement>(null);
   const heroParallaxRef = useRef<HTMLImageElement>(null);
 
-  // Hydrate latest dynamic homepage data from Express backend
+  // Hydrate latest dynamic homepage data from Express backend (with cold-start retry)
   useEffect(() => {
-    apiFetch<HomepagePayload>('/homepage')
-      .then((res) => {
-        if (res.data) setData(res.data);
-      })
-      .catch(() => undefined);
+    let active = true;
+    const loadHomepage = async (attempt = 0) => {
+      try {
+        const res = await apiFetch<HomepagePayload>('/homepage');
+        if (active && res.data) setData(res.data);
+      } catch {
+        if (active && attempt < 2) {
+          setTimeout(() => void loadHomepage(attempt + 1), 2500);
+        }
+      }
+    };
+    void loadHomepage();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // GSAP ScrollTrigger reveals & hero parallax (respecting prefers-reduced-motion)

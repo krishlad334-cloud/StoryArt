@@ -14,12 +14,10 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { Badge, Button, Input, Skeleton } from '@/components/ui/primitives';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getStoredAccessToken, SOCKET_BASE_URL } from '@/lib/api';
 import { formatINR, formatStatusLabel, resolveImageUrl } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { Auction, BidRecord } from '@/types';
-
-const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:5000';
 
 export default function AuctionDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -93,8 +91,10 @@ export default function AuctionDetailPage() {
   // Real-time Socket.IO room subscription
   useEffect(() => {
     if (!auction?._id) return;
-    const socket = io(SOCKET_URL, {
+    const token = getStoredAccessToken();
+    const socket = io(SOCKET_BASE_URL, {
       withCredentials: true,
+      auth: token ? { token } : undefined,
       transports: ['websocket', 'polling'],
     });
 

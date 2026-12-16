@@ -1,7 +1,57 @@
 import { getOrCreateGuestSessionId } from './utils';
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+const isProd = process.env.NODE_ENV === 'production';
+
+export const BACKEND_ORIGIN = (
+  process.env.NEXT_PUBLIC_BACKEND_ORIGIN ||
+  (isProd ? 'https://storyart-backend.onrender.com' : 'http://localhost:5000')
+).replace(/\/+$/, '');
+
+export const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL || `${BACKEND_ORIGIN}/api/v1`
+).replace(/\/+$/, '');
+
+export const SOCKET_BASE_URL = (
+  process.env.NEXT_PUBLIC_SOCKET_URL || BACKEND_ORIGIN
+).replace(/\/+$/, '');
+
+const TOKEN_STORAGE_KEY = 'story_art_access_token';
+let memoryAccessToken: string | null = null;
+
+export function getStoredAccessToken(): string | null {
+  if (memoryAccessToken) return memoryAccessToken;
+  if (typeof window !== 'undefined') {
+    try {
+      const val = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+      if (val) {
+        memoryAccessToken = val;
+        return val;
+      }
+    } catch {
+      // Ignore storage access errors in restricted webviews
+    }
+  }
+  return null;
+}
+
+export function setStoredAccessToken(token?: string | null): void {
+  memoryAccessToken = token || null;
+  if (typeof window !== 'undefined') {
+    try {
+      if (token) {
+        window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+      } else {
+        window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }
+}
+
+export function clearStoredAccessToken(): void {
+  setStoredAccessToken(null);
+}
 
 export class ApiClientError extends Error {
   status: number;
@@ -24,7 +74,18 @@ async function tryRefreshSession(): Promise<boolean> {
       method: 'POST',
       credentials: 'include',
     })
-      .then((res) => res.ok)
+      .then(async (res) => {
+        if (!res.ok) return false;
+        try {
+          const json = (await res.json()) as { data?: { accessToken?: string } };
+          if (json?.data?.accessToken) {
+            setStoredAccessToken(json.data.accessToken);
+          }
+        } catch {
+          // Ignore non-JSON
+        }
+        return true;
+      })
       .catch(() => false)
       .finally(() => {
         refreshPromise = null;
@@ -44,20 +105,27 @@ export async function apiFetch<T>(
   const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`;
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
 
-  const headers = new Headers(options.headers || {});
-  if (!isFormData && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
+  const buildHeaders = () => {
+    const headers = new Headers(options.headers || {});
+    if (!isFormData && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
 
-  if (typeof window !== 'undefined') {
-    const guestId = getOrCreateGuestSessionId();
-    if (guestId) headers.set('x-guest-session-id', guestId);
-  }
+    if (typeof window !== 'undefined') {
+      const guestId = getOrCreateGuestSessionId();
+      if (guestId) headers.set('x-guest-session-id', guestId);
+      const token = getStoredAccessToken();
+      if (token && !headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+    }
+    return headers;
+  };
 
   const doFetch = () =>
     fetch(url, {
       ...options,
-      headers,
+      headers: buildHeaders(),
       credentials: 'include',
     });
 

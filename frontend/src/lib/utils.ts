@@ -30,8 +30,12 @@ export function resolveImageUrl(url?: string | null): string {
   if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/images/')) {
     return url;
   }
-  const backendOrigin =
-    process.env.NEXT_PUBLIC_BACKEND_ORIGIN || 'http://localhost:5000';
+  const backendOrigin = (
+    process.env.NEXT_PUBLIC_BACKEND_ORIGIN ||
+    (process.env.NODE_ENV === 'production'
+      ? 'https://storyart-backend.onrender.com'
+      : 'http://localhost:5000')
+  ).replace(/\/+$/, '');
   if (url.startsWith('/uploads/')) {
     return `${backendOrigin}${url}`;
   }

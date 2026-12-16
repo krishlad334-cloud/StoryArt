@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { Button, Input } from '@/components/ui/primitives';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, setStoredAccessToken } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 import { User } from '@/types';
 
@@ -41,11 +41,14 @@ function LoginForm() {
     setLoading(true);
     setError('');
     try {
-      const res = await apiFetch<{ user: User }>('/auth/login', {
+      const res = await apiFetch<{ user: User; accessToken?: string }>('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
 
+      if (res.data.accessToken) {
+        setStoredAccessToken(res.data.accessToken);
+      }
       setUser(res.data.user);
       await mergeGuestCart();
       await fetchWishlist();

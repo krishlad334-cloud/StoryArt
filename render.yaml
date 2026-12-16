@@ -9,6 +9,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: APP_URL
+        value: https://storyart-backend.onrender.com
       - key: FRONTEND_URL
         value: https://storyart-beta.vercel.app
       - key: CORS_ORIGINS

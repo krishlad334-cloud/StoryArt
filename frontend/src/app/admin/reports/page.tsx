@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { Download, FileSpreadsheet } from 'lucide-react';
 import { Button } from '@/components/ui/primitives';
-import { API_BASE_URL, apiFetch } from '@/lib/api';
+import { API_BASE_URL, apiFetch, getStoredAccessToken } from '@/lib/api';
+import { useStoryArtStore } from '@/store/useStore';
 
 const REPORT_TYPES = [
   { key: 'sales', label: 'Sales & Revenue Report' },
@@ -17,10 +18,12 @@ const REPORT_TYPES = [
 
 export default function AdminReportsPage() {
   const [type, setType] = useState('sales');
+  const [downloading, setDownloading] = useState<'csv' | 'xlsx' | null>(null);
   const [dataset, setDataset] = useState<{
     columns: string[];
     rows: Array<Record<string, unknown>>;
   }>({ columns: [], rows: [] });
+  const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
     apiFetch<typeof dataset & { type: string }>(`/admin/reports?type=${type}`).then((res) =>
@@ -28,8 +31,39 @@ export default function AdminReportsPage() {
     );
   }, [type]);
 
-  const exportUrl = (format: 'csv' | 'xlsx') =>
-    `${API_BASE_URL}/admin/reports/export?type=${type}&format=${format}`;
+  const handleExport = async (format: 'csv' | 'xlsx') => {
+    setDownloading(format);
+    try {
+      const token = getStoredAccessToken();
+      const res = await fetch(
+        `${API_BASE_URL}/admin/reports/export?type=${type}&format=${format}`,
+        {
+          credentials: 'include',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }
+      );
+      if (!res.ok) {
+        throw new Error('Failed to export report');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `story-art-${type}-report.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      pushToast({
+        title: 'Export failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setDownloading(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -52,16 +86,23 @@ export default function AdminReportsPage() {
         </div>
 
         <div className="flex gap-2">
-          <a href={exportUrl('csv')}>
-            <Button size="sm" variant="outline">
-              <Download className="h-3.5 w-3.5" /> Export CSV
-            </Button>
-          </a>
-          <a href={exportUrl('xlsx')}>
-            <Button size="sm">
-              <FileSpreadsheet className="h-3.5 w-3.5" /> Export Excel (.xlsx)
-            </Button>
-          </a>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={downloading !== null}
+            onClick={() => void handleExport('csv')}
+          >
+            <Download className="h-3.5 w-3.5" />
+            {downloading === 'csv' ? 'Exporting...' : 'Export CSV'}
+          </Button>
+          <Button
+            size="sm"
+            disabled={downloading !== null}
+            onClick={() => void handleExport('xlsx')}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            {downloading === 'xlsx' ? 'Exporting...' : 'Export Excel (.xlsx)'}
+          </Button>
         </div>
       </div>
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, clearStoredAccessToken } from '@/lib/api';
 import { getOrCreateGuestSessionId } from '@/lib/utils';
 import { CartSummary, CustomFrameConfig, Product, User } from '@/types';
 
@@ -105,6 +105,7 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
     } catch {
       // Ignore logout network error
     }
+    clearStoredAccessToken();
     set({ user: null, wishlistIds: [], cart: emptyCart });
     await get().fetchCart();
     get().pushToast({ title: 'Signed out', variant: 'default' });

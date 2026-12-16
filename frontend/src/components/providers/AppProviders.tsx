@@ -6,10 +6,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import Lenis from 'lenis';
 import { CheckCircle2, Info, X, AlertCircle } from 'lucide-react';
 import { io } from 'socket.io-client';
+import { getStoredAccessToken, SOCKET_BASE_URL } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 import { Product } from '@/types';
-
-const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:5000';
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -85,8 +84,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   // Real-time Socket.IO notification stream for authenticated collectors
   useEffect(() => {
     if (!user) return;
-    const socket = io(SOCKET_URL, {
+    const token = getStoredAccessToken();
+    const socket = io(SOCKET_BASE_URL, {
       withCredentials: true,
+      auth: token ? { token } : undefined,
       transports: ['websocket', 'polling'],
     });
 
