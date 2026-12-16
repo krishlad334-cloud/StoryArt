@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/account/layout,_N_T_/account/downloads/layout,_N_T_/account/downloads/page,_N_T_/account/downloads"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/473776242df6064a9e6fd13c37940df2a58b17940027807c3a4cc1ce7bb39589/$/account/downloads",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/account/downloads/page"
+    },
+    "isFallback": false
+  }
+}

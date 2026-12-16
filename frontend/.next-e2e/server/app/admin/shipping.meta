@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/shipping/layout,_N_T_/admin/shipping/page,_N_T_/admin/shipping"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/098bf1425e44d5367f37c3b7768f590db40b1ae81ad4a6cf28c2e602ee9c12ce/$/admin/shipping",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/admin/shipping/page"
+    },
+    "isFallback": false
+  }
+}

@@ -1,0 +1,6 @@
+User-Agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /account/
+
+Sitemap: http://localhost:3055/sitemap.xml
