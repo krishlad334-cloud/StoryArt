@@ -65,33 +65,48 @@ export default function ProductDetailPage() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
+    let active = true;
     const load = async () => {
       setLoading(true);
       try {
-        const res = await apiFetch<{
-          product: Product;
-          reviews: ReviewRecord[];
-          digitalMetadata?: Product['digitalAsset'];
-        }>(`/products/${slug}`);
+        const [prodResult, relResult] = await Promise.allSettled([
+          apiFetch<{
+            product: Product;
+            reviews: ReviewRecord[];
+            digitalMetadata?: Product['digitalAsset'];
+          }>(`/products/${slug}`),
+          apiFetch<Product[]>(`/products/${slug}/related`),
+        ]);
 
-        const loadedProd = {
-          ...res.data.product,
-          digitalAsset: res.data.digitalMetadata || res.data.product.digitalAsset,
-        };
-        setProduct(loadedProd);
-        setReviews(res.data.reviews || []);
-        setSelectedVariantId(loadedProd.variants?.[0]?._id || '');
-        addRecentlyViewed(loadedProd);
+        if (!active) return;
 
-        const relRes = await apiFetch<Product[]>(`/products/${slug}/related`);
-        setRelated(relRes.data);
+        if (prodResult.status === 'fulfilled') {
+          const loadedProd = {
+            ...prodResult.value.data.product,
+            digitalAsset:
+              prodResult.value.data.digitalMetadata || prodResult.value.data.product.digitalAsset,
+          };
+          setProduct(loadedProd);
+          setReviews(prodResult.value.data.reviews || []);
+          setSelectedVariantId(loadedProd.variants?.[0]?._id || '');
+          addRecentlyViewed(loadedProd);
+        } else {
+          setProduct(null);
+        }
+
+        if (relResult.status === 'fulfilled') {
+          setRelated(relResult.value.data);
+        }
       } catch {
-        setProduct(null);
+        if (active) setProduct(null);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     if (slug) void load();
+    return () => {
+      active = false;
+    };
   }, [slug, addRecentlyViewed]);
 
   // Check if current logged-in customer has an eligible paid order for this product

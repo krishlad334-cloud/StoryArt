@@ -12,6 +12,7 @@ node_modules/
 
 # Next.js
 frontend/.next/
+frontend/.next*/
 frontend/out/
 frontend/build/
 next-env.d.ts
