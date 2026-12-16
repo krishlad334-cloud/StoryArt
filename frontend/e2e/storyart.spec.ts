@@ -24,12 +24,20 @@ test.describe('STORY ART Full-Stack E2E & Responsive Verification', () => {
     await assertNoOverflow(page);
   });
 
-  test('Shop page filters live MongoDB products with zero horizontal overflow', async ({
+  test('Shop and Collections pages filter live MongoDB products with zero horizontal overflow', async ({
     page,
   }) => {
+    await page.goto('/collections');
+    await expect(page.getByRole('heading', { name: /Gallery Collections/i })).toBeVisible();
+    await assertNoOverflow(page);
+
     await page.goto('/shop');
     await expect(page.getByText('Terracotta Horizon Impasto Canvas')).toBeVisible();
     await expect(page.getByText('Nordic Arch Minimalist Printable Art Set')).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.goto('/product/terracotta-horizon-impasto-canvas');
+    await expect(page.getByRole('heading', { name: 'Terracotta Horizon Impasto Canvas' })).toBeVisible();
     await assertNoOverflow(page);
   });
 
@@ -99,6 +107,10 @@ test.describe('STORY ART Full-Stack E2E & Responsive Verification', () => {
 
     await page.goto('/admin/products');
     await expect(page.getByText('Terracotta Horizon Impasto Canvas')).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.goto('/admin/orders');
+    await expect(page.getByPlaceholder('Search order number or customer email...')).toBeVisible();
     await assertNoOverflow(page);
 
     await page.goto('/admin/auctions');

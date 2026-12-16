@@ -62,6 +62,10 @@
   @apply mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10;
 }
 
+.safe-pb {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

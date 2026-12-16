@@ -242,12 +242,12 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                 title={section.title}
                 subtitle={section.subtitle}
               />
-              <div className="flex gap-5 overflow-x-auto pb-4 no-scrollbar lg:grid lg:grid-cols-6 lg:overflow-visible">
+              <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 no-scrollbar sm:gap-5 lg:grid lg:grid-cols-6 lg:overflow-visible">
                 {data.categories.slice(0, 12).map((cat) => (
                   <Link
                     key={cat._id}
                     href={`/shop?category=${cat.slug}`}
-                    className="group min-w-[170px] shrink-0 overflow-hidden rounded-[4px] border border-border bg-white shadow-card transition-transform hover:-translate-y-1 lg:min-w-0"
+                    className="group min-w-[152px] snap-start shrink-0 overflow-hidden rounded-[4px] border border-border bg-white shadow-card transition-transform hover:-translate-y-1 sm:min-w-[172px] lg:min-w-0"
                   >
                     <div className="aspect-square overflow-hidden bg-ivory">
                       <img
@@ -283,7 +283,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   </Link>
                 }
               />
-              <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
                 {data.bestsellers.slice(0, 4).map((product) => (
                   <ProductCard key={product._id} product={product} />
                 ))}
@@ -313,7 +313,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   </Link>
                 }
               />
-              <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
                 {data.newArrivals.slice(0, 4).map((product) => (
                   <ProductCard key={product._id} product={product} />
                 ))}

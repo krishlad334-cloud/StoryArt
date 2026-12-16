@@ -107,8 +107,8 @@ export function ProductCard({ product }: { product: Product }) {
       </div>
 
       {/* Product Card Body */}
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-center justify-between gap-2 text-[11px] uppercase tracking-wider text-brown-muted">
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
+        <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-brown-muted sm:text-[11px]">
           <span className="truncate">
             {typeof product.category === 'object' ? product.category.name : 'Gallery Work'}
           </span>
@@ -125,25 +125,25 @@ export function ProductCard({ product }: { product: Product }) {
 
         <Link
           href={`/product/${product.slug}`}
-          className="mt-1.5 line-clamp-2 font-serif text-lg font-medium leading-snug text-brown hover:text-terracotta"
+          className="mt-1.5 line-clamp-2 font-serif text-base font-medium leading-snug text-brown hover:text-terracotta sm:text-lg"
         >
           {product.title}
         </Link>
 
-        <div className="mt-auto flex items-center justify-between pt-3">
-          <div className="flex items-baseline gap-2">
-            <span className="text-base font-semibold tabular-nums text-brown">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-2.5 sm:pt-3">
+          <div className="flex items-baseline gap-1.5 sm:gap-2">
+            <span className="text-sm font-semibold tabular-nums text-brown sm:text-base">
               {formatINR(activePrice)}
             </span>
             {hasDiscount && (
-              <span className="text-xs text-brown-soft line-through tabular-nums">
+              <span className="text-[11px] text-brown-soft line-through tabular-nums sm:text-xs">
                 {formatINR(product.basePrice)}
               </span>
             )}
           </div>
           <span
             className={cn(
-              'text-[11px] font-medium',
+              'text-[10px] font-medium sm:text-[11px]',
               totalAvailable > 0 ? 'text-[#5C7A52]' : 'text-[#9E4747]'
             )}
           >
@@ -155,16 +155,28 @@ export function ProductCard({ product }: { product: Product }) {
           </span>
         </div>
 
-        {/* Mobile Touch-Friendly Add Button */}
-        <button
-          type="button"
-          disabled={adding || totalAvailable <= 0}
-          onClick={handleQuickAdd}
-          className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-[2px] border border-brown/30 text-[11px] font-medium uppercase tracking-wider text-brown hover:bg-champagne/40 lg:hidden"
-        >
-          <ShoppingBag className="h-3.5 w-3.5" />
-          {totalAvailable <= 0 ? 'Sold Out' : adding ? 'Adding...' : 'Add to Bag'}
-        </button>
+        {/* Mobile & Tablet Touch-Friendly Action Row */}
+        <div className="mt-3 flex items-center gap-1.5 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setQuickViewProduct(product)}
+            aria-label={`Quick view ${product.title}`}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border border-border bg-ivory/70 text-brown hover:bg-champagne/40"
+          >
+            <Eye className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            disabled={adding || totalAvailable <= 0}
+            onClick={handleQuickAdd}
+            className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-brown/30 px-2 text-[11px] font-medium uppercase tracking-wider text-brown hover:bg-champagne/40 disabled:opacity-50"
+          >
+            <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">
+              {totalAvailable <= 0 ? 'Sold Out' : adding ? 'Adding...' : 'Add to Bag'}
+            </span>
+          </button>
+        </div>
       </div>
     </motion.article>
   );

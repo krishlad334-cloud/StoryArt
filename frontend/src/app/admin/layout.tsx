@@ -148,7 +148,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         })}
       </nav>
 
-      <div className="border-t border-border p-3 space-y-2">
+      <div className="safe-pb border-t border-border p-3 space-y-2">
         <Link
           href="/"
           className="flex items-center gap-2.5 rounded-[3px] px-3 py-2 text-xs text-brown-muted hover:bg-ivory hover:text-brown"
@@ -221,7 +221,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 )}
               </button>
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 rounded-[4px] border border-border bg-white p-4 shadow-elevated z-50">
+                <div className="absolute right-0 z-50 mt-2 w-[calc(100vw-2rem)] max-w-80 rounded-[4px] border border-border bg-white p-4 shadow-elevated">
                   <div className="flex items-center justify-between border-b border-border pb-2 text-xs font-semibold text-brown">
                     <span>Notifications</span>
                     <button

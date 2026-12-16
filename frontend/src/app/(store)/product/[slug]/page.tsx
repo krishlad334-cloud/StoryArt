@@ -220,7 +220,7 @@ export default function ProductDetailPage() {
   };
 
   return (
-    <div className="pb-24 sm:pb-16">
+    <div className="pb-24 lg:pb-14">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
@@ -603,7 +603,7 @@ export default function ProductDetailPage() {
             <h2 className="mb-8 font-serif text-3xl font-medium text-brown">
               Pair With Curated Works
             </h2>
-            <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 md:grid-cols-4">
               {related.map((p) => (
                 <ProductCard key={p._id} product={p} />
               ))}
@@ -614,7 +614,7 @@ export default function ProductDetailPage() {
         {recentlyViewed.filter((r) => r._id !== product._id).length > 0 && (
           <section className="mt-14 border-t border-border pt-10">
             <h2 className="mb-6 font-serif text-2xl font-medium text-brown">Recently Viewed</h2>
-            <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 md:grid-cols-4">
               {recentlyViewed
                 .filter((r) => r._id !== product._id)
                 .slice(0, 4)
@@ -626,11 +626,11 @@ export default function ProductDetailPage() {
         )}
       </div>
 
-      {/* Mobile Sticky Add to Bag Bar */}
+      {/* Mobile & Tablet Sticky Add to Bag Bar */}
       {product.productType !== 'customizable' && (
-        <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-4 border-t border-border bg-white/95 px-4 py-3 backdrop-blur-md lg:hidden">
-          <div>
-            <div className="text-xs text-brown-muted line-clamp-1">{product.title}</div>
+        <div className="safe-pb fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-border bg-white/95 px-4 pt-3 backdrop-blur-md lg:hidden">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-xs text-brown-muted">{product.title}</div>
             <div className="text-base font-semibold tabular-nums text-brown">
               {formatINR(displayPrice)}
             </div>
@@ -638,7 +638,8 @@ export default function ProductDetailPage() {
           <Button
             onClick={() => void handleAdd(false)}
             disabled={adding || availableStock <= 0}
-            size="sm"
+            size="md"
+            className="shrink-0"
           >
             {availableStock <= 0 ? 'Sold Out' : adding ? 'Adding...' : 'Add to Bag'}
           </Button>

@@ -47,6 +47,19 @@ function ShopContent() {
   const [sort, setSort] = useState(searchParams.get('sort') || 'newest');
   const [page, setPage] = useState(Number(searchParams.get('page') || 1));
 
+  const activeFilterCount = [
+    category,
+    productType,
+    orientation,
+    size,
+    material,
+    color,
+    minPrice,
+    maxPrice,
+    inStock ? 'inStock' : '',
+    limitedEdition ? 'limited' : '',
+  ].filter(Boolean).length;
+
   useEffect(() => {
     apiFetch<Category[]>('/categories')
       .then((res) => setCategories(res.data))
@@ -369,18 +382,18 @@ function ShopContent() {
       </div>
 
       {/* Top Toolbar */}
-      <div className="my-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 items-center gap-3">
+      <div className="my-6 flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="flex flex-1 items-center gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={() => setMobileFiltersOpen(true)}
-            className="inline-flex h-11 items-center gap-2 rounded-[3px] border border-border bg-white px-4 text-xs font-semibold uppercase tracking-wider text-brown lg:hidden"
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-[3px] border border-border bg-white px-3.5 text-xs font-semibold uppercase tracking-wider text-brown lg:hidden"
           >
             <SlidersHorizontal className="h-4 w-4" />
-            Filters
+            <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
           </button>
 
-          <div className="relative flex-1 max-w-md">
+          <div className="relative min-w-0 flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brown-muted" />
             <input
               type="text"
@@ -427,7 +440,7 @@ function ShopContent() {
 
         <div className="lg:col-span-9">
           {loading ? (
-            <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3.5 min-[360px]:grid-cols-2 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="space-y-3 rounded-[4px] border border-border bg-white p-3">
                   <Skeleton className="aspect-[4/5] w-full" />
@@ -448,7 +461,7 @@ function ShopContent() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3.5 min-[360px]:grid-cols-2 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
                 {products.map((product) => (
                   <ProductCard key={product._id} product={product} />
                 ))}
@@ -498,7 +511,7 @@ function ShopContent() {
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-              className="fixed inset-x-0 bottom-0 z-[75] max-h-[85vh] overflow-y-auto rounded-t-[8px] border-t border-border bg-white p-6 shadow-elevated lg:hidden"
+              className="safe-pb fixed inset-x-0 bottom-0 z-[75] max-h-[85vh] overflow-y-auto rounded-t-[8px] border-t border-border bg-white px-5 pt-5 shadow-elevated sm:px-6 sm:pt-6 lg:hidden"
             >
               <div className="mb-4 flex items-center justify-between">
                 <span className="font-serif text-xl text-brown">Filter Artworks</span>

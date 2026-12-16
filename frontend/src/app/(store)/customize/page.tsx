@@ -187,7 +187,7 @@ export default function CustomFrameBuilderPage() {
       : 'bg-[#F3EDE2]';
 
   return (
-    <div className="gallery-container py-10 sm:py-14">
+    <div className="gallery-container py-8 pb-24 sm:py-14 lg:pb-14">
       <div className="border-b border-border pb-8">
         <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.25em] text-terracotta">
           <Sparkles className="h-4 w-4" /> Interactive 2D Framing Studio
@@ -205,11 +205,11 @@ export default function CustomFrameBuilderPage() {
         {/* Left: Interactive 2D Preview Stage */}
         <div className="lg:col-span-6">
           <div className="sticky top-28 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-brown-muted">
                 Live 2D Wall Preview
               </span>
-              <div className="flex items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs sm:gap-2">
                 <span className="text-brown-muted">Wall Tone:</span>
                 {(['ivory', 'champagne', 'sage'] as const).map((tone) => (
                   <button
@@ -229,7 +229,7 @@ export default function CustomFrameBuilderPage() {
             </div>
 
             <div
-              className={`flex min-h-[420px] items-center justify-center rounded-[4px] border border-border p-8 transition-colors sm:min-h-[520px] sm:p-14 ${wallClass}`}
+              className={`flex min-h-[300px] items-center justify-center rounded-[4px] border border-border p-5 transition-colors sm:min-h-[440px] sm:p-10 lg:min-h-[520px] lg:p-14 ${wallClass}`}
             >
               {/* Outer Picture Frame */}
               <div
@@ -244,7 +244,7 @@ export default function CustomFrameBuilderPage() {
                   boxShadow:
                     '0 24px 48px -12px rgba(67, 52, 40, 0.35), inset 0 2px 6px rgba(0,0,0,0.18)',
                 }}
-                className={`relative w-full max-w-[340px] border-solid transition-all duration-300 ${activeSizeObj.ratio}`}
+                className={`relative w-full max-w-[260px] border-solid transition-all duration-300 sm:max-w-[340px] ${activeSizeObj.ratio}`}
               >
                 {/* Inner Mat Board */}
                 <div
@@ -450,8 +450,8 @@ export default function CustomFrameBuilderPage() {
           </div>
 
           {/* Summary & Add to Cart */}
-          <div className="rounded-[4px] border border-brown/25 bg-white p-6 shadow-elevated">
-            <div className="flex items-center justify-between">
+          <div className="rounded-[4px] border border-brown/25 bg-white p-5 shadow-elevated sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="text-xs uppercase tracking-wider text-brown-muted">
                   Custom Atelier Total
@@ -464,6 +464,7 @@ export default function CustomFrameBuilderPage() {
                 size="lg"
                 onClick={handleAddCustomFrame}
                 disabled={adding || uploading}
+                className="w-full sm:w-auto"
               >
                 <ShoppingBag className="h-4 w-4" />
                 {adding ? 'Adding to Bag...' : 'Add Custom Frame to Bag'}
@@ -471,6 +472,27 @@ export default function CustomFrameBuilderPage() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Mobile & Tablet Sticky Price + Add Bar */}
+      <div className="safe-pb fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-border bg-white/95 px-4 pt-3 backdrop-blur-md lg:hidden">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[11px] text-brown-muted">
+            {size} · {frameColor}
+          </div>
+          <div className="text-base font-semibold tabular-nums text-brown">
+            {formatINR(pricing.totalUnitPrice)}
+          </div>
+        </div>
+        <Button
+          size="md"
+          onClick={handleAddCustomFrame}
+          disabled={adding || uploading}
+          className="shrink-0"
+        >
+          <ShoppingBag className="h-4 w-4" />
+          {adding ? 'Adding...' : 'Add to Bag'}
+        </Button>
       </div>
     </div>
   );

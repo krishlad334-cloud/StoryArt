@@ -403,7 +403,7 @@ export default function AuctionDetailPage() {
             </div>
 
             {/* Current Highest Bid Panel */}
-            <div className="mt-5 grid grid-cols-2 gap-4 border-y border-border py-5">
+            <div className="mt-5 grid grid-cols-1 gap-4 border-y border-border py-5 min-[360px]:grid-cols-2">
               <div>
                 <p className="text-xs uppercase tracking-wider text-brown-muted">
                   {auction.totalBidsCount > 0 ? 'Current Highest Bid' : 'Starting Bid'}
@@ -448,7 +448,7 @@ export default function AuctionDetailPage() {
                         key={add}
                         type="button"
                         onClick={() => setBidAmount(String(val))}
-                        className="rounded-[2px] border border-border bg-ivory px-3 py-1.5 text-xs font-medium text-brown hover:border-brown"
+                        className="min-h-[38px] rounded-[2px] border border-border bg-ivory px-3.5 py-1.5 text-xs font-medium text-brown hover:border-brown"
                       >
                         {formatINR(val)}
                       </button>
@@ -582,7 +582,7 @@ export default function AuctionDetailPage() {
             ) : (
               <div className="mt-4 divide-y divide-border">
                 {bids.map((b) => (
-                  <div key={b._id} className="flex items-center justify-between py-3 text-sm">
+                  <div key={b._id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                     <div>
                       <span className="font-medium text-brown">
                         {typeof b.bidder === 'object' && b.bidder ? b.bidder.name : 'Collector'}

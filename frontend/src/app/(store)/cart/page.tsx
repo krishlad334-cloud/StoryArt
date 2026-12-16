@@ -114,7 +114,8 @@ export default function CartPage() {
                             ? void updateCartItem(item._id, item.quantity - 1)
                             : void removeCartItem(item._id)
                         }
-                        className="flex h-8 w-8 items-center justify-center text-brown hover:bg-champagne/40"
+                        aria-label={`Decrease quantity for ${item.title}`}
+                        className="flex h-10 w-10 items-center justify-center text-brown hover:bg-champagne/40"
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
@@ -125,7 +126,8 @@ export default function CartPage() {
                         type="button"
                         onClick={() => void updateCartItem(item._id, item.quantity + 1)}
                         disabled={item.quantity >= item.availableStock}
-                        className="flex h-8 w-8 items-center justify-center text-brown hover:bg-champagne/40 disabled:opacity-40"
+                        aria-label={`Increase quantity for ${item.title}`}
+                        className="flex h-10 w-10 items-center justify-center text-brown hover:bg-champagne/40 disabled:opacity-40"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>

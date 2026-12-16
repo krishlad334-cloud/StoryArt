@@ -223,77 +223,83 @@ export default function AdminProductsPage() {
         </Button>
       </div>
 
-      <div className="overflow-x-auto rounded-[4px] border border-border bg-white shadow-card">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-border bg-ivory/70 text-brown-muted">
-            <tr>
-              <th className="px-4 py-3">Artwork</th>
-              <th className="px-4 py-3">SKU</th>
-              <th className="px-4 py-3">Type</th>
-              <th className="px-4 py-3">Price</th>
-              <th className="px-4 py-3">Stock</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border/70">
-            {products.map((p) => {
-              const totalStock = p.variants.reduce((s, v) => s + v.availableStock, 0);
-              return (
-                <tr key={p._id}>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={resolveImageUrl(p.images[0]?.url)}
-                        alt={p.title}
-                        className="h-11 w-11 rounded-[2px] border border-border object-cover"
-                      />
-                      <div>
-                        <div className="font-semibold text-brown">{p.title}</div>
-                        <div className="text-[11px] text-brown-muted">
-                          {typeof p.category === 'object' ? p.category.name : ''}
-                        </div>
+      <div className="rounded-[4px] border border-border bg-white shadow-card text-xs">
+        <div className="hidden grid-cols-[2.2fr_1fr_0.8fr_0.8fr_0.7fr_0.9fr_84px] items-center gap-3 border-b border-border bg-ivory/70 px-4 py-3 font-semibold text-brown-muted md:grid">
+          <span>Artwork</span>
+          <span>SKU</span>
+          <span>Type</span>
+          <span>Price</span>
+          <span>Stock</span>
+          <span>Status</span>
+          <span className="text-right">Actions</span>
+        </div>
+
+        <div className="divide-y divide-border/70">
+          {products.map((p) => {
+            const totalStock = p.variants.reduce((s, v) => s + v.availableStock, 0);
+            return (
+              <div
+                key={p._id}
+                className="flex flex-col gap-3 p-4 md:grid md:grid-cols-[2.2fr_1fr_0.8fr_0.8fr_0.7fr_0.9fr_84px] md:items-center md:gap-3 md:py-3"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <img
+                      src={resolveImageUrl(p.images[0]?.url)}
+                      alt={p.title}
+                      className="h-12 w-11 shrink-0 rounded-[2px] border border-border object-cover md:h-11 md:w-11"
+                    />
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold text-brown">{p.title}</div>
+                      <div className="truncate text-[11px] text-brown-muted">
+                        {typeof p.category === 'object' ? p.category.name : ''}
                       </div>
                     </div>
-                  </td>
-                  <td className="px-4 py-3 font-mono">{p.sku}</td>
-                  <td className="px-4 py-3 capitalize">{p.productType}</td>
-                  <td className="px-4 py-3 font-semibold tabular-nums">
-                    {formatINR(p.discountPrice ?? p.basePrice)}
-                  </td>
-                  <td className="px-4 py-3">
-                    {p.productType === 'digital' ? 'Digital ∞' : totalStock}
-                  </td>
-                  <td className="px-4 py-3">
+                  </div>
+                  <div className="shrink-0 md:hidden">
                     <Badge variant={p.status === 'published' ? 'sage' : 'champagne'}>
                       {p.status}
                     </Badge>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="inline-flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(p)}
-                        className="rounded-[2px] border border-border p-1.5 text-brown hover:bg-champagne/40"
-                        title="Edit"
-                      >
-                        <Edit2 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleArchive(p._id)}
-                        className="rounded-[2px] border border-border p-1.5 text-[#9E4747] hover:bg-[#F8E4E4]"
-                        title="Archive"
-                      >
-                        <Archive className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] text-brown-muted md:contents md:text-xs md:text-brown">
+                  <span className="font-mono">{p.sku}</span>
+                  <span className="capitalize">{p.productType}</span>
+                  <span className="font-semibold tabular-nums text-brown">
+                    {formatINR(p.discountPrice ?? p.basePrice)}
+                  </span>
+                  <span>{p.productType === 'digital' ? 'Digital ∞' : `${totalStock} left`}</span>
+                  <span className="hidden md:inline-flex">
+                    <Badge variant={p.status === 'published' ? 'sage' : 'champagne'}>
+                      {p.status}
+                    </Badge>
+                  </span>
+                  <div className="ml-auto flex gap-2 md:ml-0 md:justify-end">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(p)}
+                      className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-border text-brown hover:bg-champagne/40 md:h-7 md:w-7"
+                      title="Edit"
+                      aria-label={`Edit ${p.title}`}
+                    >
+                      <Edit2 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleArchive(p._id)}
+                      className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-border text-[#9E4747] hover:bg-[#F8E4E4] md:h-7 md:w-7"
+                      title="Archive"
+                      aria-label={`Archive ${p.title}`}
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Add/Edit Modal */}

@@ -148,7 +148,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-5">
         {cards.map((c) => {
           const Icon = c.icon;
           return (
@@ -254,37 +254,43 @@ export default function AdminDashboardPage() {
               View All
             </Link>
           </div>
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-border text-brown-muted">
-                <tr>
-                  <th className="py-2.5">Order</th>
-                  <th className="py-2.5">Customer</th>
-                  <th className="py-2.5">Total</th>
-                  <th className="py-2.5">Payment</th>
-                  <th className="py-2.5">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/70">
-                {data.recentOrders.map((o) => (
-                  <tr key={o._id}>
-                    <td className="py-3 font-semibold text-brown">{o.orderNumber}</td>
-                    <td className="py-3 text-brown-muted">
-                      {o.user?.name || o.guestEmail || 'Guest'}
-                    </td>
-                    <td className="py-3 tabular-nums font-medium">
+          <div className="mt-4 text-xs">
+            <div className="hidden grid-cols-[1.3fr_1.4fr_0.9fr_0.8fr_1fr] gap-2 border-b border-border pb-2.5 font-semibold text-brown-muted sm:grid">
+              <span>Order</span>
+              <span>Customer</span>
+              <span>Total</span>
+              <span>Payment</span>
+              <span>Status</span>
+            </div>
+            <div className="divide-y divide-border/70">
+              {data.recentOrders.map((o) => (
+                <div
+                  key={o._id}
+                  className="flex flex-col gap-1.5 py-3 sm:grid sm:grid-cols-[1.3fr_1.4fr_0.9fr_0.8fr_1fr] sm:items-center sm:gap-2"
+                >
+                  <div className="flex items-center justify-between sm:block">
+                    <span className="font-semibold text-brown">{o.orderNumber}</span>
+                    <span className="font-medium tabular-nums sm:hidden">
                       {formatINR(o.pricing.grandTotal)}
-                    </td>
-                    <td className="py-3">
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-brown-muted sm:contents">
+                    <span className="truncate">{o.user?.name || o.guestEmail || 'Guest'}</span>
+                    <span className="hidden font-medium tabular-nums text-brown sm:inline">
+                      {formatINR(o.pricing.grandTotal)}
+                    </span>
+                    <span>
                       <Badge variant={o.paymentStatus === 'paid' ? 'sage' : 'champagne'}>
                         {o.paymentStatus}
                       </Badge>
-                    </td>
-                    <td className="py-3">{formatStatusLabel(o.fulfillmentStatus)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </span>
+                    <span className="text-[11px] sm:text-xs">
+                      {formatStatusLabel(o.fulfillmentStatus)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 

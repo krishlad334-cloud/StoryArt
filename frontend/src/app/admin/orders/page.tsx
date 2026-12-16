@@ -124,45 +124,48 @@ export default function AdminOrdersPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="overflow-x-auto rounded-[4px] border border-border bg-white shadow-card lg:col-span-7">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-ivory/70 text-brown-muted">
-              <tr>
-                <th className="px-4 py-3">Order</th>
-                <th className="px-4 py-3">Total</th>
-                <th className="px-4 py-3">Payment</th>
-                <th className="px-4 py-3">Fulfillment</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/70">
-              {orders.map((o) => (
-                <tr
-                  key={o._id}
-                  onClick={() => {
-                    setSelected(o);
-                    setNextStatus(o.fulfillmentStatus);
-                  }}
-                  className={`cursor-pointer hover:bg-ivory/70 ${
-                    selected?._id === o._id ? 'bg-champagne/30' : ''
-                  }`}
-                >
-                  <td className="px-4 py-3 font-semibold text-brown">
-                    {o.orderNumber}
-                    <div className="text-[11px] font-normal text-brown-muted">
-                      {new Date(o.createdAt).toLocaleDateString('en-IN')}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 tabular-nums">{formatINR(o.pricing.grandTotal)}</td>
-                  <td className="px-4 py-3">
+        <div className="rounded-[4px] border border-border bg-white shadow-card lg:col-span-7 text-xs">
+          <div className="hidden grid-cols-[1.5fr_0.8fr_0.8fr_1fr] items-center gap-3 border-b border-border bg-ivory/70 px-4 py-3 font-semibold text-brown-muted sm:grid">
+            <span>Order</span>
+            <span>Total</span>
+            <span>Payment</span>
+            <span>Fulfillment</span>
+          </div>
+          <div className="divide-y divide-border/70">
+            {orders.map((o) => (
+              <button
+                key={o._id}
+                type="button"
+                onClick={() => {
+                  setSelected(o);
+                  setNextStatus(o.fulfillmentStatus);
+                }}
+                className={`flex w-full flex-col gap-2 p-4 text-left transition-colors sm:grid sm:grid-cols-[1.5fr_0.8fr_0.8fr_1fr] sm:items-center sm:gap-3 sm:py-3 ${
+                  selected?._id === o._id ? 'bg-champagne/30' : 'hover:bg-ivory/70'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 sm:block">
+                  <div className="font-semibold text-brown">{o.orderNumber}</div>
+                  <div className="text-[11px] font-normal text-brown-muted">
+                    {new Date(o.createdAt).toLocaleDateString('en-IN')}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 sm:contents">
+                  <span className="font-semibold tabular-nums text-brown">
+                    {formatINR(o.pricing.grandTotal)}
+                  </span>
+                  <span>
                     <Badge variant={o.paymentStatus === 'paid' ? 'sage' : 'champagne'}>
                       {o.paymentStatus}
                     </Badge>
-                  </td>
-                  <td className="px-4 py-3">{formatStatusLabel(o.fulfillmentStatus)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </span>
+                  <span className="text-brown-muted sm:text-brown">
+                    {formatStatusLabel(o.fulfillmentStatus)}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="rounded-[4px] border border-border bg-white p-6 shadow-card lg:col-span-5">

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { CartDrawer } from '@/components/shop/CartDrawer';
@@ -29,6 +29,13 @@ export const metadata: Metadata = {
   alternates: {
     canonical: '/',
   },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#F8F4EC',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
