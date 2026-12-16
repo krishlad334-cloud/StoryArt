@@ -1,0 +1,496 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { Plus, Search, Upload, Archive, Edit2, X } from 'lucide-react';
+import { Badge, Button, Input, Textarea } from '@/components/ui/primitives';
+import { apiFetch } from '@/lib/api';
+import { formatINR, resolveImageUrl } from '@/lib/utils';
+import { useStoryArtStore } from '@/store/useStore';
+import { Category, Product } from '@/types';
+
+export default function AdminProductsPage() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [search, setSearch] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const [form, setForm] = useState({
+    title: '',
+    shortDescription: '',
+    description: '',
+    productType: 'physical' as 'physical' | 'digital' | 'customizable',
+    category: '',
+    basePrice: 4990,
+    discountPrice: '',
+    sku: '',
+    imageUrl: '/images/impasto-terracotta-oak.jpg',
+    variantLabel: '18×24 in · White Oak',
+    variantSize: '18x24 in',
+    variantColor: 'Natural Oak',
+    variantMaterial: 'Solid White Oak',
+    variantStock: 15,
+    isFeatured: false,
+    isBestseller: false,
+    isNewArrival: true,
+    isLimitedEdition: false,
+    status: 'published' as 'draft' | 'published' | 'archived',
+  });
+
+  const pushToast = useStoryArtStore((s) => s.pushToast);
+
+  const loadData = () => {
+    const params = search ? `?search=${encodeURIComponent(search)}` : '';
+    apiFetch<Product[]>(`/admin/products${params}`).then((res) => setProducts(res.data));
+  };
+
+  useEffect(() => {
+    loadData();
+    apiFetch<Category[]>('/admin/categories').then((res) => {
+      setCategories(res.data);
+      if (res.data[0] && !form.category) {
+        setForm((f) => ({ ...f, category: res.data[0]._id }));
+      }
+    });
+  }, [search]);
+
+  const openCreate = () => {
+    setEditingId(null);
+    setForm({
+      title: '',
+      shortDescription: '',
+      description: '',
+      productType: 'physical',
+      category: categories[0]?._id || '',
+      basePrice: 4990,
+      discountPrice: '',
+      sku: `SA-${Date.now().toString().slice(-5)}`,
+      imageUrl: '/images/impasto-terracotta-oak.jpg',
+      variantLabel: '18×24 in · White Oak',
+      variantSize: '18x24 in',
+      variantColor: 'Natural Oak',
+      variantMaterial: 'Solid White Oak',
+      variantStock: 15,
+      isFeatured: false,
+      isBestseller: false,
+      isNewArrival: true,
+      isLimitedEdition: false,
+      status: 'published',
+    });
+    setModalOpen(true);
+  };
+
+  const openEdit = (p: Product) => {
+    setEditingId(p._id);
+    const v = p.variants[0];
+    setForm({
+      title: p.title,
+      shortDescription: p.shortDescription,
+      description: p.description,
+      productType: p.productType,
+      category: typeof p.category === 'object' ? p.category._id : p.category,
+      basePrice: p.basePrice,
+      discountPrice: p.discountPrice ? String(p.discountPrice) : '',
+      sku: p.sku,
+      imageUrl: p.images[0]?.url || '/images/impasto-terracotta-oak.jpg',
+      variantLabel: v?.label || 'Standard',
+      variantSize: v?.size || '18x24 in',
+      variantColor: v?.color || 'Natural Oak',
+      variantMaterial: v?.material || 'Solid White Oak',
+      variantStock: v?.availableStock ?? 10,
+      isFeatured: p.isFeatured,
+      isBestseller: p.isBestseller,
+      isNewArrival: p.isNewArrival,
+      isLimitedEdition: p.isLimitedEdition,
+      status: p.status,
+    });
+    setModalOpen(true);
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await apiFetch<{ url: string }>('/uploads/admin-media', {
+        method: 'POST',
+        body: fd,
+      });
+      setForm((f) => ({ ...f, imageUrl: res.data.url }));
+      pushToast({ title: 'Artwork image uploaded', variant: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Image upload failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const payload = {
+        title: form.title,
+        shortDescription: form.shortDescription,
+        description: form.description,
+        productType: form.productType,
+        category: form.category,
+        basePrice: Number(form.basePrice),
+        ...(form.discountPrice ? { discountPrice: Number(form.discountPrice) } : {}),
+        sku: form.sku,
+        images: [{ url: form.imageUrl, alt: form.title, isPrimary: true }],
+        availableSizes: [form.variantSize],
+        materials: [form.variantMaterial],
+        colors: [form.variantColor],
+        isFeatured: form.isFeatured,
+        isBestseller: form.isBestseller,
+        isNewArrival: form.isNewArrival,
+        isLimitedEdition: form.isLimitedEdition,
+        status: form.status,
+        ...(editingId
+          ? {}
+          : {
+              variants: [
+                {
+                  sku: `${form.sku}-V1`,
+                  label: form.variantLabel,
+                  size: form.variantSize,
+                  color: form.variantColor,
+                  material: form.variantMaterial,
+                  price: Number(form.basePrice),
+                  ...(form.discountPrice ? { discountPrice: Number(form.discountPrice) } : {}),
+                  totalStock: Number(form.variantStock),
+                  availableStock: Number(form.variantStock),
+                },
+              ],
+            }),
+      };
+
+      if (editingId) {
+        await apiFetch(`/admin/products/${editingId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        pushToast({ title: 'Product updated', variant: 'success' });
+      } else {
+        await apiFetch('/admin/products', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        pushToast({ title: 'Product created', variant: 'success' });
+      }
+      setModalOpen(false);
+      loadData();
+    } catch (err) {
+      pushToast({
+        title: 'Save failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleArchive = async (id: string) => {
+    await apiFetch(`/admin/products/${id}`, { method: 'DELETE' });
+    loadData();
+    pushToast({ title: 'Product archived' });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brown-muted" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search products by title or SKU..."
+            className="pl-9"
+          />
+        </div>
+        <Button onClick={openCreate}>
+          <Plus className="h-4 w-4" /> Add Product
+        </Button>
+      </div>
+
+      <div className="overflow-x-auto rounded-[4px] border border-border bg-white shadow-card">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-border bg-ivory/70 text-brown-muted">
+            <tr>
+              <th className="px-4 py-3">Artwork</th>
+              <th className="px-4 py-3">SKU</th>
+              <th className="px-4 py-3">Type</th>
+              <th className="px-4 py-3">Price</th>
+              <th className="px-4 py-3">Stock</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/70">
+            {products.map((p) => {
+              const totalStock = p.variants.reduce((s, v) => s + v.availableStock, 0);
+              return (
+                <tr key={p._id}>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={resolveImageUrl(p.images[0]?.url)}
+                        alt={p.title}
+                        className="h-11 w-11 rounded-[2px] border border-border object-cover"
+                      />
+                      <div>
+                        <div className="font-semibold text-brown">{p.title}</div>
+                        <div className="text-[11px] text-brown-muted">
+                          {typeof p.category === 'object' ? p.category.name : ''}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 font-mono">{p.sku}</td>
+                  <td className="px-4 py-3 capitalize">{p.productType}</td>
+                  <td className="px-4 py-3 font-semibold tabular-nums">
+                    {formatINR(p.discountPrice ?? p.basePrice)}
+                  </td>
+                  <td className="px-4 py-3">
+                    {p.productType === 'digital' ? 'Digital ∞' : totalStock}
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge variant={p.status === 'published' ? 'sage' : 'champagne'}>
+                      {p.status}
+                    </Badge>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="inline-flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(p)}
+                        className="rounded-[2px] border border-border p-1.5 text-brown hover:bg-champagne/40"
+                        title="Edit"
+                      >
+                        <Edit2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleArchive(p._id)}
+                        className="rounded-[2px] border border-border p-1.5 text-[#9E4747] hover:bg-[#F8E4E4]"
+                        title="Archive"
+                      >
+                        <Archive className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Add/Edit Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brown/45 p-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[4px] border border-border bg-white p-6 shadow-elevated">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h2 className="font-serif text-2xl font-medium text-brown">
+                {editingId ? 'Edit Product' : 'Create Product'}
+              </h2>
+              <button type="button" onClick={() => setModalOpen(false)}>
+                <X className="h-5 w-5 text-brown" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSave} className="mt-5 space-y-4 text-xs">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-medium text-brown">Title *</label>
+                  <Input
+                    required
+                    value={form.title}
+                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-medium text-brown">SKU *</label>
+                  <Input
+                    required
+                    value={form.sku}
+                    onChange={(e) => setForm({ ...form, sku: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block font-medium text-brown">Category</label>
+                  <select
+                    value={form.category}
+                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm"
+                  >
+                    {categories.map((c) => (
+                      <option key={c._id} value={c._id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-medium text-brown">Product Type</label>
+                  <select
+                    value={form.productType}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        productType: e.target.value as 'physical' | 'digital' | 'customizable',
+                      })
+                    }
+                    className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm"
+                  >
+                    <option value="physical">Physical</option>
+                    <option value="digital">Digital</option>
+                    <option value="customizable">Customizable</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-medium text-brown">Status</label>
+                  <select
+                    value={form.status}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        status: e.target.value as 'draft' | 'published' | 'archived',
+                      })
+                    }
+                    className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm"
+                  >
+                    <option value="published">Published</option>
+                    <option value="draft">Draft</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block font-medium text-brown">Base Price (₹)</label>
+                  <Input
+                    type="number"
+                    required
+                    value={form.basePrice}
+                    onChange={(e) => setForm({ ...form, basePrice: Number(e.target.value) })}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-medium text-brown">Sale Price (Optional)</label>
+                  <Input
+                    type="number"
+                    value={form.discountPrice}
+                    onChange={(e) => setForm({ ...form, discountPrice: e.target.value })}
+                  />
+                </div>
+                {!editingId && (
+                  <div>
+                    <label className="mb-1 block font-medium text-brown">Initial Stock</label>
+                    <Input
+                      type="number"
+                      value={form.variantStock}
+                      onChange={(e) => setForm({ ...form, variantStock: Number(e.target.value) })}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1 block font-medium text-brown">Short Description *</label>
+                <Input
+                  required
+                  value={form.shortDescription}
+                  onChange={(e) => setForm({ ...form, shortDescription: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-medium text-brown">Full Description *</label>
+                <Textarea
+                  required
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-medium text-brown">Primary Artwork Image</label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Input
+                    value={form.imageUrl}
+                    onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                    className="flex-1"
+                  />
+                  <label className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-[3px] border border-brown px-4 font-medium text-brown hover:bg-champagne/40">
+                    <Upload className="h-4 w-4" />
+                    {uploading ? 'Uploading...' : 'Upload Image'}
+                    <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-4 pt-2">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={form.isFeatured}
+                    onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
+                  />
+                  Featured
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={form.isBestseller}
+                    onChange={(e) => setForm({ ...form, isBestseller: e.target.checked })}
+                  />
+                  Bestseller
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={form.isNewArrival}
+                    onChange={(e) => setForm({ ...form, isNewArrival: e.target.checked })}
+                  />
+                  New Arrival
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={form.isLimitedEdition}
+                    onChange={(e) => setForm({ ...form, isLimitedEdition: e.target.checked })}
+                  />
+                  Limited Edition
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-3 border-t border-border pt-4">
+                <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? 'Saving...' : 'Save Product'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

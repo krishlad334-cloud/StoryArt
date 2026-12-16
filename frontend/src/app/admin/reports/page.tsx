@@ -1,0 +1,94 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { Download, FileSpreadsheet } from 'lucide-react';
+import { Button } from '@/components/ui/primitives';
+import { API_BASE_URL, apiFetch } from '@/lib/api';
+
+const REPORT_TYPES = [
+  { key: 'sales', label: 'Sales & Revenue Report' },
+  { key: 'orders', label: 'Orders Report' },
+  { key: 'products', label: 'Products & Inventory Report' },
+  { key: 'customers', label: 'Customers Report' },
+  { key: 'payments', label: 'Payments Report' },
+  { key: 'refunds', label: 'Refunds Report' },
+  { key: 'auctions', label: 'Auctions Report' },
+];
+
+export default function AdminReportsPage() {
+  const [type, setType] = useState('sales');
+  const [dataset, setDataset] = useState<{
+    columns: string[];
+    rows: Array<Record<string, unknown>>;
+  }>({ columns: [], rows: [] });
+
+  useEffect(() => {
+    apiFetch<typeof dataset & { type: string }>(`/admin/reports?type=${type}`).then((res) =>
+      setDataset({ columns: res.data.columns, rows: res.data.rows })
+    );
+  }, [type]);
+
+  const exportUrl = (format: 'csv' | 'xlsx') =>
+    `${API_BASE_URL}/admin/reports/export?type=${type}&format=${format}`;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[4px] border border-border bg-white p-5 shadow-card">
+        <div className="flex flex-wrap gap-2">
+          {REPORT_TYPES.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              onClick={() => setType(r.key)}
+              className={`rounded-[3px] border px-3 py-1.5 text-xs font-medium ${
+                type === r.key
+                  ? 'border-brown bg-brown text-white'
+                  : 'border-border bg-ivory text-brown-muted'
+              }`}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex gap-2">
+          <a href={exportUrl('csv')}>
+            <Button size="sm" variant="outline">
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </Button>
+          </a>
+          <a href={exportUrl('xlsx')}>
+            <Button size="sm">
+              <FileSpreadsheet className="h-3.5 w-3.5" /> Export Excel (.xlsx)
+            </Button>
+          </a>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-[4px] border border-border bg-white shadow-card">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-border bg-ivory/70 text-brown-muted">
+            <tr>
+              {dataset.columns.map((col) => (
+                <th key={col} className="px-4 py-3 whitespace-nowrap">
+                  {col}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/70">
+            {dataset.rows.map((row, idx) => (
+              <tr key={idx}>
+                {dataset.columns.map((col) => (
+                  <td key={col} className="px-4 py-2.5 whitespace-nowrap">
+                    {String(row[col] ?? '')}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

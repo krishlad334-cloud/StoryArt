@@ -1,0 +1,193 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { env, integrationStatus } from '../../config/env';
+import { validateRequest } from '../../middlewares/validateRequest';
+import { Auction } from '../../models/Auction';
+import { Category } from '../../models/Category';
+import { ContactInquiry, NewsletterSubscriber } from '../../models/Engagement';
+import { HomepageSection } from '../../models/HomepageSection';
+import { Order } from '../../models/Order';
+import { Product } from '../../models/Product';
+import { Setting } from '../../models/Setting';
+import { Shipment } from '../../models/Shipment';
+import { getMinimumNextBid, processAuctionLifecycle } from '../../services/auctionService';
+import { sendEmail, wrapStoryArtEmail } from '../../services/emailService';
+import { AppError } from '../../utils/AppError';
+import { sendSuccess } from '../../utils/apiResponse';
+import { asyncHandler } from '../../utils/asyncHandler';
+
+const router = Router();
+
+const contactSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  email: z.string().trim().email().toLowerCase(),
+  phone: z.string().trim().max(20).optional(),
+  subject: z.string().trim().min(3).max(180),
+  message: z.string().trim().min(10).max(3000),
+  inquiryType: z
+    .enum(['general', 'custom_framing', 'auction', 'order_support', 'wholesale'])
+    .default('general'),
+});
+
+const newsletterSchema = z.object({
+  email: z.string().trim().email().toLowerCase(),
+  name: z.string().trim().max(100).optional(),
+});
+
+router.get(
+  '/homepage',
+  asyncHandler(async (_req, res) => {
+    await processAuctionLifecycle().catch(() => undefined);
+
+    const [sections, categories, featured, bestsellers, newArrivals, limitedEdition, liveAuctions] =
+      await Promise.all([
+        HomepageSection.find({ isVisible: true }).sort({ displayOrder: 1 }).lean(),
+        Category.find({ isActive: true, parentCategory: null }).sort({ displayOrder: 1 }).lean(),
+        Product.find({ status: 'published', isFeatured: true })
+          .populate('category', 'name slug')
+          .limit(8)
+          .lean(),
+        Product.find({ status: 'published', isBestseller: true })
+          .populate('category', 'name slug')
+          .sort({ soldCount: -1 })
+          .limit(8)
+          .lean(),
+        Product.find({ status: 'published', isNewArrival: true })
+          .populate('category', 'name slug')
+          .sort({ createdAt: -1 })
+          .limit(8)
+          .lean(),
+        Product.find({ status: 'published', isLimitedEdition: true })
+          .populate('category', 'name slug')
+          .limit(6)
+          .lean(),
+        Auction.find({ status: { $in: ['live', 'scheduled'] } })
+          .select('-reservePrice')
+          .sort({ status: 1, endTime: 1 })
+          .limit(3)
+          .lean(),
+      ]);
+
+    return sendSuccess(res, {
+      sections,
+      categories,
+      featured,
+      bestsellers,
+      newArrivals,
+      limitedEdition,
+      liveAuctions: liveAuctions.map((a) => ({
+        ...a,
+        minimumNextBid: getMinimumNextBid(a),
+        serverNow: new Date(),
+      })),
+    });
+  })
+);
+
+router.get(
+  '/settings',
+  asyncHandler(async (_req, res) => {
+    const publicSettings = await Setting.find({
+      group: { $in: ['general', 'shipping', 'tax', 'auction'] },
+    }).lean();
+
+    return sendSuccess(res, {
+      settings: publicSettings,
+      integrations: {
+        razorpayConfigured: integrationStatus.razorpayConfigured,
+        cloudinaryConfigured: integrationStatus.cloudinaryConfigured,
+        shiprocketConfigured: integrationStatus.shiprocketConfigured,
+        emailConfigured: integrationStatus.emailConfigured,
+      },
+      razorpayKeyId: env.razorpayKeyId || null,
+    });
+  })
+);
+
+router.post(
+  '/contact',
+  validateRequest({ body: contactSchema }),
+  asyncHandler(async (req, res) => {
+    const inquiry = await ContactInquiry.create(req.body);
+    void sendEmail({
+      to: req.body.email,
+      subject: `We Received Your Inquiry — ${req.body.subject}`,
+      html: wrapStoryArtEmail(
+        'Thank You for Reaching Out to STORY ART',
+        `<p>Dear ${req.body.name},</p><p>Our gallery curators have received your inquiry ("${req.body.subject}") and will reply within 1 business day.</p>`
+      ),
+    });
+    return sendSuccess(res, inquiry, 'Thank you. Our gallery concierge will contact you shortly.', 201);
+  })
+);
+
+router.post(
+  '/newsletter',
+  validateRequest({ body: newsletterSchema }),
+  asyncHandler(async (req, res) => {
+    const existing = await NewsletterSubscriber.findOne({ email: req.body.email });
+    if (existing) {
+      existing.isSubscribed = true;
+      await existing.save();
+      return sendSuccess(res, existing, 'You are subscribed to the STORY ART Journal');
+    }
+    const sub = await NewsletterSubscriber.create(req.body);
+    return sendSuccess(res, sub, 'Welcome to the STORY ART Collector Journal', 201);
+  })
+);
+
+router.post(
+  '/webhooks/shiprocket',
+  asyncHandler(async (req, res) => {
+    if (env.shiprocketWebhookToken) {
+      const incomingToken = String(req.headers['x-api-key'] || '');
+      if (incomingToken !== env.shiprocketWebhookToken) {
+        throw new AppError('Invalid Shiprocket webhook token', 401, 'INVALID_WEBHOOK_TOKEN');
+      }
+    }
+
+    const awb = String(req.body?.awb || req.body?.awb_code || '');
+    const currentStatus = String(req.body?.current_status || '').toLowerCase();
+    if (!awb) return sendSuccess(res, { received: true, ignored: true });
+
+    const shipment = await Shipment.findOne({ awbNumber: awb });
+    if (!shipment) return sendSuccess(res, { received: true, unmatched: true });
+
+    shipment.currentStatus = currentStatus || shipment.currentStatus;
+    shipment.trackingHistory.push({
+      status: currentStatus || 'in_transit',
+      location: String(req.body?.current_location || 'Transit Hub'),
+      description: String(req.body?.shipment_status || `Courier status: ${currentStatus}`),
+      timestamp: new Date(),
+    });
+    await shipment.save();
+
+    if (currentStatus.includes('delivered')) {
+      await Order.findByIdAndUpdate(shipment.order, {
+        $set: { fulfillmentStatus: 'delivered' },
+        $push: {
+          statusHistory: {
+            status: 'delivered',
+            note: `Courier delivered (AWB ${awb})`,
+            timestamp: new Date(),
+          },
+        },
+      });
+    } else if (currentStatus.includes('out for delivery')) {
+      await Order.findByIdAndUpdate(shipment.order, {
+        $set: { fulfillmentStatus: 'out_for_delivery' },
+        $push: {
+          statusHistory: {
+            status: 'out_for_delivery',
+            note: `Out for delivery (AWB ${awb})`,
+            timestamp: new Date(),
+          },
+        },
+      });
+    }
+
+    return sendSuccess(res, { received: true });
+  })
+);
+
+export default router;

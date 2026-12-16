@@ -1,0 +1,310 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  AlertTriangle,
+  Gavel,
+  IndianRupee,
+  Package,
+  ShoppingBag,
+  Users,
+} from 'lucide-react';
+import { Badge, Button, Skeleton } from '@/components/ui/primitives';
+import { apiFetch } from '@/lib/api';
+import { formatINR, formatStatusLabel } from '@/lib/utils';
+
+interface DashboardData {
+  metrics: {
+    totalRevenue: number;
+    auctionRevenue: number;
+    totalOrders: number;
+    pendingOrders: number;
+    completedOrders: number;
+    totalCustomers: number;
+    totalProducts: number;
+    activeProducts: number;
+    lowStockProducts: number;
+    activeAuctions: number;
+    completedAuctions: number;
+  };
+  recentOrders: Array<{
+    _id: string;
+    orderNumber: string;
+    paymentStatus: string;
+    fulfillmentStatus: string;
+    pricing: { grandTotal: number };
+    createdAt: string;
+    user?: { name: string; email: string } | null;
+    guestEmail?: string;
+  }>;
+  recentCustomers: Array<{
+    _id: string;
+    name: string;
+    email: string;
+    createdAt: string;
+  }>;
+  bestsellers: Array<{
+    _id: string;
+    title: string;
+    soldCount: number;
+    basePrice: number;
+    discountPrice?: number;
+  }>;
+  salesChart: Array<{ date: string; orders: number; revenue: number }>;
+  categoryPerformance: Array<{ categoryName: string; units: number; revenue: number }>;
+  integrations: Record<string, boolean>;
+}
+
+export default function AdminDashboardPage() {
+  const [range, setRange] = useState<'daily' | 'weekly' | 'monthly' | 'custom'>('monthly');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    const params = new URLSearchParams({ range });
+    if (range === 'custom' && startDate) params.set('startDate', startDate);
+    if (range === 'custom' && endDate) params.set('endDate', endDate);
+
+    apiFetch<DashboardData>(`/admin/dashboard?${params.toString()}`)
+      .then((res) => setData(res.data))
+      .finally(() => setLoading(false));
+  }, [range, startDate, endDate]);
+
+  if (loading && !data) {
+    return (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <Skeleton key={i} className="h-28" />
+        ))}
+      </div>
+    );
+  }
+
+  if (!data) return null;
+
+  const cards = [
+    { label: 'Total Revenue', val: formatINR(data.metrics.totalRevenue), icon: IndianRupee, sub: `Auctions: ${formatINR(data.metrics.auctionRevenue)}` },
+    { label: 'Total Orders', val: String(data.metrics.totalOrders), icon: Package, sub: `${data.metrics.pendingOrders} pending · ${data.metrics.completedOrders} delivered` },
+    { label: 'Collectors', val: String(data.metrics.totalCustomers), icon: Users, sub: 'Registered patrons' },
+    { label: 'Active Products', val: `${data.metrics.activeProducts} / ${data.metrics.totalProducts}`, icon: ShoppingBag, sub: `${data.metrics.lowStockProducts} low-stock alerts` },
+    { label: 'Live Auctions', val: String(data.metrics.activeAuctions), icon: Gavel, sub: `${data.metrics.completedAuctions} completed` },
+  ];
+
+  const maxRev = Math.max(1, ...data.salesChart.map((d) => d.revenue));
+  const maxCatRev = Math.max(1, ...data.categoryPerformance.map((c) => c.revenue));
+
+  return (
+    <div className="space-y-8">
+      {/* Date Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-border bg-white p-4 shadow-card">
+        <div className="flex flex-wrap items-center gap-2">
+          {(['daily', 'weekly', 'monthly', 'custom'] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => setRange(r)}
+              className={`rounded-[3px] border px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider ${
+                range === r
+                  ? 'border-brown bg-brown text-white'
+                  : 'border-border bg-ivory text-brown-muted'
+              }`}
+            >
+              {r}
+            </button>
+          ))}
+          {range === 'custom' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="h-8 rounded-[3px] border border-border px-2 text-xs"
+              />
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="h-8 rounded-[3px] border border-border px-2 text-xs"
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2 text-[11px]">
+          <Badge variant={data.integrations.razorpayConfigured ? 'sage' : 'champagne'}>
+            Razorpay: {data.integrations.razorpayConfigured ? 'Configured' : 'Pending Config'}
+          </Badge>
+          <Badge variant={data.integrations.cloudinaryConfigured ? 'sage' : 'champagne'}>
+            Cloudinary: {data.integrations.cloudinaryConfigured ? 'Configured' : 'Local Fallback'}
+          </Badge>
+          <Badge variant={data.integrations.shiprocketConfigured ? 'sage' : 'champagne'}>
+            Shiprocket: {data.integrations.shiprocketConfigured ? 'Configured' : 'Manual Mode'}
+          </Badge>
+        </div>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {cards.map((c) => {
+          const Icon = c.icon;
+          return (
+            <div
+              key={c.label}
+              className="rounded-[4px] border border-border bg-white p-5 shadow-card"
+            >
+              <div className="flex items-center justify-between text-xs uppercase tracking-wider text-brown-muted">
+                <span>{c.label}</span>
+                <Icon className="h-4 w-4 text-terracotta" />
+              </div>
+              <div className="mt-2 font-serif text-3xl font-semibold text-brown">{c.val}</div>
+              <div className="mt-1 text-xs text-brown-muted">{c.sub}</div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Low Stock Callout */}
+      {data.metrics.lowStockProducts > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-terracotta/70 bg-champagne/40 p-4 text-sm">
+          <div className="flex items-center gap-2.5 text-brown">
+            <AlertTriangle className="h-5 w-5 text-terracotta" />
+            <span>
+              <strong>{data.metrics.lowStockProducts}</strong> product(s) have variants at or below
+              their low-stock threshold.
+            </span>
+          </div>
+          <Link href="/admin/inventory">
+            <Button size="sm" variant="outline">
+              Review Inventory
+            </Button>
+          </Link>
+        </div>
+      )}
+
+      {/* Charts Row */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card lg:col-span-7">
+          <h2 className="font-serif text-2xl font-medium text-brown">Sales Trend</h2>
+          {data.salesChart.length === 0 ? (
+            <p className="mt-6 text-sm text-brown-muted">No orders recorded in this period.</p>
+          ) : (
+            <div className="mt-6 flex h-52 items-end gap-2 overflow-x-auto border-b border-border pb-2">
+              {data.salesChart.map((pt) => {
+                const heightPct = Math.max(8, Math.round((pt.revenue / maxRev) * 100));
+                return (
+                  <div
+                    key={pt.date}
+                    className="flex min-w-[44px] flex-1 flex-col items-center gap-1.5"
+                    title={`${pt.date}: ${formatINR(pt.revenue)} (${pt.orders} orders)`}
+                  >
+                    <span className="text-[10px] font-medium text-brown-muted">
+                      {formatINR(pt.revenue)}
+                    </span>
+                    <div
+                      style={{ height: `${heightPct}%` }}
+                      className="w-full max-w-[34px] rounded-t-[2px] bg-terracotta/85 transition-all hover:bg-brown"
+                    />
+                    <span className="text-[10px] text-brown-soft">{pt.date.slice(5)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card lg:col-span-5">
+          <h2 className="font-serif text-2xl font-medium text-brown">Category Performance</h2>
+          <div className="mt-5 space-y-4">
+            {data.categoryPerformance.length === 0 ? (
+              <p className="text-sm text-brown-muted">No category sales yet.</p>
+            ) : (
+              data.categoryPerformance.map((cat) => (
+                <div key={cat.categoryName}>
+                  <div className="flex justify-between text-xs font-medium text-brown">
+                    <span>{cat.categoryName}</span>
+                    <span>
+                      {formatINR(cat.revenue)} ({cat.units} units)
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-ivory">
+                    <div
+                      style={{
+                        width: `${Math.max(8, Math.round((cat.revenue / maxCatRev) * 100))}%`,
+                      }}
+                      className="h-full bg-sage"
+                    />
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Orders & Bestsellers */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card lg:col-span-8">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif text-2xl font-medium text-brown">Recent Orders</h2>
+            <Link href="/admin/orders" className="text-xs font-semibold text-terracotta underline">
+              View All
+            </Link>
+          </div>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-border text-brown-muted">
+                <tr>
+                  <th className="py-2.5">Order</th>
+                  <th className="py-2.5">Customer</th>
+                  <th className="py-2.5">Total</th>
+                  <th className="py-2.5">Payment</th>
+                  <th className="py-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/70">
+                {data.recentOrders.map((o) => (
+                  <tr key={o._id}>
+                    <td className="py-3 font-semibold text-brown">{o.orderNumber}</td>
+                    <td className="py-3 text-brown-muted">
+                      {o.user?.name || o.guestEmail || 'Guest'}
+                    </td>
+                    <td className="py-3 tabular-nums font-medium">
+                      {formatINR(o.pricing.grandTotal)}
+                    </td>
+                    <td className="py-3">
+                      <Badge variant={o.paymentStatus === 'paid' ? 'sage' : 'champagne'}>
+                        {o.paymentStatus}
+                      </Badge>
+                    </td>
+                    <td className="py-3">{formatStatusLabel(o.fulfillmentStatus)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card lg:col-span-4">
+          <h2 className="font-serif text-2xl font-medium text-brown">Best-Selling Works</h2>
+          <div className="mt-4 space-y-3">
+            {data.bestsellers.map((p) => (
+              <div key={p._id} className="flex items-center justify-between border-b border-border/60 pb-2.5 text-xs">
+                <div className="min-w-0 pr-2">
+                  <div className="truncate font-medium text-brown">{p.title}</div>
+                  <div className="text-brown-muted">{p.soldCount} sold</div>
+                </div>
+                <span className="font-semibold tabular-nums">
+                  {formatINR(p.discountPrice ?? p.basePrice)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

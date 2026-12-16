@@ -1,0 +1,90 @@
+import { env } from '../config/env';
+import { ICustomFrameConfig } from '../models/Cart';
+
+const FRAME_DESIGN_FEE: Record<string, number> = {
+  'Gallery Minimal': 0,
+  'Classic Bevel': 350,
+  'Floating Shadowbox': 650,
+  'Heritage Fillet': 850,
+};
+
+const SIZE_SURCHARGE: Record<string, number> = {
+  '8x10 in': 0,
+  '12x16 in': 450,
+  '18x24 in': 950,
+  '24x36 in': 1650,
+  '30x40 in': 2350,
+};
+
+const MATERIAL_SURCHARGE: Record<string, number> = {
+  'Solid White Oak': 450,
+  'American Walnut': 650,
+  'Brushed Champagne Metal': 500,
+  'Museum Clear Acrylic': 750,
+};
+
+const MAT_SURCHARGE: Record<string, number> = {
+  'No Mat': 0,
+  'Warm Ivory Museum Mat (2 in)': 300,
+  'Deep Gallery Mat (3 in)': 480,
+  'Float Mount Raised': 600,
+};
+
+export const calculateCustomFrameExtra = (config?: Partial<ICustomFrameConfig>): number => {
+  if (!config) return 0;
+  const designFee = FRAME_DESIGN_FEE[config.frameDesign || 'Gallery Minimal'] ?? 0;
+  const sizeFee = SIZE_SURCHARGE[config.size || '12x16 in'] ?? 450;
+  const materialFee = MATERIAL_SURCHARGE[config.material || 'Solid White Oak'] ?? 450;
+  const matFee = MAT_SURCHARGE[config.matOption || 'No Mat'] ?? 0;
+  return designFee + sizeFee + materialFee + matFee;
+};
+
+export const calculateShippingFee = (params: {
+  hasPhysicalItems: boolean;
+  physicalSubtotalAfterDiscount: number;
+  shippingMethod: string;
+}): number => {
+  if (!params.hasPhysicalItems) {
+    return 0;
+  }
+  if (params.shippingMethod === 'express') {
+    return 399;
+  }
+  if (params.physicalSubtotalAfterDiscount >= env.freeShippingThreshold) {
+    return 0;
+  }
+  return env.defaultShippingFee;
+};
+
+export const calculateOrderTotals = (params: {
+  subtotal: number;
+  discountTotal: number;
+  hasPhysicalItems: boolean;
+  physicalSubtotal: number;
+  shippingMethod: string;
+}) => {
+  const discountedSubtotal = Math.max(0, params.subtotal - params.discountTotal);
+  const physicalShare =
+    params.subtotal > 0 ? params.physicalSubtotal / params.subtotal : 0;
+  const physicalSubtotalAfterDiscount = Math.round(discountedSubtotal * physicalShare);
+
+  const shippingFee = calculateShippingFee({
+    hasPhysicalItems: params.hasPhysicalItems,
+    physicalSubtotalAfterDiscount,
+    shippingMethod: params.shippingMethod,
+  });
+
+  const taxRatePercent = env.taxRatePercent;
+  const taxTotal = Math.round((discountedSubtotal * taxRatePercent) / 100);
+  const grandTotal = Math.max(0, discountedSubtotal + shippingFee + taxTotal);
+
+  return {
+    subtotal: params.subtotal,
+    discountTotal: params.discountTotal,
+    shippingFee,
+    taxRatePercent,
+    taxTotal,
+    grandTotal,
+    currency: 'INR',
+  };
+};

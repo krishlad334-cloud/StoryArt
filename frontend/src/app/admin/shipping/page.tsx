@@ -1,0 +1,142 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { Badge, Button, Input } from '@/components/ui/primitives';
+import { apiFetch } from '@/lib/api';
+import { useStoryArtStore } from '@/store/useStore';
+
+interface ShipmentRow {
+  _id: string;
+  courierName: string;
+  awbNumber?: string;
+  currentStatus: string;
+  order?: { _id: string; orderNumber: string; fulfillmentStatus: string };
+}
+
+export default function AdminShippingPage() {
+  const [shipments, setShipments] = useState<ShipmentRow[]>([]);
+  const [editing, setEditing] = useState<ShipmentRow | null>(null);
+  const [awb, setAwb] = useState('');
+  const [courier, setCourier] = useState('');
+  const [status, setStatus] = useState('in_transit');
+  const [orderStatus, setOrderStatus] = useState('shipped');
+  const pushToast = useStoryArtStore((s) => s.pushToast);
+
+  const load = () => {
+    apiFetch<ShipmentRow[]>('/admin/shipments').then((res) => setShipments(res.data));
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    try {
+      await apiFetch(`/admin/shipments/${editing._id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          courierName: courier,
+          awbNumber: awb,
+          currentStatus: status,
+          orderFulfillmentStatus: orderStatus,
+          location: 'Mumbai Hub',
+          description: `Courier ${courier} · AWB ${awb} · ${status}`,
+        }),
+      });
+      setEditing(null);
+      load();
+      pushToast({ title: 'Shipment tracking updated', variant: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Update failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {editing && (
+        <form
+          onSubmit={handleUpdate}
+          className="grid gap-3 rounded-[4px] border border-terracotta bg-white p-5 shadow-card sm:grid-cols-5"
+        >
+          <Input
+            placeholder="Courier Name"
+            value={courier}
+            onChange={(e) => setCourier(e.target.value)}
+          />
+          <Input placeholder="AWB Number" value={awb} onChange={(e) => setAwb(e.target.value)} />
+          <Input
+            placeholder="Shipment Status"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          />
+          <select
+            value={orderStatus}
+            onChange={(e) => setOrderStatus(e.target.value)}
+            className="h-11 rounded-[3px] border border-border bg-white px-2 text-xs"
+          >
+            <option value="packed">Packed</option>
+            <option value="shipped">Shipped</option>
+            <option value="out_for_delivery">Out for Delivery</option>
+            <option value="delivered">Delivered</option>
+          </select>
+          <div className="flex gap-2">
+            <Button type="submit" size="sm">
+              Update
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setEditing(null)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+
+      <div className="overflow-x-auto rounded-[4px] border border-border bg-white shadow-card">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-border bg-ivory/70 text-brown-muted">
+            <tr>
+              <th className="px-4 py-3">Order</th>
+              <th className="px-4 py-3">Courier</th>
+              <th className="px-4 py-3">AWB Number</th>
+              <th className="px-4 py-3">Shipment Status</th>
+              <th className="px-4 py-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/70">
+            {shipments.map((s) => (
+              <tr key={s._id}>
+                <td className="px-4 py-3 font-semibold text-brown">
+                  {s.order?.orderNumber || 'Order'}
+                </td>
+                <td className="px-4 py-3">{s.courierName}</td>
+                <td className="px-4 py-3 font-mono">{s.awbNumber || 'Pending AWB'}</td>
+                <td className="px-4 py-3">
+                  <Badge variant="champagne">{s.currentStatus}</Badge>
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setEditing(s);
+                      setCourier(s.courierName);
+                      setAwb(s.awbNumber || '');
+                      setStatus(s.currentStatus);
+                    }}
+                  >
+                    Update AWB / Tracking
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

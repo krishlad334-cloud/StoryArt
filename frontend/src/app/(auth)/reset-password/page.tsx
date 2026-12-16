@@ -1,0 +1,70 @@
+'use client';
+
+import React, { Suspense, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
+import { Button, Input } from '@/components/ui/primitives';
+import { apiFetch } from '@/lib/api';
+
+function ResetForm() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const token = params.get('token') || '';
+
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      await apiFetch('/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ token, password }),
+      });
+      router.push('/login');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to reset password');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-ivory px-4 py-12">
+      <div className="w-full max-w-md rounded-[4px] border border-border bg-white p-8 shadow-elevated">
+        <div className="text-center">
+          <Link href="/" className="inline-block">
+            <StoryArtLogo />
+          </Link>
+          <h1 className="mt-6 font-serif text-3xl font-medium text-brown">Choose New Password</h1>
+        </div>
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <Input
+            type="password"
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="New password (min 8 chars)"
+          />
+          {error && <p className="text-xs text-[#9E4747]">{error}</p>}
+          <Button type="submit" disabled={loading || !token} className="w-full">
+            {loading ? 'Updating...' : 'Update Password'}
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={<div className="p-12 text-center">Loading...</div>}>
+      <ResetForm />
+    </Suspense>
+  );
+}

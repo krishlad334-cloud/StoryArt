@@ -1,0 +1,23 @@
+{
+  "name": "story-art-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "STORY ART — Every Frame Tells a Story. Full-stack E-commerce and Seven Days Live Art Auction Platform.",
+  "scripts": {
+    "dev": "node scripts/run-services.mjs dev",
+    "start": "node scripts/run-services.mjs start",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm run build:backend && npm run build:frontend",
+    "build:backend": "npm --prefix backend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "seed": "npm --prefix backend run seed",
+    "test": "npm run test:backend && npm run test:frontend",
+    "test:backend": "npm --prefix backend test",
+    "test:frontend": "npm --prefix frontend test",
+    "lint:frontend": "npm --prefix frontend run lint",
+    "typecheck": "npm run typecheck:backend && npm run typecheck:frontend",
+    "typecheck:backend": "npm --prefix backend run typecheck",
+    "typecheck:frontend": "npm --prefix frontend run typecheck"
+  }
+}

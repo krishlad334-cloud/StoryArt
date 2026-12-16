@@ -1,0 +1,113 @@
+import { Types } from 'mongoose';
+import { Coupon, ICoupon } from '../models/Coupon';
+import { Order } from '../models/Order';
+import { AppError } from '../utils/AppError';
+
+export interface CouponValidationItem {
+  productId: string;
+  categoryId?: string;
+  lineTotal: number;
+}
+
+export const validateAndComputeCoupon = async (params: {
+  code: string;
+  userId?: Types.ObjectId | string | null;
+  guestEmail?: string;
+  subtotal: number;
+  items: CouponValidationItem[];
+}): Promise<{ coupon: ICoupon; discountAmount: number }> => {
+  const normalized = params.code.trim().toUpperCase();
+  const coupon = await Coupon.findOne({ code: normalized });
+
+  if (!coupon || !coupon.isActive) {
+    throw new AppError('Invalid or inactive coupon code', 400, 'INVALID_COUPON');
+  }
+
+  const now = new Date();
+  if (now < coupon.startDate) {
+    throw new AppError('This coupon is not active yet', 400, 'COUPON_NOT_STARTED');
+  }
+  if (now > coupon.expiryDate) {
+    throw new AppError('This coupon has expired', 400, 'COUPON_EXPIRED');
+  }
+
+  if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
+    throw new AppError('This coupon has reached its maximum usage limit', 400, 'COUPON_EXHAUSTED');
+  }
+
+  if (params.subtotal < coupon.minCartValue) {
+    throw new AppError(
+      `Minimum order value of ₹${coupon.minCartValue.toLocaleString('en-IN')} required for this coupon`,
+      400,
+      'COUPON_MIN_VALUE'
+    );
+  }
+
+  if (params.userId || params.guestEmail) {
+    const userFilter = params.userId
+      ? { user: new Types.ObjectId(params.userId) }
+      : { guestEmail: params.guestEmail?.toLowerCase() };
+
+    if (coupon.firstOrderOnly) {
+      const priorOrders = await Order.countDocuments({
+        ...userFilter,
+        paymentStatus: { $in: ['paid', 'pending'] },
+        fulfillmentStatus: { $ne: 'cancelled' },
+      });
+      if (priorOrders > 0) {
+        throw new AppError('This coupon is valid on first orders only', 400, 'COUPON_FIRST_ORDER_ONLY');
+      }
+    }
+
+    const usedByUser = await Order.countDocuments({
+      ...userFilter,
+      'pricing.couponCode': normalized,
+      fulfillmentStatus: { $ne: 'cancelled' },
+    });
+
+    if (usedByUser >= coupon.perCustomerLimit) {
+      throw new AppError(
+        'You have already used this coupon the maximum allowed times',
+        400,
+        'COUPON_USER_LIMIT'
+      );
+    }
+  }
+
+  let eligibleSubtotal = params.subtotal;
+  const hasProductScope = coupon.applicableProducts.length > 0;
+  const hasCategoryScope = coupon.applicableCategories.length > 0;
+
+  if (hasProductScope || hasCategoryScope) {
+    const productIds = new Set(coupon.applicableProducts.map((id) => String(id)));
+    const categoryIds = new Set(coupon.applicableCategories.map((id) => String(id)));
+
+    eligibleSubtotal = params.items.reduce((sum, item) => {
+      const matchesProduct = hasProductScope && productIds.has(item.productId);
+      const matchesCategory =
+        hasCategoryScope && item.categoryId && categoryIds.has(item.categoryId);
+      return matchesProduct || matchesCategory ? sum + item.lineTotal : sum;
+    }, 0);
+
+    if (eligibleSubtotal <= 0) {
+      throw new AppError(
+        'This coupon does not apply to the artworks currently in your cart',
+        400,
+        'COUPON_NOT_APPLICABLE'
+      );
+    }
+  }
+
+  let discountAmount =
+    coupon.discountType === 'percentage'
+      ? Math.round((eligibleSubtotal * coupon.discountValue) / 100)
+      : Math.min(coupon.discountValue, eligibleSubtotal);
+
+  if (coupon.maxDiscountAmount && discountAmount > coupon.maxDiscountAmount) {
+    discountAmount = coupon.maxDiscountAmount;
+  }
+
+  discountAmount = Math.max(0, Math.min(discountAmount, params.subtotal));
+
+  return { coupon, discountAmount };
+};

@@ -1,0 +1,649 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import {
+  Check,
+  FileDown,
+  Heart,
+  Minus,
+  Plus,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Star,
+  Truck,
+  ZoomIn,
+} from 'lucide-react';
+import { ProductCard } from '@/components/shop/ProductCard';
+import { Badge, Button, Input, Skeleton, Textarea } from '@/components/ui/primitives';
+import { apiFetch } from '@/lib/api';
+import { formatBytes, formatINR, resolveImageUrl } from '@/lib/utils';
+import { useStoryArtStore } from '@/store/useStore';
+import { OrderRecord, Product } from '@/types';
+
+interface ReviewRecord {
+  _id: string;
+  rating: number;
+  title: string;
+  comment: string;
+  isVerifiedPurchase: boolean;
+  createdAt: string;
+  user?: { name: string };
+}
+
+export default function ProductDetailPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const router = useRouter();
+
+  const [product, setProduct] = useState<Product | null>(null);
+  const [reviews, setReviews] = useState<ReviewRecord[]>([]);
+  const [related, setRelated] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [zoomed, setZoomed] = useState(false);
+  const [zoomOrigin, setZoomOrigin] = useState('50% 50%');
+  const [selectedVariantId, setSelectedVariantId] = useState('');
+  const [quantity, setQuantity] = useState(1);
+  const [adding, setAdding] = useState(false);
+
+  // Review state
+  const [eligibleOrderId, setEligibleOrderId] = useState('');
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewTitle, setReviewTitle] = useState('');
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  const user = useStoryArtStore((s) => s.user);
+  const wishlistIds = useStoryArtStore((s) => s.wishlistIds);
+  const toggleWishlist = useStoryArtStore((s) => s.toggleWishlist);
+  const addToCart = useStoryArtStore((s) => s.addToCart);
+  const addRecentlyViewed = useStoryArtStore((s) => s.addRecentlyViewed);
+  const recentlyViewed = useStoryArtStore((s) => s.recentlyViewed);
+  const pushToast = useStoryArtStore((s) => s.pushToast);
+
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      try {
+        const res = await apiFetch<{
+          product: Product;
+          reviews: ReviewRecord[];
+          digitalMetadata?: Product['digitalAsset'];
+        }>(`/products/${slug}`);
+
+        const loadedProd = {
+          ...res.data.product,
+          digitalAsset: res.data.digitalMetadata || res.data.product.digitalAsset,
+        };
+        setProduct(loadedProd);
+        setReviews(res.data.reviews || []);
+        setSelectedVariantId(loadedProd.variants?.[0]?._id || '');
+        addRecentlyViewed(loadedProd);
+
+        const relRes = await apiFetch<Product[]>(`/products/${slug}/related`);
+        setRelated(relRes.data);
+      } catch {
+        setProduct(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+    if (slug) void load();
+  }, [slug, addRecentlyViewed]);
+
+  // Check if current logged-in customer has an eligible paid order for this product
+  useEffect(() => {
+    if (!user || !product) return;
+    apiFetch<OrderRecord[]>('/orders?limit=20')
+      .then((res) => {
+        const eligible = res.data.find(
+          (o) =>
+            o.paymentStatus === 'paid' &&
+            o.items.some((item) => String(item.product) === product._id)
+        );
+        if (eligible) setEligibleOrderId(eligible._id);
+      })
+      .catch(() => undefined);
+  }, [user, product]);
+
+  if (loading) {
+    return (
+      <div className="gallery-container py-12">
+        <div className="grid gap-10 lg:grid-cols-12">
+          <Skeleton className="aspect-square lg:col-span-6" />
+          <div className="space-y-4 lg:col-span-6">
+            <Skeleton className="h-10 w-3/4" />
+            <Skeleton className="h-6 w-1/4" />
+            <Skeleton className="h-28 w-full" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className="gallery-container py-20 text-center">
+        <h1 className="font-serif text-3xl text-brown">Artwork Not Found</h1>
+        <Link href="/shop" className="mt-6 inline-block">
+          <Button>Return to Gallery</Button>
+        </Link>
+      </div>
+    );
+  }
+
+  const activeVariant =
+    product.variants.find((v) => v._id === selectedVariantId) || product.variants[0];
+  const displayPrice = activeVariant
+    ? activeVariant.discountPrice ?? activeVariant.price
+    : product.discountPrice ?? product.basePrice;
+  const originalPrice = activeVariant ? activeVariant.price : product.basePrice;
+  const hasDiscount = displayPrice < originalPrice;
+  const availableStock =
+    product.productType === 'digital' ? 999 : activeVariant?.availableStock ?? 0;
+
+  const isWishlisted = wishlistIds.includes(product._id);
+  const currentImg = product.images[activeImageIdx]?.url || product.images[0]?.url;
+
+  const handleMouseMoveZoom = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!zoomed) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setZoomOrigin(`${x}% ${y}%`);
+  };
+
+  const handleAdd = async (buyNow = false) => {
+    if (availableStock <= 0) return;
+    setAdding(true);
+    const ok = await addToCart({
+      productId: product._id,
+      variantId: activeVariant?._id,
+      quantity,
+      openDrawer: !buyNow,
+    });
+    setAdding(false);
+    if (ok && buyNow) {
+      router.push('/checkout');
+    }
+  };
+
+  const handleReviewSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!eligibleOrderId) return;
+    setSubmittingReview(true);
+    try {
+      const res = await apiFetch<ReviewRecord>('/reviews', {
+        method: 'POST',
+        body: JSON.stringify({
+          productId: product._id,
+          orderId: eligibleOrderId,
+          rating: reviewRating,
+          title: reviewTitle,
+          comment: reviewComment,
+        }),
+      });
+      setReviews((prev) => [res.data, ...prev]);
+      setReviewTitle('');
+      setReviewComment('');
+      pushToast({ title: 'Thank you for submitting your verified review!', variant: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Could not submit review',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.title,
+    description: product.shortDescription,
+    sku: activeVariant?.sku || product.sku,
+    image: resolveImageUrl(currentImg),
+    offers: {
+      '@type': 'Offer',
+      priceCurrency: 'INR',
+      price: displayPrice,
+      availability:
+        availableStock > 0
+          ? 'https://schema.org/InStock'
+          : 'https://schema.org/OutOfStock',
+    },
+  };
+
+  return (
+    <div className="pb-24 sm:pb-16">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
+
+      <div className="gallery-container py-8 sm:py-12">
+        {/* Breadcrumb */}
+        <nav className="mb-6 flex flex-wrap items-center gap-2 text-xs text-brown-muted">
+          <Link href="/" className="hover:text-brown">
+            Home
+          </Link>
+          <span>/</span>
+          <Link href="/shop" className="hover:text-brown">
+            Shop
+          </Link>
+          {typeof product.category === 'object' && (
+            <>
+              <span>/</span>
+              <Link href={`/shop?category=${product.category.slug}`} className="hover:text-brown">
+                {product.category.name}
+              </Link>
+            </>
+          )}
+          <span>/</span>
+          <span className="text-brown">{product.title}</span>
+        </nav>
+
+        {/* Product Primary Grid */}
+        <div className="grid gap-10 lg:grid-cols-12">
+          {/* Gallery */}
+          <div className="lg:col-span-7">
+            <div
+              onClick={() => setZoomed((z) => !z)}
+              onMouseMove={handleMouseMoveZoom}
+              onMouseLeave={() => setZoomed(false)}
+              className="relative aspect-[4/4.5] cursor-zoom-in overflow-hidden rounded-[4px] border border-border bg-white shadow-card"
+            >
+              <img
+                src={resolveImageUrl(currentImg)}
+                alt={product.title}
+                style={{ transformOrigin: zoomOrigin }}
+                className={`h-full w-full object-cover transition-transform duration-300 ${
+                  zoomed ? 'scale-150 cursor-zoom-out' : 'scale-100'
+                }`}
+              />
+              <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-[2px] border border-border bg-white/90 px-2.5 py-1 text-[11px] text-brown">
+                <ZoomIn className="h-3.5 w-3.5" /> {zoomed ? 'Click to reset' : 'Click to inspect'}
+              </span>
+            </div>
+
+            {product.images.length > 1 && (
+              <div className="mt-4 flex gap-3 overflow-x-auto pb-1">
+                {product.images.map((img, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      setActiveImageIdx(idx);
+                      setZoomed(false);
+                    }}
+                    className={`h-20 w-20 shrink-0 overflow-hidden rounded-[3px] border transition-all ${
+                      activeImageIdx === idx
+                        ? 'border-brown ring-2 ring-terracotta/60'
+                        : 'border-border opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    <img
+                      src={resolveImageUrl(img.url)}
+                      alt={img.alt || product.title}
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Specifications & Actions */}
+          <div className="lg:col-span-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="champagne">{product.productType}</Badge>
+              {product.isLimitedEdition && <Badge variant="default">Limited Edition</Badge>}
+              {product.isBestseller && <Badge variant="terracotta">Bestseller</Badge>}
+              {product.ratingCount > 0 && (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-brown">
+                  <Star className="h-3.5 w-3.5 fill-terracotta text-terracotta" />
+                  {product.ratingAvg} ({product.ratingCount})
+                </span>
+              )}
+            </div>
+
+            <h1 className="mt-3 font-serif text-3xl font-medium text-brown sm:text-4xl">
+              {product.title}
+            </h1>
+            <p className="mt-2 text-sm text-brown-muted">{product.shortDescription}</p>
+
+            <div className="mt-5 flex items-baseline gap-3">
+              <span className="font-serif text-3xl font-semibold tabular-nums text-brown">
+                {formatINR(displayPrice)}
+              </span>
+              {hasDiscount && (
+                <span className="text-base text-brown-soft line-through tabular-nums">
+                  {formatINR(originalPrice)}
+                </span>
+              )}
+              <span className="text-xs text-brown-muted">Incl. artisanal framing</span>
+            </div>
+
+            {/* Variants */}
+            {product.variants.length > 0 && (
+              <div className="mt-6 border-t border-border pt-5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold uppercase tracking-wider text-brown">
+                    Select Size &amp; Frame Edition
+                  </span>
+                  <span className="text-brown-muted">SKU: {activeVariant?.sku || product.sku}</span>
+                </div>
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                  {product.variants.map((v) => {
+                    const selected = v._id === activeVariant?._id;
+                    return (
+                      <button
+                        key={v._id}
+                        type="button"
+                        onClick={() => setSelectedVariantId(v._id)}
+                        className={`flex flex-col items-start rounded-[3px] border p-3 text-left transition-colors ${
+                          selected
+                            ? 'border-brown bg-champagne/40'
+                            : 'border-border bg-white hover:border-brown/40'
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-brown">{v.label}</span>
+                          {selected && <Check className="h-3.5 w-3.5 text-terracotta" />}
+                        </div>
+                        <span className="mt-1 text-xs text-brown-muted">
+                          {formatINR(v.discountPrice ?? v.price)} ·{' '}
+                          {product.productType === 'digital'
+                            ? 'Instant'
+                            : v.availableStock > 0
+                            ? `${v.availableStock} left`
+                            : 'Sold out'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Digital Art Dedicated Metadata Panel */}
+            {product.productType === 'digital' && product.digitalAsset && (
+              <div className="mt-6 rounded-[4px] border border-sage/60 bg-sage/15 p-4 text-xs text-brown">
+                <div className="flex items-center gap-2 font-semibold uppercase tracking-wider">
+                  <FileDown className="h-4 w-4 text-[#5C7A52]" />
+                  Digital Print Master Specifications
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-y-2 gap-x-4">
+                  <div>
+                    <dt className="text-brown-muted">Format</dt>
+                    <dd className="font-medium">{product.digitalAsset.fileFormat}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-brown-muted">Dimensions</dt>
+                    <dd className="font-medium">{product.digitalAsset.dimensionsLabel}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-brown-muted">File Size</dt>
+                    <dd className="font-medium">{formatBytes(product.digitalAsset.fileSizeBytes)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-brown-muted">Download Allowance</dt>
+                    <dd className="font-medium">
+                      {product.digitalAsset.defaultDownloadLimit} downloads ({product.digitalAsset.defaultExpiryDays} days)
+                    </dd>
+                  </div>
+                </dl>
+                <p className="mt-3 border-t border-sage/40 pt-2.5 text-[11px] leading-relaxed text-brown-muted">
+                  <strong>License:</strong> {product.digitalAsset.licenseText} Secure link unlocked
+                  in Account Downloads strictly after verified payment.
+                </p>
+              </div>
+            )}
+
+            {/* Quantity & CTA Buttons */}
+            <div className="mt-6 space-y-3 border-t border-border pt-6">
+              {product.productType === 'customizable' ? (
+                <Link href={`/customize?product=${product.slug}`} className="block">
+                  <Button variant="terracotta" size="lg" className="w-full">
+                    <Sparkles className="h-4 w-4" />
+                    Customize Photo, Mat &amp; Frame
+                  </Button>
+                </Link>
+              ) : (
+                <>
+                  <div className="flex items-center gap-3">
+                    {product.productType !== 'digital' && (
+                      <div className="inline-flex h-12 items-center rounded-[3px] border border-border bg-white">
+                        <button
+                          type="button"
+                          onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                          className="flex h-full w-10 items-center justify-center text-brown hover:bg-champagne/40"
+                          aria-label="Decrease quantity"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="w-10 text-center text-sm font-semibold tabular-nums">
+                          {quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setQuantity((q) => Math.min(availableStock, q + 1))}
+                          className="flex h-full w-10 items-center justify-center text-brown hover:bg-champagne/40"
+                          aria-label="Increase quantity"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+
+                    <Button
+                      onClick={() => void handleAdd(false)}
+                      disabled={adding || availableStock <= 0}
+                      size="lg"
+                      className="flex-1"
+                    >
+                      <ShoppingBag className="h-4 w-4" />
+                      {availableStock <= 0
+                        ? 'Out of Stock'
+                        : adding
+                        ? 'Adding...'
+                        : 'Add to Bag'}
+                    </Button>
+
+                    <button
+                      type="button"
+                      onClick={() => void toggleWishlist(product._id)}
+                      aria-label="Save to wishlist"
+                      className="flex h-12 w-12 items-center justify-center rounded-[3px] border border-border bg-white text-brown hover:border-brown"
+                    >
+                      <Heart
+                        className={`h-5 w-5 ${
+                          isWishlisted ? 'fill-terracotta text-terracotta' : ''
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    disabled={adding || availableStock <= 0}
+                    onClick={() => void handleAdd(true)}
+                    className="w-full"
+                  >
+                    Buy Now
+                  </Button>
+                </>
+              )}
+            </div>
+
+            {/* Trust & Delivery Specs */}
+            <div className="mt-6 space-y-2.5 rounded-[4px] border border-border bg-white p-4 text-xs text-brown-muted">
+              <div className="flex items-center gap-2.5">
+                <Truck className="h-4 w-4 shrink-0 text-terracotta" />
+                <span>
+                  Estimated Delivery: <strong className="text-brown">{product.deliveryEstimateDays}</strong>
+                </span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-sage" />
+                <span>
+                  Materials:{' '}
+                  <strong className="text-brown">
+                    {product.materials.join(', ') || 'Museum Archival Spec'}
+                  </strong>
+                </span>
+              </div>
+            </div>
+
+            {/* Long Description */}
+            <div className="mt-6 border-t border-border pt-6">
+              <h2 className="font-serif text-xl font-medium text-brown">Curatorial Notes</h2>
+              <p className="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-brown-muted">
+                {product.description}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Reviews Section */}
+        <section className="mt-16 border-t border-border pt-12">
+          <div className="grid gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <h2 className="font-serif text-3xl font-medium text-brown">Collector Reviews</h2>
+              <p className="mt-2 text-sm text-brown-muted">
+                Only verified STORY ART patrons who completed a purchase may publish reviews.
+              </p>
+
+              {eligibleOrderId ? (
+                <form
+                  onSubmit={handleReviewSubmit}
+                  className="mt-6 space-y-4 rounded-[4px] border border-border bg-white p-5"
+                >
+                  <h3 className="text-sm font-semibold text-brown">Write a Verified Review</h3>
+                  <div className="flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setReviewRating(star)}
+                        className="p-0.5"
+                      >
+                        <Star
+                          className={`h-5 w-5 ${
+                            star <= reviewRating
+                              ? 'fill-terracotta text-terracotta'
+                              : 'text-border'
+                          }`}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                  <Input
+                    required
+                    value={reviewTitle}
+                    onChange={(e) => setReviewTitle(e.target.value)}
+                    placeholder="Headline (e.g., Stunning oak frame craftsmanship)"
+                  />
+                  <Textarea
+                    required
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                    placeholder="Share how this artwork looks in your space..."
+                  />
+                  <Button type="submit" disabled={submittingReview} size="sm">
+                    {submittingReview ? 'Submitting...' : 'Publish Review'}
+                  </Button>
+                </form>
+              ) : (
+                <div className="mt-5 rounded-[4px] border border-border bg-champagne/30 p-4 text-xs text-brown-muted">
+                  Verified purchase badge is automatically unlocked for your account once this
+                  artwork has been purchased and verified.
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-4 lg:col-span-7">
+              {reviews.length === 0 ? (
+                <p className="rounded-[4px] border border-border bg-white p-6 text-sm text-brown-muted">
+                  No collector reviews yet for this piece.
+                </p>
+              ) : (
+                reviews.map((rev) => (
+                  <div key={rev._id} className="rounded-[4px] border border-border bg-white p-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1">
+                        {Array.from({ length: rev.rating }).map((_, i) => (
+                          <Star key={i} className="h-3.5 w-3.5 fill-terracotta text-terracotta" />
+                        ))}
+                      </div>
+                      {rev.isVerifiedPurchase && <Badge variant="sage">Verified Collector</Badge>}
+                    </div>
+                    <h4 className="mt-2 font-serif text-lg font-medium text-brown">{rev.title}</h4>
+                    <p className="mt-1 text-sm text-brown-muted">{rev.comment}</p>
+                    <p className="mt-3 text-xs text-brown-soft">
+                      {rev.user?.name || 'Collector'} ·{' '}
+                      {new Date(rev.createdAt).toLocaleDateString('en-IN')}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Related & Recently Viewed */}
+        {related.length > 0 && (
+          <section className="mt-16 border-t border-border pt-12">
+            <h2 className="mb-8 font-serif text-3xl font-medium text-brown">
+              Pair With Curated Works
+            </h2>
+            <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-4">
+              {related.map((p) => (
+                <ProductCard key={p._id} product={p} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {recentlyViewed.filter((r) => r._id !== product._id).length > 0 && (
+          <section className="mt-14 border-t border-border pt-10">
+            <h2 className="mb-6 font-serif text-2xl font-medium text-brown">Recently Viewed</h2>
+            <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-4">
+              {recentlyViewed
+                .filter((r) => r._id !== product._id)
+                .slice(0, 4)
+                .map((p) => (
+                  <ProductCard key={p._id} product={p} />
+                ))}
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* Mobile Sticky Add to Bag Bar */}
+      {product.productType !== 'customizable' && (
+        <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-4 border-t border-border bg-white/95 px-4 py-3 backdrop-blur-md lg:hidden">
+          <div>
+            <div className="text-xs text-brown-muted line-clamp-1">{product.title}</div>
+            <div className="text-base font-semibold tabular-nums text-brown">
+              {formatINR(displayPrice)}
+            </div>
+          </div>
+          <Button
+            onClick={() => void handleAdd(false)}
+            disabled={adding || availableStock <= 0}
+            size="sm"
+          >
+            {availableStock <= 0 ? 'Sold Out' : adding ? 'Adding...' : 'Add to Bag'}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

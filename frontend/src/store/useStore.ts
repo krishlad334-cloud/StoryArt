@@ -1,0 +1,284 @@
+'use client';
+
+import { create } from 'zustand';
+import { apiFetch } from '@/lib/api';
+import { getOrCreateGuestSessionId } from '@/lib/utils';
+import { CartSummary, CustomFrameConfig, Product, User } from '@/types';
+
+export interface ToastMessage {
+  id: string;
+  title: string;
+  description?: string;
+  variant?: 'default' | 'success' | 'error';
+}
+
+const emptyCart: CartSummary = {
+  items: [],
+  appliedCouponCode: null,
+  couponError: null,
+  hasPhysicalItems: false,
+  hasDigitalItems: false,
+  codEligible: false,
+  pricing: {
+    subtotal: 0,
+    discountTotal: 0,
+    shippingFee: 0,
+    taxRatePercent: 12,
+    taxTotal: 0,
+    grandTotal: 0,
+    currency: 'INR',
+  },
+};
+
+interface StoryArtState {
+  user: User | null;
+  authLoaded: boolean;
+  cart: CartSummary;
+  cartLoading: boolean;
+  wishlistIds: string[];
+  isCartDrawerOpen: boolean;
+  isMobileMenuOpen: boolean;
+  quickViewProduct: Product | null;
+  toasts: ToastMessage[];
+  recentlyViewed: Product[];
+
+  setUser: (user: User | null) => void;
+  setAuthLoaded: (loaded: boolean) => void;
+  fetchMe: () => Promise<User | null>;
+  logout: () => Promise<void>;
+
+  fetchCart: () => Promise<void>;
+  addToCart: (params: {
+    productId: string;
+    variantId?: string;
+    quantity?: number;
+    customConfig?: CustomFrameConfig;
+    openDrawer?: boolean;
+  }) => Promise<boolean>;
+  updateCartItem: (itemId: string, quantity: number) => Promise<void>;
+  removeCartItem: (itemId: string) => Promise<void>;
+  applyCoupon: (code: string) => Promise<void>;
+  removeCoupon: () => Promise<void>;
+  mergeGuestCart: () => Promise<void>;
+
+  fetchWishlist: () => Promise<void>;
+  toggleWishlist: (productId: string) => Promise<void>;
+
+  setCartDrawerOpen: (open: boolean) => void;
+  setMobileMenuOpen: (open: boolean) => void;
+  setQuickViewProduct: (product: Product | null) => void;
+  addRecentlyViewed: (product: Product) => void;
+
+  pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
+  dismissToast: (id: string) => void;
+}
+
+export const useStoryArtStore = create<StoryArtState>((set, get) => ({
+  user: null,
+  authLoaded: false,
+  cart: emptyCart,
+  cartLoading: false,
+  wishlistIds: [],
+  isCartDrawerOpen: false,
+  isMobileMenuOpen: false,
+  quickViewProduct: null,
+  toasts: [],
+  recentlyViewed: [],
+
+  setUser: (user) => set({ user }),
+  setAuthLoaded: (authLoaded) => set({ authLoaded }),
+
+  fetchMe: async () => {
+    try {
+      const res = await apiFetch<{ user: User }>('/auth/me', { skipAuthRefresh: false });
+      set({ user: res.data.user, authLoaded: true });
+      return res.data.user;
+    } catch {
+      set({ user: null, authLoaded: true });
+      return null;
+    }
+  },
+
+  logout: async () => {
+    try {
+      await apiFetch('/auth/logout', { method: 'POST' });
+    } catch {
+      // Ignore logout network error
+    }
+    set({ user: null, wishlistIds: [], cart: emptyCart });
+    await get().fetchCart();
+    get().pushToast({ title: 'Signed out', variant: 'default' });
+  },
+
+  fetchCart: async () => {
+    set({ cartLoading: true });
+    try {
+      const res = await apiFetch<CartSummary>('/cart');
+      set({ cart: res.data, cartLoading: false });
+    } catch {
+      set({ cartLoading: false });
+    }
+  },
+
+  addToCart: async ({ productId, variantId, quantity = 1, customConfig, openDrawer = true }) => {
+    try {
+      const res = await apiFetch<CartSummary>('/cart/items', {
+        method: 'POST',
+        body: JSON.stringify({ productId, variantId, quantity, customConfig }),
+      });
+      set({ cart: res.data, ...(openDrawer ? { isCartDrawerOpen: true } : {}) });
+      get().pushToast({
+        title: 'Added to your gallery bag',
+        variant: 'success',
+      });
+      return true;
+    } catch (err) {
+      get().pushToast({
+        title: 'Could not add item',
+        description: err instanceof Error ? err.message : 'Please try again',
+        variant: 'error',
+      });
+      return false;
+    }
+  },
+
+  updateCartItem: async (itemId, quantity) => {
+    try {
+      const res = await apiFetch<CartSummary>(`/cart/items/${itemId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ quantity }),
+      });
+      set({ cart: res.data });
+    } catch (err) {
+      get().pushToast({
+        title: 'Quantity update failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    }
+  },
+
+  removeCartItem: async (itemId) => {
+    try {
+      const res = await apiFetch<CartSummary>(`/cart/items/${itemId}`, {
+        method: 'DELETE',
+      });
+      set({ cart: res.data });
+      get().pushToast({ title: 'Removed from bag' });
+    } catch (err) {
+      get().pushToast({
+        title: 'Failed to remove item',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    }
+  },
+
+  applyCoupon: async (code) => {
+    const res = await apiFetch<CartSummary>('/cart/coupon', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    });
+    set({ cart: res.data });
+    get().pushToast({ title: `Coupon ${code.toUpperCase()} applied`, variant: 'success' });
+  },
+
+  removeCoupon: async () => {
+    const res = await apiFetch<CartSummary>('/cart/coupon', { method: 'DELETE' });
+    set({ cart: res.data });
+    get().pushToast({ title: 'Coupon removed' });
+  },
+
+  mergeGuestCart: async () => {
+    try {
+      const guestSessionId = getOrCreateGuestSessionId();
+      const res = await apiFetch<CartSummary>('/cart/merge', {
+        method: 'POST',
+        body: JSON.stringify({ guestSessionId }),
+      });
+      set({ cart: res.data });
+    } catch {
+      await get().fetchCart();
+    }
+  },
+
+  fetchWishlist: async () => {
+    if (!get().user) {
+      set({ wishlistIds: [] });
+      return;
+    }
+    try {
+      const res = await apiFetch<Array<{ product: { _id: string } }>>('/wishlist');
+      set({ wishlistIds: res.data.map((i) => i.product._id) });
+    } catch {
+      // Ignore
+    }
+  },
+
+  toggleWishlist: async (productId) => {
+    if (!get().user) {
+      get().pushToast({
+        title: 'Sign in to save artworks',
+        description: 'Create or sign into your STORY ART collector account to save favorites.',
+        variant: 'default',
+      });
+      return;
+    }
+    const exists = get().wishlistIds.includes(productId);
+    try {
+      if (exists) {
+        await apiFetch(`/wishlist/${productId}`, { method: 'DELETE' });
+        set((state) => ({
+          wishlistIds: state.wishlistIds.filter((id) => id !== productId),
+        }));
+        get().pushToast({ title: 'Removed from wishlist' });
+      } else {
+        await apiFetch('/wishlist', {
+          method: 'POST',
+          body: JSON.stringify({ productId }),
+        });
+        set((state) => ({
+          wishlistIds: [...state.wishlistIds, productId],
+        }));
+        get().pushToast({ title: 'Saved to your wishlist', variant: 'success' });
+      }
+    } catch (err) {
+      get().pushToast({
+        title: 'Wishlist update failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    }
+  },
+
+  setCartDrawerOpen: (isCartDrawerOpen) => set({ isCartDrawerOpen }),
+  setMobileMenuOpen: (isMobileMenuOpen) => set({ isMobileMenuOpen }),
+  setQuickViewProduct: (quickViewProduct) => set({ quickViewProduct }),
+
+  addRecentlyViewed: (product) => {
+    set((state) => {
+      const filtered = state.recentlyViewed.filter((p) => p._id !== product._id);
+      const next = [product, ...filtered].slice(0, 6);
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem('story_art_recent', JSON.stringify(next));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+      return { recentlyViewed: next };
+    });
+  },
+
+  pushToast: (toast) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    set((state) => ({ toasts: [...state.toasts.slice(-3), { ...toast, id }] }));
+    setTimeout(() => {
+      get().dismissToast(id);
+    }, 4200);
+  },
+
+  dismissToast: (id) => {
+    set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }));
+  },
+}));

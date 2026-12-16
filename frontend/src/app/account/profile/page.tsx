@@ -1,0 +1,274 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Bell, CreditCard, KeyRound, Star, User as UserIcon } from 'lucide-react';
+import { Badge, Button, Input } from '@/components/ui/primitives';
+import { apiFetch } from '@/lib/api';
+import { formatINR } from '@/lib/utils';
+import { useStoryArtStore } from '@/store/useStore';
+import { NotificationItem } from '@/types';
+
+export default function AccountProfilePage() {
+  const user = useStoryArtStore((s) => s.user);
+  const setUser = useStoryArtStore((s) => s.setUser);
+  const pushToast = useStoryArtStore((s) => s.pushToast);
+
+  const [name, setName] = useState(user?.name || '');
+  const [mobile, setMobile] = useState(user?.mobile || '');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [changingPass, setChangingPass] = useState(false);
+
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [payments, setPayments] = useState<
+    Array<{
+      _id: string;
+      amount: number;
+      gateway: string;
+      paymentMethod: string;
+      status: string;
+      createdAt: string;
+      order?: { orderNumber: string };
+    }>
+  >([]);
+  const [myReviews, setMyReviews] = useState<
+    Array<{
+      _id: string;
+      rating: number;
+      title: string;
+      comment: string;
+      createdAt: string;
+      product?: { title: string; slug: string };
+    }>
+  >([]);
+
+  useEffect(() => {
+    if (user) {
+      setName(user.name);
+      setMobile(user.mobile);
+    }
+    apiFetch<{ items: NotificationItem[] }>('/notifications')
+      .then((res) => setNotifications(res.data.items))
+      .catch(() => undefined);
+    apiFetch<typeof payments>('/payments/my-history')
+      .then((res) => setPayments(res.data))
+      .catch(() => undefined);
+    apiFetch<typeof myReviews>('/reviews/my-reviews')
+      .then((res) => setMyReviews(res.data))
+      .catch(() => undefined);
+  }, [user]);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      const res = await apiFetch<{ user: NonNullable<typeof user> }>('/auth/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({ name, mobile }),
+      });
+      setUser(res.data.user);
+      pushToast({ title: 'Profile updated', variant: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Update failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setChangingPass(true);
+    try {
+      await apiFetch('/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      pushToast({ title: 'Password updated successfully', variant: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Password change failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setChangingPass(false);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    await apiFetch('/notifications/read-all', { method: 'PATCH' });
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+  };
+
+  return (
+    <div className="space-y-8">
+      <div className="grid gap-6 md:grid-cols-2">
+        {/* Edit Profile */}
+        <form
+          onSubmit={handleSaveProfile}
+          className="space-y-4 rounded-[4px] border border-border bg-white p-6 shadow-card"
+        >
+          <h1 className="flex items-center gap-2 font-serif text-2xl font-medium text-brown">
+            <UserIcon className="h-5 w-5 text-terracotta" /> Profile Details
+          </h1>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-brown">Full Name</label>
+            <Input required value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-brown">Email Address</label>
+            <Input value={user?.email || ''} disabled />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-brown">Mobile Number</label>
+            <Input required value={mobile} onChange={(e) => setMobile(e.target.value)} />
+          </div>
+          <Button type="submit" disabled={savingProfile} size="sm">
+            {savingProfile ? 'Saving...' : 'Save Profile'}
+          </Button>
+        </form>
+
+        {/* Change Password */}
+        <form
+          onSubmit={handleChangePassword}
+          className="space-y-4 rounded-[4px] border border-border bg-white p-6 shadow-card"
+        >
+          <h2 className="flex items-center gap-2 font-serif text-2xl font-medium text-brown">
+            <KeyRound className="h-5 w-5 text-terracotta" /> Change Password
+          </h2>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-brown">Current Password</label>
+            <Input
+              type="password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-brown">
+              New Password (min 8 characters)
+            </label>
+            <Input
+              type="password"
+              required
+              minLength={8}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+          </div>
+          <Button type="submit" variant="outline" disabled={changingPass} size="sm">
+            {changingPass ? 'Updating...' : 'Update Password'}
+          </Button>
+        </form>
+      </div>
+
+      {/* Notifications */}
+      <div className="rounded-[4px] border border-border bg-white p-6 shadow-card">
+        <div className="flex items-center justify-between">
+          <h2 className="flex items-center gap-2 font-serif text-2xl font-medium text-brown">
+            <Bell className="h-5 w-5 text-terracotta" /> Notifications ({notifications.length})
+          </h2>
+          {notifications.some((n) => !n.isRead) && (
+            <button
+              type="button"
+              onClick={handleMarkAllRead}
+              className="text-xs font-semibold text-terracotta hover:underline"
+            >
+              Mark all read
+            </button>
+          )}
+        </div>
+        {notifications.length === 0 ? (
+          <p className="mt-3 text-sm text-brown-muted">No notifications yet.</p>
+        ) : (
+          <div className="mt-4 divide-y divide-border">
+            {notifications.slice(0, 8).map((n) => (
+              <div key={n._id} className="flex items-start justify-between gap-4 py-3 text-sm">
+                <div>
+                  <p className="font-medium text-brown">
+                    {!n.isRead && (
+                      <span className="mr-2 inline-block h-2 w-2 rounded-full bg-terracotta" />
+                    )}
+                    {n.title}
+                  </p>
+                  <p className="mt-0.5 text-xs text-brown-muted">{n.message}</p>
+                </div>
+                {n.link && (
+                  <Link href={n.link} className="shrink-0 text-xs font-semibold text-brown underline">
+                    Open
+                  </Link>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Payment History & My Reviews */}
+      <div className="grid gap-6 md:grid-cols-2">
+        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card">
+          <h2 className="flex items-center gap-2 font-serif text-2xl font-medium text-brown">
+            <CreditCard className="h-5 w-5 text-terracotta" /> Payment History
+          </h2>
+          {payments.length === 0 ? (
+            <p className="mt-3 text-sm text-brown-muted">No recorded payments yet.</p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {payments.map((p) => (
+                <div
+                  key={p._id}
+                  className="flex items-center justify-between border-b border-border/60 pb-2.5 text-xs"
+                >
+                  <div>
+                    <div className="font-semibold text-brown">
+                      {p.order?.orderNumber || 'Order'} ({p.gateway.toUpperCase()})
+                    </div>
+                    <div className="text-brown-muted">
+                      {new Date(p.createdAt).toLocaleDateString('en-IN')}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-semibold text-brown">{formatINR(p.amount)}</div>
+                    <Badge variant={p.status === 'captured' ? 'sage' : 'champagne'}>
+                      {p.status}
+                    </Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card">
+          <h2 className="flex items-center gap-2 font-serif text-2xl font-medium text-brown">
+            <Star className="h-5 w-5 text-terracotta" /> My Product Reviews
+          </h2>
+          {myReviews.length === 0 ? (
+            <p className="mt-3 text-sm text-brown-muted">You have not posted any reviews yet.</p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {myReviews.map((r) => (
+                <div key={r._id} className="border-b border-border/60 pb-3 text-xs">
+                  <div className="font-semibold text-brown">{r.product?.title || 'Artwork'}</div>
+                  <div className="mt-0.5 text-terracotta">{'★'.repeat(r.rating)}</div>
+                  <div className="mt-1 font-medium text-brown">{r.title}</div>
+                  <p className="text-brown-muted">{r.comment}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

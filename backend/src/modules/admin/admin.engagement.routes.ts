@@ -1,0 +1,436 @@
+import ExcelJS from 'exceljs';
+import { Router } from 'express';
+import { z } from 'zod';
+import { AuthenticatedRequest, requireAdmin, requirePermission } from '../../middlewares/auth';
+import { validateRequest } from '../../middlewares/validateRequest';
+import { Auction } from '../../models/Auction';
+import { Bid } from '../../models/Bid';
+import { Coupon } from '../../models/Coupon';
+import { ContactInquiry } from '../../models/Engagement';
+import { HomepageSection } from '../../models/HomepageSection';
+import { Order } from '../../models/Order';
+import { Payment } from '../../models/Payment';
+import { Product } from '../../models/Product';
+import { Review } from '../../models/Review';
+import { User } from '../../models/User';
+import { recordAuditLog } from '../../services/auditService';
+import { AppError } from '../../utils/AppError';
+import { sendSuccess } from '../../utils/apiResponse';
+import { asyncHandler } from '../../utils/asyncHandler';
+import { recalculateProductRating } from '../reviews/review.routes';
+
+const router = Router();
+router.use(requireAdmin);
+
+const couponSchema = z.object({
+  code: z.string().trim().min(3).max(40).toUpperCase(),
+  description: z.string().trim().min(3).max(300),
+  discountType: z.enum(['percentage', 'fixed']),
+  discountValue: z.number().positive(),
+  minCartValue: z.number().nonnegative().default(0),
+  maxDiscountAmount: z.number().nonnegative().nullable().optional(),
+  startDate: z.string().or(z.date()),
+  expiryDate: z.string().or(z.date()),
+  usageLimit: z.number().int().positive().nullable().optional(),
+  perCustomerLimit: z.number().int().positive().default(1),
+  firstOrderOnly: z.boolean().default(false),
+  isActive: z.boolean().default(true),
+});
+
+// CUSTOMERS
+router.get(
+  '/customers',
+  requirePermission('customers:read'),
+  asyncHandler(async (req, res) => {
+    const search = String(req.query.search || '').trim();
+    const filter: Record<string, unknown> = { role: 'customer' };
+    if (search) {
+      const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ name: regex }, { email: regex }, { mobile: regex }];
+    }
+
+    const customers = await User.find(filter)
+      .select('name email mobile accountStatus emailVerified lastLoginAt createdAt')
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
+
+    return sendSuccess(res, customers);
+  })
+);
+
+router.get(
+  '/customers/:id',
+  requirePermission('customers:read'),
+  asyncHandler(async (req, res) => {
+    const customer = await User.findById(req.params.id).select('-passwordHash -refreshTokens').lean();
+    if (!customer) throw new AppError('Customer not found', 404, 'CUSTOMER_NOT_FOUND');
+
+    const [orders, bids] = await Promise.all([
+      Order.find({ user: customer._id }).sort({ createdAt: -1 }).lean(),
+      Bid.find({ bidder: customer._id }).populate('auction', 'title status').sort({ serverTimestamp: -1 }).lean(),
+    ]);
+
+    return sendSuccess(res, { customer, orders, bids });
+  })
+);
+
+router.patch(
+  '/customers/:id/status',
+  requirePermission('customers:write'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const status = req.body?.accountStatus === 'blocked' ? 'blocked' : 'active';
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      { $set: { accountStatus: status } },
+      { new: true }
+    ).select('name email accountStatus');
+
+    if (!user) throw new AppError('Customer not found', 404, 'CUSTOMER_NOT_FOUND');
+
+    await recordAuditLog({
+      actor: req.user!._id,
+      actorRole: req.user!.role,
+      action: 'CUSTOMER_STATUS_UPDATED',
+      resourceType: 'User',
+      resourceId: String(user._id),
+      afterSnapshot: { accountStatus: status },
+      ipAddress: req.ip,
+    });
+
+    return sendSuccess(res, user, `Customer account ${status}`);
+  })
+);
+
+// COUPONS
+router.get(
+  '/coupons',
+  requirePermission('coupons:read'),
+  asyncHandler(async (_req, res) => {
+    const coupons = await Coupon.find().sort({ createdAt: -1 }).lean();
+    return sendSuccess(res, coupons);
+  })
+);
+
+router.post(
+  '/coupons',
+  requirePermission('coupons:write'),
+  validateRequest({ body: couponSchema }),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const coupon = await Coupon.create({
+      ...req.body,
+      startDate: new Date(req.body.startDate),
+      expiryDate: new Date(req.body.expiryDate),
+    });
+
+    await recordAuditLog({
+      actor: req.user!._id,
+      actorRole: req.user!.role,
+      action: 'COUPON_CREATED',
+      resourceType: 'Coupon',
+      resourceId: String(coupon._id),
+      afterSnapshot: { code: coupon.code },
+      ipAddress: req.ip,
+    });
+
+    return sendSuccess(res, coupon, 'Coupon created', 201);
+  })
+);
+
+router.patch(
+  '/coupons/:id',
+  requirePermission('coupons:write'),
+  validateRequest({ body: couponSchema.partial() }),
+  asyncHandler(async (req, res) => {
+    const coupon = await Coupon.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true });
+    if (!coupon) throw new AppError('Coupon not found', 404, 'COUPON_NOT_FOUND');
+    return sendSuccess(res, coupon, 'Coupon updated');
+  })
+);
+
+router.delete(
+  '/coupons/:id',
+  requirePermission('coupons:write'),
+  asyncHandler(async (req, res) => {
+    const deleted = await Coupon.findByIdAndDelete(req.params.id);
+    if (!deleted) throw new AppError('Coupon not found', 404, 'COUPON_NOT_FOUND');
+    return sendSuccess(res, null, 'Coupon deleted');
+  })
+);
+
+// REVIEWS
+router.get(
+  '/reviews',
+  requirePermission('reviews:read'),
+  asyncHandler(async (_req, res) => {
+    const reviews = await Review.find()
+      .populate('product', 'title slug')
+      .populate('user', 'name email')
+      .sort({ createdAt: -1 })
+      .lean();
+    return sendSuccess(res, reviews);
+  })
+);
+
+router.patch(
+  '/reviews/:id',
+  requirePermission('reviews:write'),
+  asyncHandler(async (req, res) => {
+    const moderationStatus = ['approved', 'hidden', 'pending'].includes(req.body?.moderationStatus)
+      ? req.body.moderationStatus
+      : 'approved';
+
+    const review = await Review.findByIdAndUpdate(
+      req.params.id,
+      { $set: { moderationStatus, adminNote: req.body?.adminNote } },
+      { new: true }
+    );
+    if (!review) throw new AppError('Review not found', 404, 'REVIEW_NOT_FOUND');
+
+    await recalculateProductRating(review.product);
+    return sendSuccess(res, review, 'Review moderation updated');
+  })
+);
+
+// HOMEPAGE MANAGEMENT
+router.get(
+  '/homepage',
+  requirePermission('homepage:read'),
+  asyncHandler(async (_req, res) => {
+    const sections = await HomepageSection.find().sort({ displayOrder: 1 }).lean();
+    return sendSuccess(res, sections);
+  })
+);
+
+router.post(
+  '/homepage',
+  requirePermission('homepage:write'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const section = await HomepageSection.create({
+      ...req.body,
+      updatedBy: req.user!._id,
+    });
+    return sendSuccess(res, section, 'Homepage section created', 201);
+  })
+);
+
+router.patch(
+  '/homepage/:id',
+  requirePermission('homepage:write'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const section = await HomepageSection.findByIdAndUpdate(
+      req.params.id,
+      { $set: { ...req.body, updatedBy: req.user!._id } },
+      { new: true }
+    );
+    if (!section) throw new AppError('Homepage section not found', 404, 'SECTION_NOT_FOUND');
+    return sendSuccess(res, section, 'Homepage section updated');
+  })
+);
+
+router.delete(
+  '/homepage/:id',
+  requirePermission('homepage:write'),
+  asyncHandler(async (req, res) => {
+    await HomepageSection.findByIdAndDelete(req.params.id);
+    return sendSuccess(res, null, 'Homepage section deleted');
+  })
+);
+
+// INQUIRIES
+router.get(
+  '/inquiries',
+  requirePermission('customers:read'),
+  asyncHandler(async (_req, res) => {
+    const list = await ContactInquiry.find().sort({ createdAt: -1 }).limit(100).lean();
+    return sendSuccess(res, list);
+  })
+);
+
+router.patch(
+  '/inquiries/:id',
+  requirePermission('customers:write'),
+  asyncHandler(async (req, res) => {
+    const updated = await ContactInquiry.findByIdAndUpdate(
+      req.params.id,
+      { $set: { status: req.body?.status || 'resolved' } },
+      { new: true }
+    );
+    return sendSuccess(res, updated);
+  })
+);
+
+// REPORTS & CSV/EXCEL EXPORTS
+const buildReportDataset = async (
+  type: string
+): Promise<{ columns: string[]; rows: Array<Record<string, unknown>> }> => {
+  switch (type) {
+    case 'sales':
+    case 'orders':
+    case 'revenue': {
+      const orders = await Order.find().populate('user', 'name email').sort({ createdAt: -1 }).lean();
+      return {
+        columns: [
+          'OrderNumber',
+          'Date',
+          'Customer',
+          'OrderType',
+          'PaymentMethod',
+          'PaymentStatus',
+          'FulfillmentStatus',
+          'Subtotal',
+          'Discount',
+          'Shipping',
+          'Tax',
+          'GrandTotal',
+        ],
+        rows: orders.map((o) => ({
+          OrderNumber: o.orderNumber,
+          Date: new Date(o.createdAt).toISOString().slice(0, 10),
+          Customer: (o.user as { email?: string } | null)?.email || o.guestEmail || 'Guest',
+          OrderType: o.orderType,
+          PaymentMethod: o.paymentMethod,
+          PaymentStatus: o.paymentStatus,
+          FulfillmentStatus: o.fulfillmentStatus,
+          Subtotal: o.pricing.subtotal,
+          Discount: o.pricing.discountTotal,
+          Shipping: o.pricing.shippingFee,
+          Tax: o.pricing.taxTotal,
+          GrandTotal: o.pricing.grandTotal,
+        })),
+      };
+    }
+    case 'products':
+    case 'inventory': {
+      const products = await Product.find().populate('category', 'name').lean();
+      const rows: Array<Record<string, unknown>> = [];
+      for (const p of products) {
+        for (const v of p.variants) {
+          rows.push({
+            Product: p.title,
+            Category: (p.category as { name?: string } | null)?.name || '',
+            SKU: v.sku,
+            Variant: v.label,
+            Price: v.price,
+            AvailableStock: v.availableStock,
+            ReservedStock: v.reservedStock,
+            SoldStock: v.soldStock,
+            Status: p.status,
+          });
+        }
+      }
+      return {
+        columns: ['Product', 'Category', 'SKU', 'Variant', 'Price', 'AvailableStock', 'ReservedStock', 'SoldStock', 'Status'],
+        rows,
+      };
+    }
+    case 'customers': {
+      const users = await User.find({ role: 'customer' }).lean();
+      return {
+        columns: ['Name', 'Email', 'Mobile', 'Status', 'Verified', 'JoinedAt'],
+        rows: users.map((u) => ({
+          Name: u.name,
+          Email: u.email,
+          Mobile: u.mobile,
+          Status: u.accountStatus,
+          Verified: u.emailVerified ? 'Yes' : 'No',
+          JoinedAt: new Date(u.createdAt).toISOString().slice(0, 10),
+        })),
+      };
+    }
+    case 'payments':
+    case 'refunds': {
+      const filter = type === 'refunds' ? { status: { $in: ['refunded', 'partially_refunded'] } } : {};
+      const payments = await Payment.find(filter).populate('order', 'orderNumber').lean();
+      return {
+        columns: ['PaymentID', 'OrderNumber', 'Gateway', 'Amount', 'Status', 'GatewayPaymentID', 'Date'],
+        rows: payments.map((p) => ({
+          PaymentID: String(p._id),
+          OrderNumber: (p.order as { orderNumber?: string } | null)?.orderNumber || '',
+          Gateway: p.gateway,
+          Amount: p.amount,
+          Status: p.status,
+          GatewayPaymentID: p.gatewayPaymentId || '',
+          Date: new Date(p.createdAt).toISOString().slice(0, 10),
+        })),
+      };
+    }
+    case 'auctions': {
+      const auctions = await Auction.find().populate('winner', 'name email').lean();
+      return {
+        columns: ['Title', 'Status', 'StartingBid', 'HighestBid', 'TotalBids', 'Winner', 'EndTime'],
+        rows: auctions.map((a) => ({
+          Title: a.title,
+          Status: a.status,
+          StartingBid: a.startingBid,
+          HighestBid: a.currentHighestBid,
+          TotalBids: a.totalBidsCount,
+          Winner: (a.winner as { email?: string } | null)?.email || 'None',
+          EndTime: new Date(a.endTime).toISOString(),
+        })),
+      };
+    }
+    default:
+      return buildReportDataset('sales');
+  }
+};
+
+router.get(
+  '/reports',
+  requirePermission('reports:read'),
+  asyncHandler(async (req, res) => {
+    const type = String(req.query.type || 'sales');
+    const dataset = await buildReportDataset(type);
+    return sendSuccess(res, { type, ...dataset });
+  })
+);
+
+router.get(
+  '/reports/export',
+  requirePermission('reports:read'),
+  asyncHandler(async (req, res) => {
+    const type = String(req.query.type || 'sales');
+    const format = String(req.query.format || 'csv').toLowerCase();
+    const dataset = await buildReportDataset(type);
+
+    if (format === 'xlsx' || format === 'excel') {
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet(`STORY ART ${type.toUpperCase()}`);
+      sheet.columns = dataset.columns.map((col) => ({ header: col, key: col, width: 22 }));
+      dataset.rows.forEach((row) => sheet.addRow(row));
+      sheet.getRow(1).font = { bold: true };
+
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="story-art-${type}-report.xlsx"`
+      );
+      await workbook.xlsx.write(res);
+      res.end();
+      return;
+    }
+
+    // CSV format
+    const escapeCsv = (val: unknown) => {
+      const str = String(val ?? '');
+      if (/[",\n]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const lines = [
+      dataset.columns.join(','),
+      ...dataset.rows.map((row) => dataset.columns.map((c) => escapeCsv(row[c])).join(',')),
+    ];
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="story-art-${type}-report.csv"`);
+    res.send(lines.join('\n'));
+  })
+);
+
+export default router;

@@ -1,0 +1,114 @@
+import crypto from 'crypto';
+import Razorpay from 'razorpay';
+import { env, integrationStatus } from '../config/env';
+
+let razorpayInstance: Razorpay | null = null;
+
+export const getRazorpayClient = (): Razorpay | null => {
+  if (!integrationStatus.razorpayConfigured) {
+    return null;
+  }
+  if (!razorpayInstance) {
+    razorpayInstance = new Razorpay({
+      key_id: env.razorpayKeyId,
+      key_secret: env.razorpayKeySecret,
+    });
+  }
+  return razorpayInstance;
+};
+
+export const createGatewayOrder = async (params: {
+  amountInr: number;
+  receipt: string;
+  notes?: Record<string, string>;
+}): Promise<{
+  configured: boolean;
+  gatewayOrderId?: string;
+  amountPaise: number;
+  currency: string;
+  keyId?: string;
+  message?: string;
+}> => {
+  const amountPaise = Math.round(params.amountInr * 100);
+  const client = getRazorpayClient();
+
+  if (!client) {
+    return {
+      configured: false,
+      amountPaise,
+      currency: 'INR',
+      message:
+        'Razorpay credentials (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET) are not configured. Configure Razorpay Test/Live keys in backend/.env to process online payments.',
+    };
+  }
+
+  const order = await client.orders.create({
+    amount: amountPaise,
+    currency: 'INR',
+    receipt: params.receipt,
+    notes: params.notes,
+  });
+
+  return {
+    configured: true,
+    gatewayOrderId: order.id,
+    amountPaise: Number(order.amount),
+    currency: order.currency,
+    keyId: env.razorpayKeyId,
+  };
+};
+
+export const verifyRazorpayPaymentSignature = (
+  razorpayOrderId: string,
+  razorpayPaymentId: string,
+  razorpaySignature: string,
+  secretOverride?: string
+): boolean => {
+  const secret = secretOverride || env.razorpayKeySecret;
+  if (!secret) return false;
+  const expected = crypto
+    .createHmac('sha256', secret)
+    .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+    .digest('hex');
+
+  if (expected.length !== razorpaySignature.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(razorpaySignature));
+};
+
+export const verifyRazorpayWebhookSignature = (
+  rawBody: string | Buffer,
+  signatureHeader: string,
+  secretOverride?: string
+): boolean => {
+  const secret = secretOverride || env.razorpayWebhookSecret;
+  if (!secret || !signatureHeader) return false;
+  const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+  if (expected.length !== signatureHeader.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signatureHeader));
+};
+
+export const initiateRazorpayRefund = async (
+  gatewayPaymentId: string,
+  amountInr: number,
+  notes?: Record<string, string>
+): Promise<{ configured: boolean; refundId?: string; status: string; message?: string }> => {
+  const client = getRazorpayClient();
+  if (!client) {
+    return {
+      configured: false,
+      status: 'pending_configuration',
+      message: 'Razorpay credentials not configured. Refund recorded for manual reconciliation.',
+    };
+  }
+
+  const refund = await client.payments.refund(gatewayPaymentId, {
+    amount: Math.round(amountInr * 100),
+    notes,
+  });
+
+  return {
+    configured: true,
+    refundId: refund.id,
+    status: refund.status || 'processed',
+  };
+};
