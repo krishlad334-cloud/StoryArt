@@ -12,7 +12,6 @@ import {
   ShoppingBag,
   User as UserIcon,
   X,
-  ShieldCheck,
   Frame,
 } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
@@ -42,7 +41,6 @@ export function StoreHeader() {
   const setCartDrawerOpen = useStoryArtStore((s) => s.setCartDrawerOpen);
 
   const totalItems = cart.items.reduce((sum, item) => sum + item.quantity, 0);
-  const isAdminUser = user && user.role !== 'customer';
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,24 +144,14 @@ export function StoreHeader() {
             <span className="text-xs font-semibold tabular-nums">{totalItems}</span>
           </button>
 
-          {isAdminUser ? (
-            <Link
-              href="/admin/dashboard"
-              className="ml-1.5 hidden items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-brown/40 px-3 py-1.5 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/60 lg:inline-flex"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Admin
-            </Link>
-          ) : (
-            <Link
-              href="/customize"
-              className="ml-1.5 hidden items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-brown/40 px-3 py-2 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/60 lg:inline-flex xl:px-3.5"
-            >
-              <span className="xl:hidden">Frame Studio</span>
-              <span className="hidden xl:inline">Commission Frame</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          )}
+          <Link
+            href="/customize"
+            className="ml-1.5 hidden items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-brown/40 px-3 py-2 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/60 lg:inline-flex xl:px-3.5"
+          >
+            <span className="xl:hidden">Frame Studio</span>
+            <span className="hidden xl:inline">Commission Frame</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </div>
 
@@ -276,16 +264,6 @@ export function StoreHeader() {
                     <Frame className="h-4 w-4" />
                     Custom Frame Builder
                   </Link>
-                  {isAdminUser && (
-                    <Link
-                      href="/admin/dashboard"
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="flex items-center justify-center gap-2 rounded-[3px] border border-brown px-4 py-3 text-xs font-semibold uppercase tracking-wider text-brown"
-                    >
-                      <ShieldCheck className="h-4 w-4" />
-                      Admin Dashboard
-                    </Link>
-                  )}
                 </div>
               </div>
 

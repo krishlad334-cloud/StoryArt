@@ -197,14 +197,20 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                 }
               />
 
-              <div className="grid gap-6 md:grid-cols-3">
+              <div className="grid gap-6 md:grid-cols-2 md:grid-rows-2">
                 {items.map((col, idx) => (
                   <Link
                     key={idx}
                     href={col.href}
-                    className="group relative overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card"
+                    className={`group relative overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card ${
+                      idx === 0 ? 'md:row-span-2 md:flex md:flex-col' : ''
+                    }`}
                   >
-                    <div className="aspect-[4/3] overflow-hidden border-b border-border bg-champagne/40">
+                    <div
+                      className={`overflow-hidden border-b border-border bg-champagne/40 ${
+                        idx === 0 ? 'aspect-[4/3] md:min-h-0 md:flex-1' : 'aspect-[4/3]'
+                      }`}
+                    >
                       <img
                         src={resolveImageUrl(col.image)}
                         alt={col.title}
