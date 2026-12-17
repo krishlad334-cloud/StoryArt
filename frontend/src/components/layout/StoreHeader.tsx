@@ -6,7 +6,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpRight,
-  Gavel,
   Heart,
   Menu,
   Search,
@@ -29,7 +28,7 @@ const NAV_LINKS = [
   { href: '/contact', label: 'Contact' },
 ];
 
-export function StoreHeader({ announcementText }: { announcementText?: string }) {
+export function StoreHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -54,24 +53,7 @@ export function StoreHeader({ announcementText }: { announcementText?: string })
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-ivory/95 backdrop-blur-md">
-      {/* 1. Calm Parchment Announcement Strip */}
-      <div className="border-b border-border/80 bg-champagne/65 px-3 py-1.5 text-center text-[10px] tracking-[0.12em] text-brown-muted sm:px-4 sm:py-2 sm:text-[11px]">
-        <div className="gallery-container flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 sm:gap-x-3 sm:gap-y-1">
-          <span>
-            {announcementText ||
-              'Complimentary Insured Delivery Above ₹2,999 · Code STORY10 for 10% Collector Privilege'}
-          </span>
-          <Link
-            href="/auction"
-            className="inline-flex items-center gap-1 font-semibold text-brown underline underline-offset-4 hover:text-terracotta"
-          >
-            <Gavel className="h-3 w-3" />
-            Live Auction Open
-          </Link>
-        </div>
-      </div>
-
-      {/* 2. Main Navigation */}
+      {/* Main Navigation */}
       <div className="gallery-container flex h-16 items-center justify-between gap-1.5 sm:h-20 sm:gap-4">
         {/* Left: Mobile Menu Button + Calligraphic Brush Logo */}
         <div className="flex shrink-0 items-center gap-1 min-[360px]:gap-2 sm:gap-3">
