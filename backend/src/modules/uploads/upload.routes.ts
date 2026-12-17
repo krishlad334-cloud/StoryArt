@@ -40,7 +40,6 @@ router.post(
 
     const uploaded = await uploadPublicImage(
       req.file.buffer,
-      req.file.originalname,
       'story-art/custom-frames'
     );
 
@@ -69,7 +68,7 @@ router.post(
       throw new AppError('Image file is required', 400, 'FILE_REQUIRED');
     }
     const folder = typeof req.body?.folder === 'string' ? req.body.folder : 'story-art/gallery';
-    const uploaded = await uploadPublicImage(req.file.buffer, req.file.originalname, folder);
+    const uploaded = await uploadPublicImage(req.file.buffer, folder);
     return sendSuccess(res, uploaded, 'Image uploaded', 201);
   })
 );

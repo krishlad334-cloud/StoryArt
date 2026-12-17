@@ -2,6 +2,7 @@ import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { Request } from 'express';
+import fs from 'fs/promises';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import path from 'path';
@@ -26,6 +27,7 @@ import wishlistRoutes from './modules/wishlist/wishlist.routes';
 import { sendSuccess } from './utils/apiResponse';
 import { sanitizeObject } from './utils/sanitize';
 import { MediaAsset } from './models/MediaAsset';
+import { detectImageMimeType } from './utils/imageMime';
 
 export const createApp = () => {
   const app = express();
@@ -83,22 +85,40 @@ export const createApp = () => {
 
   app.use('/api', generalApiLimiter);
 
-  // Publicly uploaded non-sensitive images (disk first, MongoDB MediaAsset fallback for ephemeral containers)
-  app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
+  // Serve image content using its actual format, even when an older filename has the wrong extension.
   app.get('/uploads/*', async (req, res, next) => {
+    const uploadsRoot = path.resolve(process.cwd(), 'uploads');
+    const relativePath = req.path.replace(/^\/uploads\/?/, '');
+    const filePath = path.resolve(uploadsRoot, relativePath);
+    const relativeFilePath = path.relative(uploadsRoot, filePath);
+    if (relativeFilePath.startsWith('..') || path.isAbsolute(relativeFilePath)) {
+      next();
+      return;
+    }
+
+    let data: Buffer;
+    let storedMimeType: string | undefined;
     try {
-      const relativePath = req.path.startsWith('/uploads') ? req.path : `/uploads${req.path}`;
-      const asset = await MediaAsset.findOne({ relativePath }).select('+data').lean();
+      data = await fs.readFile(filePath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        next(error);
+        return;
+      }
+
+      const assetPath = `/uploads/${relativeFilePath.replace(/\\/g, '/')}`;
+      const asset = await MediaAsset.findOne({ relativePath: assetPath }).select('+data').lean();
       if (!asset?.data) {
         next();
         return;
       }
-      res.setHeader('Content-Type', asset.mimeType || 'image/jpeg');
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-      res.send(asset.data);
-    } catch {
-      next();
+      data = asset.data;
+      storedMimeType = asset.mimeType;
     }
+
+    res.setHeader('Content-Type', detectImageMimeType(data) || storedMimeType || 'application/octet-stream');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.send(data);
   });
 
   app.get('/api/v1/health', (_req, res) => {

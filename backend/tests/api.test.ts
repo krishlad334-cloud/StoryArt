@@ -417,10 +417,44 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       .attach('image', samplePng, 'test-frame.png');
     expect(uploadRes.status).toBe(201);
     const pubPath = uploadRes.body.data.publicId as string;
+    expect(uploadRes.body.data.url).toBe(pubPath);
     await fs.unlink(path.resolve(process.cwd(), pubPath.replace(/^\/+/, ''))).catch(() => undefined);
 
     const mediaRes = await request(app).get(pubPath);
     expect(mediaRes.status).toBe(200);
     expect(mediaRes.headers['content-type']).toContain('image/png');
+
+    const misnamedWebp = Buffer.alloc(16);
+    misnamedWebp.write('RIFF', 0, 'ascii');
+    misnamedWebp.writeUInt32LE(misnamedWebp.length - 8, 4);
+    misnamedWebp.write('WEBP', 8, 'ascii');
+    misnamedWebp.write('VP8 ', 12, 'ascii');
+    const webpUpload = await request(app)
+      .post('/api/v1/uploads/custom-frame')
+      .attach('image', misnamedWebp, 'mismatched.jpg');
+    expect(webpUpload.status).toBe(201);
+    const webpPath = webpUpload.body.data.publicId as string;
+    expect(webpPath).toMatch(/\.webp$/);
+
+    const diskWebpRes = await request(app).get(webpPath);
+    expect(diskWebpRes.status).toBe(200);
+    expect(diskWebpRes.headers['content-type']).toContain('image/webp');
+
+    const legacyJpegNamedPath = '/uploads/story-art/gallery/legacy-webp.jpg';
+    const legacyJpegNamedFile = path.resolve(
+      process.cwd(),
+      legacyJpegNamedPath.replace(/^\/+/, '')
+    );
+    await fs.mkdir(path.dirname(legacyJpegNamedFile), { recursive: true });
+    await fs.writeFile(legacyJpegNamedFile, misnamedWebp);
+    const legacyDiskWebpRes = await request(app).get(legacyJpegNamedPath);
+    expect(legacyDiskWebpRes.status).toBe(200);
+    expect(legacyDiskWebpRes.headers['content-type']).toContain('image/webp');
+    await fs.unlink(legacyJpegNamedFile);
+
+    await fs.unlink(path.resolve(process.cwd(), webpPath.replace(/^\/+/, ''))).catch(() => undefined);
+    const storedWebpRes = await request(app).get(webpPath);
+    expect(storedWebpRes.status).toBe(200);
+    expect(storedWebpRes.headers['content-type']).toContain('image/webp');
   });
 });

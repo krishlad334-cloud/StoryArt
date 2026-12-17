@@ -4,12 +4,13 @@ import path from 'path';
 import crypto from 'crypto';
 import { env, integrationStatus } from '../config/env';
 import { MediaAsset } from '../models/MediaAsset';
+import { AppError } from '../utils/AppError';
+import { detectImageMimeType } from '../utils/imageMime';
 
-const EXT_TO_MIME: Record<string, string> = {
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
 };
 
 if (integrationStatus.cloudinaryConfigured) {
@@ -29,9 +30,13 @@ export interface UploadedImageResult {
 
 export const uploadPublicImage = async (
   fileBuffer: Buffer,
-  originalName: string,
   folder = 'story-art/products'
 ): Promise<UploadedImageResult> => {
+  const mimeType = detectImageMimeType(fileBuffer);
+  if (!mimeType) {
+    throw new AppError('The uploaded file is not a valid JPG, PNG, or WEBP image', 400, 'INVALID_FILE_TYPE');
+  }
+
   if (integrationStatus.cloudinaryConfigured) {
     const result = await new Promise<{ secure_url: string; public_id: string }>((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
@@ -58,7 +63,7 @@ export const uploadPublicImage = async (
     };
   }
 
-  const ext = path.extname(originalName).toLowerCase() || '.jpg';
+  const ext = MIME_TO_EXT[mimeType];
   const safeSubdir = folder.replace(/[^a-z0-9/_-]/gi, '');
   const uploadsRoot = path.resolve(process.cwd(), 'uploads', safeSubdir);
   await fs.mkdir(uploadsRoot, { recursive: true });
@@ -72,14 +77,14 @@ export const uploadPublicImage = async (
   if (fileBuffer.length <= 10 * 1024 * 1024) {
     await MediaAsset.create({
       relativePath,
-      mimeType: EXT_TO_MIME[ext] || 'image/jpeg',
+      mimeType,
       sizeBytes: fileBuffer.length,
       data: fileBuffer,
     });
   }
 
   return {
-    url: `${env.appUrl}${relativePath}`,
+    url: relativePath,
     publicId: relativePath,
     provider: 'local_fallback',
   };
