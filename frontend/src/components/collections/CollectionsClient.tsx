@@ -4,7 +4,11 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
-import { resolveImageUrl } from '@/lib/utils';
+import {
+  getCanvasCategoryDescription,
+  getCanvasCategoryImageUrl,
+  getCanvasCategoryLabel,
+} from '@/lib/utils';
 import { Category } from '@/types';
 
 export function CollectionsClient({ initialCategories }: { initialCategories: Category[] }) {
@@ -60,20 +64,20 @@ export function CollectionsClient({ initialCategories }: { initialCategories: Ca
         >
           <div className="aspect-[4/3] overflow-hidden bg-champagne/30">
             <img
-              src={resolveImageUrl(cat.image)}
-              alt={cat.name}
+              src={getCanvasCategoryImageUrl(cat.slug, cat.image)}
+              alt={getCanvasCategoryLabel(cat.slug, cat.name)}
               className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
             />
           </div>
           <div className="flex flex-1 flex-col p-6">
             <h2 className="font-serif text-2xl font-medium text-brown group-hover:text-terracotta">
-              {cat.name}
+              {getCanvasCategoryLabel(cat.slug, cat.name)}
             </h2>
             <p className="mt-2 flex-1 text-sm text-brown-muted">
-              {cat.description || 'Explore curated artworks and museum frames in this series.'}
+              {getCanvasCategoryDescription(cat.slug, cat.description)}
             </p>
             <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brown">
-              Browse Collection <ArrowRight className="h-3.5 w-3.5" />
+              Shop Collection <ArrowRight className="h-3.5 w-3.5" />
             </span>
           </div>
         </Link>

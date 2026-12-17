@@ -19,7 +19,7 @@ import {
 import { ProductCard } from '@/components/shop/ProductCard';
 import { Badge, Button, Input, Skeleton, Textarea } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatBytes, formatINR, resolveImageUrl } from '@/lib/utils';
+import { formatBytes, formatINR, getCanvasArtworkImageUrl, resolveImageUrl } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { OrderRecord, Product } from '@/types';
 
@@ -161,7 +161,21 @@ export default function ProductDetailPage() {
     product.productType === 'digital' ? 999 : activeVariant?.availableStock ?? 0;
 
   const isWishlisted = wishlistIds.includes(product._id);
-  const currentImg = product.images[activeImageIdx]?.url || product.images[0]?.url;
+  const productImages = product.images.slice(0, 1).map((image) => ({
+    ...image,
+    url: getCanvasArtworkImageUrl(product.slug, image.url),
+  }));
+  const currentImg = productImages[0]?.url;
+  const frameDetails = /\b(frames?|framing|framed|walnut|oak|brass|mat)\b/i;
+  const displayShortDescription = frameDetails.test(product.shortDescription)
+    ? 'Gallery-wrapped canvas artwork, made to add warmth and character to your walls.'
+    : product.shortDescription;
+  const displayDescription = frameDetails.test(product.description)
+    ? `${product.title} is presented as an unframed canvas artwork with clean, gallery-wrapped edges.`
+    : product.description;
+  const canvasMaterials = product.materials.filter((material) =>
+    /canvas|linen|stretcher|pigment/i.test(material)
+  );
 
   const handleMouseMoveZoom = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!zoomed) return;
@@ -274,7 +288,7 @@ export default function ProductDetailPage() {
               className="relative aspect-[4/4.5] cursor-zoom-in overflow-hidden rounded-[4px] border border-border bg-white shadow-card"
             >
               <img
-                src={resolveImageUrl(currentImg)}
+                src={currentImg}
                 alt={product.title}
                 style={{ transformOrigin: zoomOrigin }}
                 className={`h-full w-full object-cover transition-transform duration-300 ${
@@ -286,9 +300,9 @@ export default function ProductDetailPage() {
               </span>
             </div>
 
-            {product.images.length > 1 && (
+            {productImages.length > 1 && (
               <div className="mt-4 flex gap-3 overflow-x-auto pb-1">
-                {product.images.map((img, idx) => (
+                {productImages.map((img, idx) => (
                   <button
                     key={idx}
                     type="button"
@@ -316,7 +330,7 @@ export default function ProductDetailPage() {
           {/* Specifications & Actions */}
           <div className="lg:col-span-5">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="champagne">{product.productType}</Badge>
+              <Badge variant="champagne">Canvas art</Badge>
               {product.isLimitedEdition && <Badge variant="default">Limited Edition</Badge>}
               {product.isBestseller && <Badge variant="terracotta">Bestseller</Badge>}
               {product.ratingCount > 0 && (
@@ -330,7 +344,7 @@ export default function ProductDetailPage() {
             <h1 className="mt-3 font-serif text-3xl font-medium text-brown sm:text-4xl">
               {product.title}
             </h1>
-            <p className="mt-2 text-sm text-brown-muted">{product.shortDescription}</p>
+            <p className="mt-2 text-sm text-brown-muted">{displayShortDescription}</p>
 
             <div className="mt-5 flex items-baseline gap-3">
               <span className="font-serif text-3xl font-semibold tabular-nums text-brown">
@@ -341,7 +355,7 @@ export default function ProductDetailPage() {
                   {formatINR(originalPrice)}
                 </span>
               )}
-              <span className="text-xs text-brown-muted">Incl. artisanal framing</span>
+              <span className="text-xs text-brown-muted">Unframed canvas artwork</span>
             </div>
 
             {/* Variants */}
@@ -349,7 +363,7 @@ export default function ProductDetailPage() {
               <div className="mt-6 border-t border-border pt-5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold uppercase tracking-wider text-brown">
-                    Select Size &amp; Frame Edition
+                    Select Canvas Size
                   </span>
                   <span className="text-brown-muted">SKU: {activeVariant?.sku || product.sku}</span>
                 </div>
@@ -368,7 +382,9 @@ export default function ProductDetailPage() {
                         }`}
                       >
                         <div className="flex w-full items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-brown">{v.label}</span>
+                          <span className="text-xs font-semibold text-brown">
+                            {v.size} · Gallery-wrapped canvas
+                          </span>
                           {selected && <Check className="h-3.5 w-3.5 text-terracotta" />}
                         </div>
                         <span className="mt-1 text-xs text-brown-muted">
@@ -510,7 +526,7 @@ export default function ProductDetailPage() {
                 <span>
                   Materials:{' '}
                   <strong className="text-brown">
-                    {product.materials.join(', ') || 'Museum Archival Spec'}
+                    {canvasMaterials.join(', ') || 'Gallery-wrapped canvas'}
                   </strong>
                 </span>
               </div>
@@ -520,7 +536,7 @@ export default function ProductDetailPage() {
             <div className="mt-6 border-t border-border pt-6">
               <h2 className="font-serif text-xl font-medium text-brown">Curatorial Notes</h2>
               <p className="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-brown-muted">
-                {product.description}
+                {displayDescription}
               </p>
             </div>
           </div>

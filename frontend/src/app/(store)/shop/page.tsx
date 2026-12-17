@@ -7,18 +7,16 @@ import { SlidersHorizontal, X, Search, RotateCcw } from 'lucide-react';
 import { ProductCard } from '@/components/shop/ProductCard';
 import { Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
+import { getCanvasCategoryLabel } from '@/lib/utils';
 import { Category, Product } from '@/types';
 
-const SIZES = ['8x10 in', '12x16 in', '16x20 in', '18x24 in', '24x32 in', '24x36 in', '30x40 in'];
+const SIZES = ['12x16 in', '18x24 in', '24x30 in', '24x36 in', '30x40 in'];
 const MATERIALS = [
-  'Solid White Oak',
-  'American Walnut',
-  'Brushed Champagne Metal',
-  'Museum Clear Acrylic',
-  'Nordic Ash Wood',
+  'Cotton Canvas',
   'Belgian Linen Canvas',
+  'Gallery-wrapped canvas',
 ];
-const COLORS = ['Natural Oak', 'Espresso Walnut', 'Champagne Brass', 'Terracotta', 'Sage Green', 'Warm Ivory'];
+const COLORS = ['Terracotta', 'Sage Green', 'Warm Ivory', 'Sienna', 'Charcoal', 'Olive'];
 const ORIENTATIONS = ['portrait', 'landscape', 'square', 'panoramic'];
 
 function ShopContent() {
@@ -35,7 +33,6 @@ function ShopContent() {
   // Filter states synchronized with URL search params
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [category, setCategory] = useState(searchParams.get('category') || '');
-  const [productType, setProductType] = useState(searchParams.get('productType') || '');
   const [orientation, setOrientation] = useState(searchParams.get('orientation') || '');
   const [size, setSize] = useState(searchParams.get('size') || '');
   const [material, setMaterial] = useState(searchParams.get('material') || '');
@@ -49,7 +46,6 @@ function ShopContent() {
 
   const activeFilterCount = [
     category,
-    productType,
     orientation,
     size,
     material,
@@ -79,7 +75,6 @@ function ShopContent() {
       const params = new URLSearchParams();
       if (search.trim()) params.set('search', search.trim());
       if (category) params.set('category', category);
-      if (productType) params.set('productType', productType);
       if (orientation) params.set('orientation', orientation);
       if (size) params.set('size', size);
       if (material) params.set('material', material);
@@ -107,7 +102,6 @@ function ShopContent() {
   }, [
     search,
     category,
-    productType,
     orientation,
     size,
     material,
@@ -123,7 +117,6 @@ function ShopContent() {
   const resetFilters = () => {
     setSearch('');
     setCategory('');
-    setProductType('');
     setOrientation('');
     setSize('');
     setMaterial('');
@@ -164,7 +157,7 @@ function ShopContent() {
               !category ? 'bg-champagne font-semibold text-brown' : 'text-brown-muted hover:bg-ivory'
             }`}
           >
-            All Artworks &amp; Frames
+            All Canvas Art
           </button>
           {categories.map((cat) => (
             <button
@@ -180,36 +173,7 @@ function ShopContent() {
                   : 'text-brown-muted hover:bg-ivory'
               }`}
             >
-              {cat.name}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Product Type */}
-      <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-brown">Product Type</h3>
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          {[
-            { value: '', label: 'All' },
-            { value: 'physical', label: 'Physical' },
-            { value: 'digital', label: 'Digital' },
-            { value: 'customizable', label: 'Custom' },
-          ].map((opt) => (
-            <button
-              key={opt.label}
-              type="button"
-              onClick={() => {
-                setProductType(opt.value);
-                setPage(1);
-              }}
-              className={`rounded-[2px] border px-3 py-1 text-xs ${
-                productType === opt.value
-                  ? 'border-brown bg-brown text-white'
-                  : 'border-border bg-white text-brown-muted hover:border-brown/50'
-              }`}
-            >
-              {opt.label}
+              {getCanvasCategoryLabel(cat.slug, cat.name)}
             </button>
           ))}
         </div>
@@ -370,14 +334,14 @@ function ShopContent() {
     <div className="gallery-container py-10 sm:py-14">
       <div className="border-b border-border pb-8">
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-terracotta">
-          Story Art Gallery Catalog
+          The Story Art Canvas Collection
         </p>
         <h1 className="mt-2 font-serif text-4xl font-medium text-brown sm:text-5xl">
-          Curated Frames &amp; Artworks
+          Canvas Art for Every Room
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-brown-muted sm:text-base">
-          Browse solid timber frames, museum acrylic editions, tactile canvases, and downloadable
-          archival templates.
+          Find your favourite colours, textures, and subjects in unframed, gallery-wrapped canvas
+          art, available in a range of sizes.
         </p>
       </div>
 
@@ -402,7 +366,7 @@ function ShopContent() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search titles, materials, SKU..."
+              placeholder="Search canvas art, colours, subjects..."
               className="h-11 w-full rounded-[3px] border border-border bg-white pl-9 pr-3 text-sm text-brown placeholder:text-brown-soft focus:border-brown focus:outline-none"
             />
           </div>
@@ -453,7 +417,7 @@ function ShopContent() {
             <div className="rounded-[4px] border border-border bg-white px-6 py-16 text-center">
               <p className="font-serif text-2xl text-brown">No matching artworks found</p>
               <p className="mt-2 text-sm text-brown-muted">
-                Try clearing one of your active filters or explore our full curated catalog.
+                Try clearing a filter or browse all of our canvas art.
               </p>
               <Button onClick={resetFilters} variant="outline" className="mt-6">
                 Reset All Filters

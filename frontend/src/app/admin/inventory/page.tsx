@@ -162,6 +162,13 @@ export default function AdminInventoryPage() {
                 </td>
               </tr>
             ))}
+            {items.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-sm text-brown-muted">
+                  No canvas inventory available.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -169,20 +176,24 @@ export default function AdminInventoryPage() {
       <div className="rounded-[4px] border border-border bg-white p-6 shadow-card">
         <h2 className="font-serif text-2xl font-medium text-brown">Recent Stock Movements</h2>
         <div className="mt-4 space-y-2.5 text-xs">
-          {logs.map((l) => (
-            <div key={l._id} className="flex flex-wrap items-center justify-between border-b border-border/60 pb-2">
-              <div>
-                <span className="font-semibold text-brown">{l.product?.title}</span> ·{' '}
-                <span className="font-mono">{l.sku}</span> ·{' '}
-                <Badge variant="champagne">{l.actionType}</Badge>{' '}
-                <span className="text-brown-muted">{l.note}</span>
+          {logs.length > 0 ? (
+            logs.map((l) => (
+              <div key={l._id} className="flex flex-wrap items-center justify-between border-b border-border/60 pb-2">
+                <div>
+                  <span className="font-semibold text-brown">{l.product?.title}</span> ·{' '}
+                  <span className="font-mono">{l.sku}</span> ·{' '}
+                  <Badge variant="champagne">{l.actionType}</Badge>{' '}
+                  <span className="text-brown-muted">{l.note}</span>
+                </div>
+                <div className="tabular-nums text-brown">
+                  {l.quantityChange > 0 ? `+${l.quantityChange}` : l.quantityChange} ({l.previousAvailable} →{' '}
+                  {l.newAvailable})
+                </div>
               </div>
-              <div className="tabular-nums text-brown">
-                {l.quantityChange > 0 ? `+${l.quantityChange}` : l.quantityChange} ({l.previousAvailable} →{' '}
-                {l.newAvailable})
-              </div>
-            </div>
-          ))}
+            ))
+          ) : (
+            <p className="text-sm text-brown-muted">No canvas stock movements yet.</p>
+          )}
         </div>
       </div>
     </div>

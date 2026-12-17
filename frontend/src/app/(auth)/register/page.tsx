@@ -57,7 +57,7 @@ export default function RegisterPage() {
             Create Collector Account
           </h1>
           <p className="mt-1.5 text-sm text-brown-muted">
-            Join STORY ART to participate in Seven Days Live Auctions and curate your wishlist.
+            Join STORY ART to discover canvas artwork and curate your wishlist.
           </p>
         </div>
 

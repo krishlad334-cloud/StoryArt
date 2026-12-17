@@ -3,9 +3,14 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Eye, Heart, ShoppingBag, Sparkles } from 'lucide-react';
+import { Eye, Heart, ShoppingBag } from 'lucide-react';
 import { Badge } from '@/components/ui/primitives';
-import { cn, formatINR, resolveImageUrl } from '@/lib/utils';
+import {
+  cn,
+  formatINR,
+  getCanvasArtworkImageUrl,
+  getCanvasCategoryLabel,
+} from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { Product } from '@/types';
 
@@ -17,7 +22,7 @@ export function ProductCard({ product }: { product: Product }) {
   const setQuickViewProduct = useStoryArtStore((s) => s.setQuickViewProduct);
 
   const isWishlisted = wishlistIds.includes(product._id);
-  const primaryImage = product.images[0]?.url;
+  const primaryImage = getCanvasArtworkImageUrl(product.slug, product.images[0]?.url);
   const activePrice = product.discountPrice ?? product.basePrice;
   const hasDiscount = Boolean(product.discountPrice && product.discountPrice < product.basePrice);
   const cardBadgeClass =
@@ -51,8 +56,8 @@ export function ProductCard({ product }: { product: Product }) {
       <div className="relative aspect-[4/5] overflow-hidden bg-ivory">
         <Link href={`/product/${product.slug}`} className="block h-full w-full">
           <img
-            src={resolveImageUrl(primaryImage)}
-            alt={product.images[0]?.alt || product.title}
+            src={primaryImage}
+            alt={product.title}
             loading="lazy"
             className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
           />
@@ -73,11 +78,6 @@ export function ProductCard({ product }: { product: Product }) {
           {product.isNewArrival && !product.isBestseller && !product.isLimitedEdition && (
             <Badge variant="sage" className={cn('bg-ivory/95', cardBadgeClass)}>
               New
-            </Badge>
-          )}
-          {product.productType === 'digital' && (
-            <Badge variant="champagne" className={cardBadgeClass}>
-              Digital Print
             </Badge>
           )}
         </div>
@@ -124,17 +124,11 @@ export function ProductCard({ product }: { product: Product }) {
       <div className="flex flex-1 flex-col p-3 sm:p-4">
         <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-brown-muted sm:text-[11px]">
           <span className="truncate">
-            {typeof product.category === 'object' ? product.category.name : 'Gallery Work'}
+            {typeof product.category === 'object'
+              ? getCanvasCategoryLabel(product.category.slug, product.category.name)
+              : 'Canvas Art'}
           </span>
-          <span className="shrink-0 capitalize">
-            {product.productType === 'customizable' ? (
-              <span className="inline-flex items-center gap-1 text-terracotta">
-                <Sparkles className="h-3 w-3" /> Custom
-              </span>
-            ) : (
-              product.productType
-            )}
-          </span>
+          <span className="shrink-0">Gallery Wrap</span>
         </div>
 
         <Link
@@ -161,9 +155,7 @@ export function ProductCard({ product }: { product: Product }) {
               totalAvailable > 0 ? 'text-terracotta' : 'text-[#9E4747]'
             )}
           >
-            {product.productType === 'digital'
-              ? 'Instant File'
-              : totalAvailable > 0
+            {totalAvailable > 0
               ? `${totalAvailable} in stock`
               : 'Out of stock'}
           </span>

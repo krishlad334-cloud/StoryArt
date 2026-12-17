@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, formatINR, formatStatusLabel, resolveImageUrl } from '../src/lib/utils';
+import {
+  formatBytes,
+  formatINR,
+  formatStatusLabel,
+  getCanvasArtworkImageUrl,
+  getCanvasCategoryDescription,
+  getCanvasCategoryImageUrl,
+  getCanvasCategoryLabel,
+  getCanvasProductDescription,
+  getCanvasVariantLabel,
+  resolveImageUrl,
+} from '../src/lib/utils';
 
 describe('STORY ART Frontend Utilities', () => {
   it('formats Indian Rupee amounts cleanly', () => {
@@ -27,5 +38,30 @@ describe('STORY ART Frontend Utilities', () => {
     expect(resolveImageUrl('http://localhost:5000/uploads/story-art/gallery/art.jpg')).toBe(
       'http://localhost:5000/uploads/story-art/gallery/art.jpg'
     );
+  });
+
+  it('uses frame-free artwork and category images for the canvas storefront', () => {
+    expect(
+      getCanvasArtworkImageUrl(
+        'terracotta-horizon-impasto-canvas',
+        '/images/impasto-terracotta-oak.jpg'
+      )
+    ).toBe('/images/canvas-art/terracotta-horizon.svg');
+    expect(getCanvasCategoryImageUrl('wall-art', '/images/hero-gallery.jpg')).toBe(
+      '/images/canvas-art/hero-room.svg'
+    );
+    expect(getCanvasCategoryLabel('wall-art', 'Wall Art')).toBe('Canvas Wall Art');
+    expect(getCanvasCategoryDescription('wall-art', 'Framed compositions.')).toContain(
+      'unframed canvas'
+    );
+    expect(
+      getCanvasVariantLabel('raw-linen-sienna-earth-canvas', '24×30 in · Walnut Canvas Trim')
+    ).toBe('24×30 in · Gallery Wrap');
+    expect(
+      getCanvasProductDescription(
+        'raw-linen-sienna-earth-canvas',
+        'Canvas art finished in a walnut gallery trim.'
+      )
+    ).toMatch(/unframed/i);
   });
 });

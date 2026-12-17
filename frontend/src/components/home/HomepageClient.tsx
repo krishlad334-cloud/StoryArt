@@ -21,14 +21,18 @@ import {
 import { ProductCard } from '@/components/shop/ProductCard';
 import { Button, SectionHeading } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { resolveImageUrl } from '@/lib/utils';
+import {
+  getCanvasCategoryImageUrl,
+  getCanvasCategoryLabel,
+  resolveImageUrl,
+} from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { Auction, Category, HomepageSection, Product } from '@/types';
 
 gsap.registerPlugin(ScrollTrigger);
 
 export interface HomepagePayload {
-  sections: HomepageSection[];
+  sections: Array<Pick<HomepageSection, 'sectionType' | 'isVisible'>>;
   categories: Category[];
   featured: Product[];
   bestsellers: Product[];
@@ -38,72 +42,43 @@ export interface HomepagePayload {
 }
 
 const DEFAULT_FALLBACK_SECTIONS = [
-  { sectionKey: 'hero', sectionType: 'hero', title: 'Every Frame Tells a Story', content: {} },
-  { sectionKey: 'featured_collections', sectionType: 'featured_collections', title: 'Curated Editorial Collections', content: {} },
-  { sectionKey: 'categories', sectionType: 'categories', title: 'Shop by Category', content: {} },
-  { sectionKey: 'bestsellers', sectionType: 'bestsellers', title: 'Best-Selling Frames', content: {} },
-  { sectionKey: 'new_arrivals', sectionType: 'new_arrivals', title: 'New Arrivals', content: {} },
-  { sectionKey: 'wall_art', sectionType: 'wall_art', title: 'The Wall Art Sanctuary', content: {} },
-  { sectionKey: 'custom_frame_promo', sectionType: 'custom_frame_promo', title: 'Bespoke Custom Frame Builder', content: {} },
-  { sectionKey: 'auction_highlight', sectionType: 'auction_highlight', title: 'Seven Days Live Auction', content: {} },
-  { sectionKey: 'limited_edition', sectionType: 'limited_edition', title: 'Limited Edition & Collector Works', content: {} },
-  { sectionKey: 'why_choose_us', sectionType: 'why_choose_us', title: 'Why Collectors Choose Story Art', content: {} },
-  { sectionKey: 'testimonials', sectionType: 'testimonials', title: 'Collector Voices', content: {} },
-  { sectionKey: 'social_gallery', sectionType: 'social_gallery', title: 'Inside Collector Spaces', content: {} },
-  { sectionKey: 'newsletter', sectionType: 'newsletter', title: 'Join the Collector Journal', content: {} },
+  { sectionKey: 'hero', sectionType: 'hero', title: 'Canvas art for walls with a story', subtitle: 'Discover expressive, gallery-wrapped canvas prints made for the spaces you love.', content: {} },
+  { sectionKey: 'featured_collections', sectionType: 'featured_collections', title: 'Find your kind of canvas', subtitle: 'Thoughtful art, beautiful texture, and colour that feels like home.', content: {} },
+  { sectionKey: 'categories', sectionType: 'categories', title: 'Shop canvas by style', subtitle: 'Explore a canvas for every room and mood.', content: {} },
+  { sectionKey: 'bestsellers', sectionType: 'bestsellers', title: 'Canvas favourites', subtitle: 'The artworks our community comes back to.', content: {} },
+  { sectionKey: 'new_arrivals', sectionType: 'new_arrivals', title: 'Fresh on canvas', subtitle: 'New artwork for a new point of view.', content: {} },
+  { sectionKey: 'wall_art', sectionType: 'wall_art', title: 'A little more life on your walls', subtitle: 'Art that brings texture, warmth, and a point of view to everyday spaces.', content: {} },
+  { sectionKey: 'why_choose_us', sectionType: 'why_choose_us', title: 'Made for everyday living', subtitle: 'Thoughtful materials, rich colour, and a finish made to enjoy for years.', content: {} },
+  { sectionKey: 'newsletter', sectionType: 'newsletter', title: 'A little art in your inbox', subtitle: 'New canvas releases, styling ideas, and studio notes.', content: {} },
 ] as HomepageSection[];
 
 const RETRY_DELAYS_MS = [2000, 3500, 5000, 7500];
 
 const FALLBACK_COLLECTION_ITEMS = [
   {
-    title: 'Wall Art Editions',
-    description: 'Curated framed compositions for warm architectural interiors.',
-    href: '/shop?category=wall-art',
-    image: '/images/hero-gallery.jpg',
+    title: 'Abstract in warm earth tones',
+    description: 'Layered texture and soft terracotta for a room that feels grounded.',
+    href: '/shop?category=abstract-art',
+    image: '/images/canvas-art/terracotta-horizon.svg',
   },
   {
-    title: 'Bespoke Custom Frame Studio',
-    description: 'Upload your image and preview museum-grade framing finishes.',
-    href: '/customize',
-    image: '/images/custom-frame-studio.jpg',
+    title: 'Linen, sienna & quiet neutrals',
+    description: 'Natural colour and tactile canvas for calmer corners.',
+    href: '/shop?category=canvas-art',
+    image: '/images/canvas-art/abstract-earth.svg',
   },
   {
-    title: 'Live Auction & Digital Prints',
-    description: 'Original collector works and instant archival print licenses.',
-    href: '/auction',
-    image: '/images/auction-mediterranean-dusk.jpg',
-  },
-];
-
-const FALLBACK_LIMITED_EDITIONS = [
-  {
-    title: 'Sovereign Gold-Leaf Silkscreen',
-    description: 'Signed and numbered collector edition with warm gold accents.',
-    href: '/shop?limitedEdition=true',
-    image: '/images/limited-silkscreen-gold.jpg',
-  },
-  {
-    title: 'Atelier Diptych Gallery Wall Suite',
-    description: 'A paired landscape composition curated for gallery-scale interiors.',
-    href: '/shop?category=wall-art&limitedEdition=true',
-    image: '/images/hero-gallery.jpg',
-  },
-  {
-    title: 'Dusk Over Siena Original Oil',
-    description: 'A one-of-one collector work from the Seven Days Live Auction.',
-    href: '/auction',
-    image: '/images/auction-mediterranean-dusk.jpg',
+    title: 'Canvas made for your space',
+    description: 'Discover art-only canvas pieces in sizes that suit your walls.',
+    href: '/shop',
+    image: '/images/canvas-art/hero-room.svg',
   },
 ];
 
 const FALLBACK_CATEGORIES: Category[] = [
-  ['wall-art', 'Wall Art', '/images/hero-gallery.jpg'],
-  ['wooden-frames', 'Wooden Frames', '/images/vintage-colonnade-walnut.jpg'],
-  ['metal-frames', 'Metal Frames', '/images/botanical-sage-brass.jpg'],
-  ['canvas-art', 'Canvas Art', '/images/canvas-earth-horizon.jpg'],
-  ['abstract-art', 'Abstract Art', '/images/impasto-terracotta-oak.jpg'],
-  ['nature-art', 'Nature Art', '/images/nature-misty-meadow.jpg'],
+  ['canvas-art', 'Canvas Art', '/images/canvas-art/abstract-earth.svg'],
+  ['abstract-art', 'Abstract Canvas', '/images/canvas-art/terracotta-horizon.svg'],
+  ['wall-art', 'Wall Canvas', '/images/canvas-art/hero-room.svg'],
 ].map(([slug, name, image], index) => ({
   _id: `fallback-category-${slug}`,
   slug,
@@ -205,11 +180,10 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   }, [data.sections.length]);
 
   const sectionsOrdered = useMemo(() => {
-    const visible = (data.sections || []).filter((s) => s.isVisible && s.sectionType !== 'announcement');
-    if (visible.length > 0) {
-      return [...visible].sort((a, b) => a.displayOrder - b.displayOrder);
-    }
-    return DEFAULT_FALLBACK_SECTIONS;
+    return DEFAULT_FALLBACK_SECTIONS.filter((section) => {
+      const configured = data.sections?.find((item) => item.sectionType === section.sectionType);
+      return configured?.isVisible !== false;
+    });
   }, [data.sections]);
 
   const handleNewsletter = async (e: React.FormEvent) => {
@@ -251,6 +225,13 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
           : FALLBACK_COLLECTION_ITEMS;
         return (
           <section id="featured-collections" key={section.sectionKey} data-reveal className="py-16 sm:py-20">
+            <div className="mb-12 border-y border-border bg-champagne/45">
+              <div className="gallery-container grid gap-3 py-4 text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-brown-muted sm:grid-cols-3 sm:py-5 sm:text-xs">
+                <span>Unframed canvas prints</span>
+                <span>Multiple sizes to choose from</span>
+                <span>Colour for every kind of room</span>
+              </div>
+            </div>
             <div className="gallery-container">
               <SectionHeading
                 eyebrow="Curated Series"
@@ -327,13 +308,15 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   >
                     <div className="aspect-square overflow-hidden bg-ivory">
                       <img
-                        src={resolveImageUrl(cat.image)}
-                        alt={cat.name}
+                        src={getCanvasCategoryImageUrl(cat.slug, cat.image)}
+                        alt={getCanvasCategoryLabel(cat.slug, cat.name)}
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     </div>
                     <div className="p-3 text-center">
-                      <h3 className="font-serif text-base font-medium text-brown">{cat.name}</h3>
+                      <h3 className="font-serif text-base font-medium text-brown">
+                        {getCanvasCategoryLabel(cat.slug, cat.name)}
+                      </h3>
                     </div>
                   </Link>
                 ))}
@@ -420,61 +403,6 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
             section={section}
             featuredAuction={data.liveAuctions?.[0]}
           />
-        );
-
-      case 'limited_edition':
-        return (
-          <section key={section.sectionKey} data-reveal className="py-16 sm:py-20">
-            <div className="gallery-container">
-              <SectionHeading
-                eyebrow="Numbered Provenance"
-                title={section.title}
-                subtitle={section.subtitle}
-                align="left"
-                action={
-                  <Link href="/shop?limitedEdition=true">
-                    <Button variant="outline" size="sm">
-                      Explore Editions
-                    </Button>
-                  </Link>
-                }
-              />
-              {data.limitedEdition.length > 0 ? (
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
-                  {data.limitedEdition.slice(0, 3).map((product) => (
-                    <ProductCard key={product._id} product={product} />
-                  ))}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
-                  {FALLBACK_LIMITED_EDITIONS.map((edition) => (
-                    <Link
-                      key={edition.title}
-                      href={edition.href}
-                      className="group overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card"
-                    >
-                      <div className="aspect-[4/3] overflow-hidden border-b border-border bg-champagne/40">
-                        <img
-                          src={edition.image}
-                          alt={edition.title}
-                          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                        />
-                      </div>
-                      <div className="p-5">
-                        <h3 className="font-serif text-2xl font-normal text-brown group-hover:text-terracotta">
-                          {edition.title}
-                        </h3>
-                        <p className="mt-2 text-sm text-brown-muted">{edition.description}</p>
-                        <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-brown underline underline-offset-4">
-                          Explore Edition <ArrowRight className="h-3.5 w-3.5" />
-                        </span>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
         );
 
       case 'why_choose_us':

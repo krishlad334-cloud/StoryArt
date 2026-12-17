@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { env, integrationStatus } from '../../config/env';
 import { validateRequest } from '../../middlewares/validateRequest';
-import { Auction } from '../../models/Auction';
 import { Category } from '../../models/Category';
 import { ContactInquiry, NewsletterSubscriber } from '../../models/Engagement';
 import { HomepageSection } from '../../models/HomepageSection';
@@ -10,11 +9,11 @@ import { Order } from '../../models/Order';
 import { Product } from '../../models/Product';
 import { Setting } from '../../models/Setting';
 import { Shipment } from '../../models/Shipment';
-import { getMinimumNextBid, processAuctionLifecycle } from '../../services/auctionService';
 import { sendEmail, wrapStoryArtEmail } from '../../services/emailService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
+import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCatalog';
 
 const router = Router();
 
@@ -37,36 +36,53 @@ const newsletterSchema = z.object({
 router.get(
   '/homepage',
   asyncHandler(async (_req, res) => {
-    await processAuctionLifecycle().catch(() => undefined);
-
-    const [sections, categories, featured, bestsellers, newArrivals, limitedEdition, liveAuctions] =
+    const canvasCategoryIds = await getCanvasCategoryIds();
+    const [sections, allCategories, featured, bestsellers, newArrivals, limitedEdition] =
       await Promise.all([
-        HomepageSection.find({ isVisible: true }).sort({ displayOrder: 1 }).lean(),
-        Category.find({ isActive: true, parentCategory: null }).sort({ displayOrder: 1 }).lean(),
-        Product.find({ status: 'published', isFeatured: true })
+        HomepageSection.find()
+          .select('_id sectionType isVisible')
+          .sort({ displayOrder: 1 })
+          .lean(),
+        Category.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),
+        Product.find(
+          canvasProductFilter({ status: 'published', isFeatured: true }, canvasCategoryIds)
+        )
           .populate('category', 'name slug')
           .limit(8)
           .lean(),
-        Product.find({ status: 'published', isBestseller: true })
+        Product.find(
+          canvasProductFilter({ status: 'published', isBestseller: true }, canvasCategoryIds)
+        )
           .populate('category', 'name slug')
           .sort({ soldCount: -1 })
           .limit(8)
           .lean(),
-        Product.find({ status: 'published', isNewArrival: true })
+        Product.find(
+          canvasProductFilter({ status: 'published', isNewArrival: true }, canvasCategoryIds)
+        )
           .populate('category', 'name slug')
           .sort({ createdAt: -1 })
           .limit(8)
           .lean(),
-        Product.find({ status: 'published', isLimitedEdition: true })
+        Product.find(
+          canvasProductFilter({ status: 'published', isLimitedEdition: true }, canvasCategoryIds)
+        )
           .populate('category', 'name slug')
           .limit(6)
           .lean(),
-        Auction.find({ status: { $in: ['live', 'scheduled'] } })
-          .select('-reservePrice')
-          .sort({ status: 1, endTime: 1 })
-          .limit(3)
-          .lean(),
       ]);
+    const [productCategoryIds, productSubcategoryIds] = await Promise.all([
+      Product.distinct('category', canvasProductFilter({ status: 'published' }, canvasCategoryIds)),
+      Product.distinct('subcategory', canvasProductFilter({ status: 'published' }, canvasCategoryIds)),
+    ]);
+    const usedCategoryIds = new Set(
+      [...productCategoryIds, ...productSubcategoryIds].map((id) => String(id))
+    );
+    const categories = allCategories.filter(
+      (category) =>
+        usedCategoryIds.has(String(category._id)) &&
+        !/frame|digital|template/i.test(category.slug)
+    );
 
     return sendSuccess(res, {
       sections,
@@ -75,11 +91,7 @@ router.get(
       bestsellers,
       newArrivals,
       limitedEdition,
-      liveAuctions: liveAuctions.map((a) => ({
-        ...a,
-        minimumNextBid: getMinimumNextBid(a),
-        serverNow: new Date(),
-      })),
+      liveAuctions: [],
     });
   })
 );

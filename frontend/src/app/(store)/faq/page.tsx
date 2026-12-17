@@ -5,24 +5,28 @@ import { ChevronDown } from 'lucide-react';
 
 const FAQS = [
   {
-    q: 'How are framed artworks packaged for safe delivery across India?',
-    a: 'Every framed artwork is wrapped in acid-free glassine tissue, reinforced with high-density corner protectors, and enclosed in custom corrugated art crates shipped via insured Shiprocket courier partners.',
+    q: 'Are the artworks sold with an outer picture frame?',
+    a: 'No. Story Art focuses on unframed, gallery-wrapped canvas artwork. Product pages show the canvas finish and available sizes.',
   },
   {
-    q: 'How does the Seven Days Live Auction work?',
-    a: 'Our curators publish select original artworks for a seven-day bidding window. Registered collectors place real-time bids verified by the server. If a bid arrives in the final two minutes, anti-sniping protection automatically extends the auction by two minutes. Winners have 24 hours to complete payment.',
+    q: 'Which sizes are available?',
+    a: 'Sizes vary by artwork. Open a product page to see the available canvas dimensions, price, and current stock.',
   },
   {
-    q: 'When do I receive my Digital Art Templates after purchase?',
-    a: 'Digital download grants are unlocked strictly upon verified online payment confirmation. Once paid, visit Account → Digital Downloads to download your high-resolution files securely.',
+    q: 'What is a gallery-wrapped canvas?',
+    a: 'The canvas is stretched over a supporting frame so the artwork continues around the edges. It is supplied without an additional decorative picture frame.',
   },
   {
-    q: 'Can I use Cash on Delivery (COD) for customized or digital orders?',
-    a: 'COD is available for eligible ready-made physical frames and wall art. Orders containing digital downloads, mixed digital+physical carts, or auction wins require online payment via Razorpay.',
+    q: 'What materials are used?',
+    a: 'Canvas and print details are listed on each product page, since materials may vary between artworks.',
   },
   {
-    q: 'What file formats are supported in the Custom Frame Builder?',
-    a: 'You may upload JPG, PNG, or WEBP files up to 10 MB directly in our Custom Frame Builder and preview frame profiles, hardwood/metal finishes, and archival mats in real time.',
+    q: 'How do I care for my canvas?',
+    a: 'Keep canvas artwork out of prolonged direct sunlight and away from moisture. Dust gently with a soft, dry cloth.',
+  },
+  {
+    q: 'When will my order arrive?',
+    a: 'The estimated delivery window is shown on each product page and again during checkout.',
   },
 ];
 

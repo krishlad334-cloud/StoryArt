@@ -55,8 +55,8 @@ export default function ContactPage() {
             Get in Touch
           </h1>
           <p className="mt-4 text-sm leading-relaxed text-brown-muted sm:text-base">
-            Whether you need curatorial guidance for a residential wall, bespoke framing specs, or
-            help with an auction lot, our Mumbai studio is here to assist.
+            Need help choosing a canvas, understanding product details, or tracking an order? Our
+            team is here to help.
           </p>
 
           <div className="mt-8 space-y-5 text-sm text-brown">
@@ -133,8 +133,6 @@ export default function ContactPage() {
                     className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm text-brown"
                   >
                     <option value="general">General Curatorial Inquiry</option>
-                    <option value="custom_framing">Custom Framing &amp; Trade</option>
-                    <option value="auction">Seven Days Live Auction</option>
                     <option value="order_support">Order Support</option>
                     <option value="wholesale">Interior Designer Trade Program</option>
                   </select>

@@ -5,7 +5,11 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Minus, Plus, ShoppingBag, Trash2, X, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/primitives';
-import { formatINR, resolveImageUrl } from '@/lib/utils';
+import {
+  formatINR,
+  getCanvasArtworkImageUrl,
+  getCanvasVariantLabel,
+} from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 
 export function CartDrawer() {
@@ -59,10 +63,10 @@ export function CartDrawer() {
                   </div>
                   <p className="mt-4 font-serif text-2xl text-brown">Your bag is empty</p>
                   <p className="mt-1.5 max-w-xs text-sm text-brown-muted">
-                    Explore framed originals, custom frames, or instant digital print masters.
+                    Find a canvas that brings a little more life to your walls.
                   </p>
                   <Link href="/shop" onClick={() => setOpen(false)} className="mt-6">
-                    <Button>Explore Gallery</Button>
+                    <Button>Shop Canvas Art</Button>
                   </Link>
                 </div>
               ) : (
@@ -78,7 +82,7 @@ export function CartDrawer() {
                         className="flex gap-4 rounded-[3px] border border-border bg-white p-3.5"
                       >
                         <img
-                          src={resolveImageUrl(item.image)}
+                          src={getCanvasArtworkImageUrl(item.slug, item.image)}
                           alt={item.title}
                           className="h-24 w-20 shrink-0 rounded-[2px] border border-border/60 object-cover"
                         />
@@ -101,8 +105,7 @@ export function CartDrawer() {
                             </button>
                           </div>
                           <p className="mt-0.5 text-xs text-brown-muted">
-                            {item.variantLabel} ·{' '}
-                            <span className="capitalize">{item.productType}</span>
+                            {getCanvasVariantLabel(item.slug, item.variantLabel)} · Canvas art
                           </p>
                           {item.customConfig && (
                             <p className="mt-1 rounded-[2px] bg-ivory px-2 py-1 text-[11px] text-brown-muted">

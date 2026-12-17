@@ -8,12 +8,12 @@ const POLICIES: Record<string, { title: string; updated: string; sections: Array
     updated: 'December 2026',
     sections: [
       {
-        heading: 'Pan-India Insured Dispatch',
-        body: 'All physical frames, canvas paintings, and auction lots are inspected in our Mumbai atelier and dispatched via insured courier partners integrated with Shiprocket. Orders above ₹2,999 qualify for complimentary standard delivery across India.',
+        heading: 'Canvas Artwork Delivery',
+        body: 'Story Art products are unframed canvas artworks. The delivery estimate for each canvas is shown on its product page and confirmed again during checkout.',
       },
       {
         heading: 'Transit Timelines',
-        body: 'Ready-made artworks dispatch within 2 business days and arrive in 4–7 business days. Bespoke custom frames crafted to your uploaded image take 5–8 business days including curing and crating.',
+        body: 'Delivery times can vary by artwork and destination. Please use the estimate displayed with your selected canvas when planning your order.',
       },
     ],
   },
@@ -22,12 +22,12 @@ const POLICIES: Record<string, { title: string; updated: string; sections: Array
     updated: 'December 2026',
     sections: [
       {
-        heading: 'Damaged in Transit Guarantee',
-        body: 'If an artwork or frame arrives damaged, submit a return request within 48 hours of delivery from your Account Orders page with photographs. We arrange complimentary pickup and a full replacement or verified refund.',
+        heading: 'Damaged Canvas Artwork',
+        body: 'If your canvas arrives damaged, contact us through your Account Orders page with clear photographs so our team can review the issue and help with the next steps.',
       },
       {
         heading: 'Non-Returnable Categories',
-        body: 'Instant digital download licenses (once accessed or unlocked), bespoke personalized custom frames without transit defect, and settled Seven Days Live Auction works are final sale.',
+        body: 'Please review the return conditions shown at checkout before placing your canvas order.',
       },
     ],
   },
@@ -39,10 +39,6 @@ const POLICIES: Record<string, { title: string; updated: string; sections: Array
         heading: 'Data Protection & Security',
         body: 'STORY ART stores collector profiles, delivery addresses, and order history securely with encrypted password hashing, HTTP-only authentication cookies, and strict access controls. Payment credentials are handled exclusively by Razorpay and never stored on STORY ART servers.',
       },
-      {
-        heading: 'Uploaded Personal Photographs',
-        body: 'Photographs uploaded to the Custom Frame Builder are used solely to render your preview and fulfill your custom framing order.',
-      },
     ],
   },
   terms: {
@@ -52,34 +48,6 @@ const POLICIES: Record<string, { title: string; updated: string; sections: Array
       {
         heading: 'Marketplace & Pricing',
         body: 'All product prices are displayed in Indian Rupees (INR). Taxes, shipping fees, and coupon discounts are calculated authoritatively on our backend servers prior to payment confirmation.',
-      },
-    ],
-  },
-  'auction-terms': {
-    title: 'Seven Days Live Auction Terms & Conditions',
-    updated: 'December 2026',
-    sections: [
-      {
-        heading: 'Binding Bids & Anti-Sniping',
-        body: 'Only registered active collectors may participate in Seven Days Live Auctions. Every bid submitted is binding and recorded with an immutable server timestamp. Where enabled, bids received in the final two minutes extend the closing clock by two minutes.',
-      },
-      {
-        heading: 'Winner Settlement Deadline',
-        body: 'Winning bidders receive an official notification upon closure and must settle payment within the configured deadline (default 24 hours). Failure to pay within the window allows Gallery Administration to forfeit the lot or relist it.',
-      },
-    ],
-  },
-  'digital-license': {
-    title: 'Digital Product License Policy',
-    updated: 'December 2026',
-    sections: [
-      {
-        heading: 'Personal & Extended Licenses',
-        body: 'Personal Print Licenses authorize unlimited residential prints for your personal home or office. Extended Studio Licenses permit boutique commercial interior installations. Reselling, redistributing raw files, or uploading to stock/NFT platforms is strictly prohibited.',
-      },
-      {
-        heading: 'Secure Download Access',
-        body: 'Files are protected behind verified payment checks and cryptographically signed download grants with configurable download counts and expiration windows.',
       },
     ],
   },

@@ -2,7 +2,11 @@
 
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { formatINR, resolveImageUrl } from '@/lib/utils';
+import {
+  formatINR,
+  getCanvasArtworkImageUrl,
+  getCanvasVariantLabel,
+} from '@/lib/utils';
 import { CartSummary, OrderRecord } from '@/types';
 
 interface Props {
@@ -35,14 +39,14 @@ export function CheckoutSummarySidebar({ createdOrder, cart, shippingMethod }: P
           {items.map((item, idx) => (
             <div key={idx} className="flex items-center gap-3 border-b border-border/60 pb-3">
               <img
-                src={resolveImageUrl(item.image)}
+                src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
                 alt={item.title}
                 className="h-14 w-12 rounded-[2px] border border-border object-cover"
               />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-brown">{item.title}</p>
                 <p className="text-xs text-brown-muted">
-                  {item.variantLabel} × {item.quantity}
+                  {getCanvasVariantLabel(item.slug, item.variantLabel)} × {item.quantity}
                 </p>
               </div>
               <span className="text-sm font-semibold tabular-nums text-brown">

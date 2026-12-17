@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Search, Upload, Archive, Edit2, X } from 'lucide-react';
 import { Badge, Button, Input, Textarea } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatINR, resolveImageUrl } from '@/lib/utils';
+import { formatINR, getCanvasArtworkImageUrl } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { Category, Product } from '@/types';
 
@@ -26,11 +26,11 @@ export default function AdminProductsPage() {
     basePrice: 4990,
     discountPrice: '',
     sku: '',
-    imageUrl: '/images/impasto-terracotta-oak.jpg',
-    variantLabel: '18×24 in · White Oak',
+    imageUrl: '/images/canvas-art/abstract-earth.svg',
+    variantLabel: '18×24 in · Gallery Wrap',
     variantSize: '18x24 in',
-    variantColor: 'Natural Oak',
-    variantMaterial: 'Solid White Oak',
+    variantColor: 'Warm Ivory',
+    variantMaterial: 'Gallery-wrapped canvas',
     variantStock: 15,
     isFeatured: false,
     isBestseller: false,
@@ -42,13 +42,14 @@ export default function AdminProductsPage() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const loadData = useCallback(() => {
-    const params = search ? `?search=${encodeURIComponent(search)}` : '';
-    apiFetch<Product[]>(`/admin/products${params}`).then((res) => setProducts(res.data));
+    const params = new URLSearchParams({ canvasOnly: 'true', limit: '50' });
+    if (search) params.set('search', search);
+    apiFetch<Product[]>(`/admin/products?${params.toString()}`).then((res) => setProducts(res.data));
   }, [search]);
 
   useEffect(() => {
     loadData();
-    apiFetch<Category[]>('/admin/categories').then((res) => {
+    apiFetch<Category[]>('/admin/categories?canvasOnly=true').then((res) => {
       setCategories(res.data);
       if (res.data[0]) {
         setForm((f) => (f.category ? f : { ...f, category: res.data[0]._id }));
@@ -67,11 +68,11 @@ export default function AdminProductsPage() {
       basePrice: 4990,
       discountPrice: '',
       sku: `SA-${Date.now().toString().slice(-5)}`,
-      imageUrl: '/images/impasto-terracotta-oak.jpg',
-      variantLabel: '18×24 in · White Oak',
+      imageUrl: '/images/canvas-art/abstract-earth.svg',
+      variantLabel: '18×24 in · Gallery Wrap',
       variantSize: '18x24 in',
-      variantColor: 'Natural Oak',
-      variantMaterial: 'Solid White Oak',
+      variantColor: 'Warm Ivory',
+      variantMaterial: 'Gallery-wrapped canvas',
       variantStock: 15,
       isFeatured: false,
       isBestseller: false,
@@ -85,6 +86,11 @@ export default function AdminProductsPage() {
   const openEdit = (p: Product) => {
     setEditingId(p._id);
     const v = p.variants[0];
+    const categorySlug = typeof p.category === 'object' ? p.category.slug : '';
+    const isCanvasProduct =
+      p.materials.some((material) => /canvas/i.test(material)) ||
+      p.tags.some((tag) => /canvas/i.test(tag)) ||
+      categorySlug === 'canvas-art';
     setForm({
       title: p.title,
       shortDescription: p.shortDescription,
@@ -94,11 +100,17 @@ export default function AdminProductsPage() {
       basePrice: p.basePrice,
       discountPrice: p.discountPrice ? String(p.discountPrice) : '',
       sku: p.sku,
-      imageUrl: p.images[0]?.url || '/images/impasto-terracotta-oak.jpg',
-      variantLabel: v?.label || 'Standard',
+      imageUrl:
+        getCanvasArtworkImageUrl(p.slug, p.images[0]?.url) ||
+        '/images/canvas-art/abstract-earth.svg',
+      variantLabel: isCanvasProduct && v?.size
+        ? `${v.size.replace('x', '×')} · Gallery Wrap`
+        : v?.label || 'Standard',
       variantSize: v?.size || '18x24 in',
-      variantColor: v?.color || 'Natural Oak',
-      variantMaterial: v?.material || 'Solid White Oak',
+      variantColor: isCanvasProduct ? 'Warm Ivory' : v?.color || 'Warm Ivory',
+      variantMaterial: isCanvasProduct
+        ? 'Gallery-wrapped canvas'
+        : v?.material || 'Gallery-wrapped canvas',
       variantStock: v?.availableStock ?? 10,
       isFeatured: p.isFeatured,
       isBestseller: p.isBestseller,
@@ -227,7 +239,7 @@ export default function AdminProductsPage() {
         <div className="hidden grid-cols-[2.2fr_1fr_0.8fr_0.8fr_0.7fr_0.9fr_84px] items-center gap-3 border-b border-border bg-ivory/70 px-4 py-3 font-semibold text-brown-muted md:grid">
           <span>Artwork</span>
           <span>SKU</span>
-          <span>Type</span>
+          <span>Format</span>
           <span>Price</span>
           <span>Stock</span>
           <span>Status</span>
@@ -245,7 +257,7 @@ export default function AdminProductsPage() {
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <img
-                      src={resolveImageUrl(p.images[0]?.url)}
+                      src={getCanvasArtworkImageUrl(p.slug, p.images[0]?.url)}
                       alt={p.title}
                       className="h-12 w-11 shrink-0 rounded-[2px] border border-border object-cover md:h-11 md:w-11"
                     />
@@ -265,11 +277,11 @@ export default function AdminProductsPage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] text-brown-muted md:contents md:text-xs md:text-brown">
                   <span className="font-mono">{p.sku}</span>
-                  <span className="capitalize">{p.productType}</span>
+                  <span>Canvas</span>
                   <span className="font-semibold tabular-nums text-brown">
                     {formatINR(p.discountPrice ?? p.basePrice)}
                   </span>
-                  <span>{p.productType === 'digital' ? 'Digital ∞' : `${totalStock} left`}</span>
+                  <span>{`${totalStock} left`}</span>
                   <span className="hidden md:inline-flex">
                     <Badge variant={p.status === 'published' ? 'sage' : 'champagne'}>
                       {p.status}
@@ -294,6 +306,11 @@ export default function AdminProductsPage() {
                     >
                       <Archive className="h-3.5 w-3.5" />
                     </button>
+                    {products.length === 0 && (
+                      <p className="px-4 py-8 text-center text-sm text-brown-muted">
+                        No canvas artworks match this search.
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -351,23 +368,6 @@ export default function AdminProductsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-medium text-brown">Product Type</label>
-                  <select
-                    value={form.productType}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        productType: e.target.value as 'physical' | 'digital' | 'customizable',
-                      })
-                    }
-                    className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm"
-                  >
-                    <option value="physical">Physical</option>
-                    <option value="digital">Digital</option>
-                    <option value="customizable">Customizable</option>
-                  </select>
-                </div>
-                <div>
                   <label className="mb-1 block font-medium text-brown">Status</label>
                   <select
                     value={form.status}
@@ -382,6 +382,54 @@ export default function AdminProductsPage() {
                     <option value="published">Published</option>
                     <option value="draft">Draft</option>
                     <option value="archived">Archived</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block font-medium text-brown">Canvas Size</label>
+                  <select
+                    value={form.variantSize}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        variantSize: e.target.value,
+                        variantLabel: `${e.target.value.replace('x', '×')} · Gallery Wrap`,
+                      })
+                    }
+                    className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm"
+                  >
+                    {['12x16 in', '18x24 in', '24x30 in', '24x36 in', '30x40 in'].map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-medium text-brown">Canvas Finish</label>
+                  <Input
+                    value={
+                      /canvas/i.test(form.variantMaterial)
+                        ? 'Gallery-wrapped canvas · no outer frame'
+                        : form.variantMaterial
+                    }
+                    readOnly
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-medium text-brown">Artwork Palette</label>
+                  <select
+                    value={form.variantColor}
+                    onChange={(e) => setForm({ ...form, variantColor: e.target.value })}
+                    className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm"
+                  >
+                    {['Warm Ivory', 'Terracotta', 'Sienna', 'Sage Green', 'Olive', 'Charcoal'].map((color) => (
+                      <option key={color} value={color}>
+                        {color}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -436,6 +484,9 @@ export default function AdminProductsPage() {
 
               <div>
                 <label className="mb-1 block font-medium text-brown">Primary Artwork Image</label>
+                <p className="mb-2 text-[11px] text-brown-muted">
+                  Upload the artwork itself, not a framed mockup or room photograph.
+                </p>
                 <div className="flex flex-wrap items-center gap-3">
                   <Input
                     value={form.imageUrl}

@@ -4,7 +4,11 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Minus, Plus, ShoppingBag, Tag, Trash2, ArrowRight, X } from 'lucide-react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
-import { formatINR, resolveImageUrl } from '@/lib/utils';
+import {
+  formatINR,
+  getCanvasArtworkImageUrl,
+  getCanvasVariantLabel,
+} from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 
 export default function CartPage() {
@@ -40,8 +44,7 @@ export default function CartPage() {
     <div className="gallery-container py-10 sm:py-16">
       <h1 className="font-serif text-4xl font-medium text-brown sm:text-5xl">Shopping Bag</h1>
       <p className="mt-2 text-sm text-brown-muted">
-        Physical frames ship insured across India. Digital art templates unlock immediately after
-        verified online payment.
+        Your selected canvas artworks, ready for checkout.
       </p>
 
       {cart.items.length === 0 ? (
@@ -49,14 +52,11 @@ export default function CartPage() {
           <ShoppingBag className="mx-auto h-10 w-10 text-terracotta" />
           <h2 className="mt-4 font-serif text-3xl text-brown">Your gallery bag is empty</h2>
           <p className="mt-2 text-sm text-brown-muted">
-            Discover framed prints, hand-textured canvases, or commission a custom frame.
+            Find a canvas that brings a little more life to your walls.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link href="/shop">
-              <Button>Browse Artworks</Button>
-            </Link>
-            <Link href="/customize">
-              <Button variant="outline">Custom Frame Builder</Button>
+              <Button>Shop Canvas Art</Button>
             </Link>
           </div>
         </div>
@@ -69,7 +69,7 @@ export default function CartPage() {
                 className="flex flex-col gap-4 rounded-[4px] border border-border bg-white p-4 shadow-card sm:flex-row sm:items-center sm:p-5"
               >
                 <img
-                  src={resolveImageUrl(item.image)}
+                  src={getCanvasArtworkImageUrl(item.slug, item.image)}
                   alt={item.title}
                   className="h-28 w-24 shrink-0 rounded-[2px] border border-border object-cover"
                 />
@@ -83,8 +83,8 @@ export default function CartPage() {
                         {item.title}
                       </Link>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-brown-muted">
-                        <span>{item.variantLabel}</span>
-                        <Badge variant="champagne">{item.productType}</Badge>
+                        <span>{getCanvasVariantLabel(item.slug, item.variantLabel)}</span>
+                        <Badge variant="champagne">Canvas art</Badge>
                       </div>
                     </div>
                     <button

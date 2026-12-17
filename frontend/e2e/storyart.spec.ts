@@ -7,19 +7,76 @@ const assertNoOverflow = async (page: import('@playwright/test').Page) => {
   expect(overflow).toBe(false);
 };
 
-test.describe('STORY ART Full-Stack E2E & Responsive Verification', () => {
-  test('Homepage & /landing render animated exhibition hero cleanly with zero horizontal overflow', async ({
+const assertVisibleImagesLoaded = async (page: import('@playwright/test').Page) => {
+  const images = page.locator('main img:visible');
+  const imageCount = await images.count();
+  expect(imageCount).toBeGreaterThan(0);
+
+  for (let index = 0; index < imageCount; index += 1) {
+    const image = images.nth(index);
+    await image.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() =>
+        image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)
+      )
+      .toBe(true);
+  }
+};
+
+const assertCanvasCropAssetsAreSelfContained = async (
+  page: import('@playwright/test').Page
+) => {
+  for (const asset of ['terracotta-horizon', 'abstract-earth', 'botanical', 'meadow']) {
+    const response = await page.request.get(
+      new URL(`/images/canvas-art/${asset}.svg`, page.url()).toString()
+    );
+    expect(response.ok()).toBe(true);
+    expect(await response.text()).toMatch(/href="data:image\/jpeg;base64,/);
+  }
+};
+
+test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () => {
+  test('Homepage & /landing render the canvas collection with zero horizontal overflow', async ({
     page,
   }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Every Frame Tells a Story/i })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Step into the gallery/i })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Best-Selling Frames/i })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Admin Login/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Canvas art for walls with a story/i })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Shop canvas art', exact: true }).first()
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Canvas favourites/i })).toBeVisible();
     await assertNoOverflow(page);
+    await assertCanvasCropAssetsAreSelfContained(page);
+    await assertVisibleImagesLoaded(page);
 
     await page.goto('/landing');
-    await expect(page.getByRole('heading', { name: /Every Frame Tells a Story/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Canvas art for walls with a story/i })).toBeVisible();
+    await assertNoOverflow(page);
+  });
+
+  test('Mobile navigation and newsletter controls fit a phone viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/shop');
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+
+    const mobileNavigation = page.getByRole('dialog', { name: 'Mobile navigation' });
+    await expect(mobileNavigation).toBeVisible();
+    const drawer = await mobileNavigation.boundingBox();
+    expect(drawer?.height).toBeGreaterThanOrEqual(812);
+    await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
+
+    await page.keyboard.press('Escape');
+    await expect(mobileNavigation).toBeHidden();
+    await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
+    await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeFocused();
+
+    await page.locator('footer').scrollIntoViewIfNeeded();
+    const emailInput = page.locator('footer input[placeholder="Your email address"]');
+    const subscribeButton = page.locator('footer form button[type="submit"]');
+    await expect(emailInput).toHaveCSS('height', '44px');
+    const inputWidth = await emailInput.evaluate((element) => element.getBoundingClientRect().width);
+    const buttonWidth = await subscribeButton.evaluate((element) => element.getBoundingClientRect().width);
+    expect(buttonWidth).toBeCloseTo(inputWidth, 1);
     await assertNoOverflow(page);
   });
 
@@ -27,29 +84,51 @@ test.describe('STORY ART Full-Stack E2E & Responsive Verification', () => {
     page,
   }) => {
     await page.goto('/collections');
-    await expect(page.getByRole('heading', { name: /Gallery Collections/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Canvas Collections/i })).toBeVisible();
     await assertNoOverflow(page);
+    await assertVisibleImagesLoaded(page);
 
+    const productsResponsePromise = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/v1/products?') && response.request().method() === 'GET'
+    );
     await page.goto('/shop');
-    await expect(page.getByText('Terracotta Horizon Impasto Canvas')).toBeVisible();
-    await expect(page.getByText('Nordic Arch Minimalist Printable Art Set')).toBeVisible();
+    const productsResponse = await productsResponsePromise;
+    expect(productsResponse.ok()).toBe(true);
+    const productsPayload = (await productsResponse.json()) as {
+      data: Array<{ title: string; slug: string }>;
+    };
+    const firstProduct = productsPayload.data[0];
+    expect(firstProduct).toBeTruthy();
+    await expect(page.getByText(firstProduct.title, { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Canvas Art for Every Room/i })).toBeVisible();
     await assertNoOverflow(page);
+    await assertVisibleImagesLoaded(page);
+    await assertVisibleImagesLoaded(page);
 
-    await page.goto('/product/terracotta-horizon-impasto-canvas');
-    await expect(page.getByRole('heading', { name: 'Terracotta Horizon Impasto Canvas' })).toBeVisible();
+    await page.goto(`/product/${firstProduct.slug}`);
+    await expect(page.getByRole('heading', { name: firstProduct.title })).toBeVisible();
     await assertNoOverflow(page);
+    await assertVisibleImagesLoaded(page);
   });
 
-  test('Product Detail, Custom Frame Builder, and COD Checkout flow work end-to-end', async ({
+  test('Canvas product detail, cart, and COD checkout flow work end-to-end', async ({
     page,
   }) => {
-    await page.goto('/customize');
-    await expect(page.getByRole('heading', { name: /Custom Frame Builder/i })).toBeVisible();
-    await assertNoOverflow(page);
+    const productsResponse = await page.request.get(
+      'http://localhost:5000/api/v1/products?limit=1'
+    );
+    expect(productsResponse.ok()).toBe(true);
+    const productsPayload = (await productsResponse.json()) as {
+      data: Array<{ title: string; slug: string }>;
+    };
+    const product = productsPayload.data[0];
+    expect(product).toBeTruthy();
 
-    await page.getByRole('button', { name: /Floating Shadowbox/i }).click();
-    await page.getByRole('button', { name: /24x36 in/i }).click();
-    await page.getByRole('button', { name: /Add Custom Frame to Bag/i }).click();
+    await page.goto(`/product/${product.slug}`);
+    await expect(page.getByRole('heading', { name: product.title })).toBeVisible();
+    await expect(page.getByText(/Unframed canvas artwork/i)).toBeVisible();
+    await page.getByRole('button', { name: /Add to Bag/i }).first().click();
 
     await expect(page.getByRole('heading', { name: /Your Gallery Bag/i })).toBeVisible();
     await page.getByRole('complementary', { name: 'Shopping Bag' }).getByRole('link', { name: /Checkout/i }).click();
@@ -73,47 +152,85 @@ test.describe('STORY ART Full-Stack E2E & Responsive Verification', () => {
     await expect(page.getByText(/Thank You for Collecting With Us/i)).toBeVisible();
   });
 
-  test('Collector logs in and views live Seven Days Auction & Account Dashboard', async ({
+  test('Collector logs in and is kept within the canvas storefront', async ({
     page,
   }) => {
     await page.goto('/login');
-    await page.getByPlaceholder('collector@storyart.gallery').fill('collector@storyart.gallery');
+    await page.getByPlaceholder('collector@storyart.gallery or admin ID').fill('collector@storyart.gallery');
     await page.getByPlaceholder('••••••••').fill('Collector!2026');
     await page.getByRole('button', { name: 'Sign In' }).click();
     await page.waitForURL(/\/account/);
     await assertNoOverflow(page);
 
     await page.goto('/auction');
-    await expect(page.getByText(/Dusk Over Siena/i)).toBeVisible();
-    await assertNoOverflow(page);
-    await page.getByRole('link', { name: /View Auction/i }).first().click();
-
-    await expect(page.getByText(/Current Highest Bid/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/shop$/);
+    await expect(page.getByRole('heading', { name: /Canvas Art for Every Room/i })).toBeVisible();
     await assertNoOverflow(page);
   });
 
-  test('Super Admin logs in and verifies Admin Dashboard, Products, Auctions & Reports', async ({
+  test('Super Admin logs in and verifies Admin Dashboard, Products & Orders', async ({
     page,
   }) => {
     await page.goto('/login');
-    await page.getByPlaceholder('collector@storyart.gallery').fill('admin@storyart.gallery');
-    await page.getByPlaceholder('••••••••').fill('StoryArtAdmin!2026');
+    await page
+      .getByPlaceholder('collector@storyart.gallery or admin ID')
+      .fill(process.env.E2E_ADMIN_LOGIN_ID || 'user');
+    await page
+      .getByPlaceholder('••••••••')
+      .fill(process.env.E2E_ADMIN_PASSWORD || 'User@123');
     await page.getByRole('button', { name: 'Sign In' }).click();
     await page.waitForURL(/\/admin\/dashboard/);
 
     await expect(page.getByText(/Total Revenue/i)).toBeVisible();
     await assertNoOverflow(page);
 
+    const canvasProductsResponsePromise = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/v1/admin/products?') &&
+        new URL(response.url()).searchParams.get('canvasOnly') === 'true'
+    );
     await page.goto('/admin/products');
-    await expect(page.getByText('Terracotta Horizon Impasto Canvas')).toBeVisible();
+    const canvasProductsResponse = await canvasProductsResponsePromise;
+    expect(canvasProductsResponse.ok()).toBe(true);
+    const canvasProductsPayload = (await canvasProductsResponse.json()) as {
+      data: Array<{
+        productType: string;
+        materials: string[];
+        tags: string[];
+      }>;
+    };
+    expect(canvasProductsPayload.data.length).toBeGreaterThan(0);
+    expect(
+      canvasProductsPayload.data.every(
+        (product) =>
+          product.productType === 'physical' &&
+          (product.materials.some((material) => /canvas/i.test(material)) ||
+            product.tags.some((tag) => /canvas/i.test(tag)))
+      )
+    ).toBe(true);
+    await expect(page.getByPlaceholder('Search products by title or SKU...')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Add Product/i })).toBeVisible();
     await assertNoOverflow(page);
+
+    const canvasCategoriesResponsePromise = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/v1/admin/categories?') &&
+        new URL(response.url()).searchParams.get('canvasOnly') === 'true'
+    );
+    await page.goto('/admin/categories');
+    const canvasCategoriesResponse = await canvasCategoriesResponsePromise;
+    expect(canvasCategoriesResponse.ok()).toBe(true);
+    const canvasCategoriesPayload = (await canvasCategoriesResponse.json()) as {
+      data: Array<{ slug: string }>;
+    };
+    expect(canvasCategoriesPayload.data.length).toBeGreaterThan(0);
+    expect(canvasCategoriesPayload.data.every((category) => !/frame|digital|template/i.test(category.slug))).toBe(
+      true
+    );
 
     await page.goto('/admin/orders');
     await expect(page.getByPlaceholder('Search order number or customer email...')).toBeVisible();
     await assertNoOverflow(page);
 
-    await page.goto('/admin/auctions');
-    await expect(page.getByText(/Dusk Over Siena/i)).toBeVisible();
-    await assertNoOverflow(page);
   });
 });

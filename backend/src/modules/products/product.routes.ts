@@ -8,6 +8,7 @@ import { calculateCustomFrameExtra } from '../../services/pricingService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
+import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCatalog';
 
 const router = Router();
 
@@ -21,8 +22,13 @@ router.get(
   '/featured',
   asyncHandler(async (req, res) => {
     const limit = Math.min(20, Number(req.query.limit || 8));
+    const canvasCategoryIds = await getCanvasCategoryIds();
     const items = await populateProduct(
-      Product.find({ status: 'published', isFeatured: true }).sort({ updatedAt: -1 }).limit(limit)
+      Product.find(
+        canvasProductFilter({ status: 'published', isFeatured: true }, canvasCategoryIds)
+      )
+        .sort({ updatedAt: -1 })
+        .limit(limit)
     ).lean();
     return sendSuccess(res, items);
   })
@@ -32,8 +38,11 @@ router.get(
   '/bestsellers',
   asyncHandler(async (req, res) => {
     const limit = Math.min(20, Number(req.query.limit || 8));
+    const canvasCategoryIds = await getCanvasCategoryIds();
     const items = await populateProduct(
-      Product.find({ status: 'published', isBestseller: true })
+      Product.find(
+        canvasProductFilter({ status: 'published', isBestseller: true }, canvasCategoryIds)
+      )
         .sort({ soldCount: -1, ratingAvg: -1 })
         .limit(limit)
     ).lean();
@@ -45,8 +54,13 @@ router.get(
   '/new-arrivals',
   asyncHandler(async (req, res) => {
     const limit = Math.min(20, Number(req.query.limit || 8));
+    const canvasCategoryIds = await getCanvasCategoryIds();
     const items = await populateProduct(
-      Product.find({ status: 'published', isNewArrival: true }).sort({ createdAt: -1 }).limit(limit)
+      Product.find(
+        canvasProductFilter({ status: 'published', isNewArrival: true }, canvasCategoryIds)
+      )
+        .sort({ createdAt: -1 })
+        .limit(limit)
     ).lean();
     return sendSuccess(res, items);
   })
@@ -56,8 +70,13 @@ router.get(
   '/limited-edition',
   asyncHandler(async (req, res) => {
     const limit = Math.min(20, Number(req.query.limit || 8));
+    const canvasCategoryIds = await getCanvasCategoryIds();
     const items = await populateProduct(
-      Product.find({ status: 'published', isLimitedEdition: true }).sort({ createdAt: -1 }).limit(limit)
+      Product.find(
+        canvasProductFilter({ status: 'published', isLimitedEdition: true }, canvasCategoryIds)
+      )
+        .sort({ createdAt: -1 })
+        .limit(limit)
     ).lean();
     return sendSuccess(res, items);
   })
@@ -177,15 +196,16 @@ router.get(
     const pageNum = Math.max(1, Number(page) || 1);
     const limitNum = Math.min(48, Math.max(1, Number(limit) || 12));
     const skip = (pageNum - 1) * limitNum;
+    const publicFilter = canvasProductFilter(filter, await getCanvasCategoryIds());
 
     const [items, total] = await Promise.all([
       populateProduct(
-        Product.find(filter)
+        Product.find(publicFilter)
           .sort(sortMap[sort] || sortMap.newest)
           .skip(skip)
           .limit(limitNum)
       ).lean(),
-      Product.countDocuments(filter),
+      Product.countDocuments(publicFilter),
     ]);
 
     return sendSuccess(res, items, 'Products fetched', 200, {
@@ -200,15 +220,23 @@ router.get(
 router.get(
   '/:slug/related',
   asyncHandler(async (req, res) => {
-    const product = await Product.findOne({ slug: req.params.slug, status: 'published' });
+    const canvasCategoryIds = await getCanvasCategoryIds();
+    const product = await Product.findOne(
+      canvasProductFilter({ slug: req.params.slug, status: 'published' }, canvasCategoryIds)
+    );
     if (!product) throw new AppError('Product not found', 404, 'PRODUCT_NOT_FOUND');
 
     const related = await populateProduct(
-      Product.find({
-        _id: { $ne: product._id },
-        status: 'published',
-        $or: [{ category: product.category }, { productType: product.productType }],
-      })
+      Product.find(
+        canvasProductFilter(
+          {
+            _id: { $ne: product._id },
+            status: 'published',
+            $or: [{ category: product.category }, { productType: product.productType }],
+          },
+          canvasCategoryIds
+        )
+      )
         .sort({ isFeatured: -1, soldCount: -1 })
         .limit(4)
     ).lean();
@@ -220,8 +248,11 @@ router.get(
 router.get(
   '/:slug',
   asyncHandler(async (req, res) => {
+    const canvasCategoryIds = await getCanvasCategoryIds();
     const product = await populateProduct(
-      Product.findOne({ slug: req.params.slug, status: 'published' })
+      Product.findOne(
+        canvasProductFilter({ slug: req.params.slug, status: 'published' }, canvasCategoryIds)
+      )
     ).lean();
 
     if (!product) {

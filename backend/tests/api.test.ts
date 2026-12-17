@@ -115,13 +115,104 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(adminAllowed.body.data.metrics.totalProducts).toBeGreaterThanOrEqual(10);
   });
 
-  it('Filters products accurately from MongoDB', async () => {
-    const res = await request(app).get('/api/v1/products?category=digital-templates');
-    expect(res.status).toBe(200);
-    expect(res.body.data.length).toBeGreaterThanOrEqual(2);
-    expect(res.body.data.every((p: { productType: string }) => p.productType === 'digital')).toBe(
+  it('Limits public product browsing to canvas artwork', async () => {
+    const [
+      productsRes,
+      categoriesRes,
+      homepageRes,
+      digitalRes,
+      adminProductsRes,
+      adminCategoriesRes,
+      inventoryRes,
+    ] =
+      await Promise.all([
+        request(app).get('/api/v1/products?limit=48'),
+        request(app).get('/api/v1/categories'),
+        request(app).get('/api/v1/homepage'),
+        request(app).get('/api/v1/products?category=digital-templates'),
+        request(app)
+          .get('/api/v1/admin/products?canvasOnly=true&limit=50')
+          .set('Cookie', adminCookie),
+        request(app)
+          .get('/api/v1/admin/categories?canvasOnly=true')
+          .set('Cookie', adminCookie),
+        request(app).get('/api/v1/admin/inventory').set('Cookie', adminCookie),
+      ]);
+
+    expect(productsRes.status).toBe(200);
+    expect(
+      productsRes.body.data.every((product: { productType: string }) => product.productType === 'physical')
+    ).toBe(true);
+    expect(
+      productsRes.body.data.every(
+        (product: {
+          materials: string[];
+          tags: string[];
+          category: { slug: string };
+          subcategory?: { slug: string };
+        }) =>
+          product.materials.some((material) => /canvas/i.test(material)) ||
+          product.tags.some((tag) => /canvas/i.test(tag)) ||
+          product.category?.slug === 'canvas-art' ||
+          product.subcategory?.slug === 'canvas-art'
+      )
+    ).toBe(true);
+    expect(categoriesRes.body.data.every((category: { slug: string }) => !/frame|digital|template/i.test(category.slug))).toBe(
       true
     );
+    expect(digitalRes.body.data).toHaveLength(0);
+    expect(adminProductsRes.status).toBe(200);
+    expect(adminProductsRes.body.data.length).toBeGreaterThan(0);
+    expect(
+      adminProductsRes.body.data.every(
+        (product: { productType: string; materials: string[]; tags: string[] }) =>
+          product.productType === 'physical' &&
+          (product.materials.some((material) => /canvas/i.test(material)) ||
+            product.tags.some((tag) => /canvas/i.test(tag)))
+      )
+    ).toBe(true);
+    expect(adminCategoriesRes.status).toBe(200);
+    expect(adminCategoriesRes.body.data.length).toBeGreaterThan(0);
+    expect(
+      adminCategoriesRes.body.data.every(
+        (category: { slug: string }) => !/frame|digital|template/i.test(category.slug)
+      )
+    ).toBe(true);
+    expect(inventoryRes.status).toBe(200);
+    expect(inventoryRes.body.data.items.length).toBeGreaterThan(0);
+    const canvasProductIds = new Set(
+      adminProductsRes.body.data.map((product: { _id: string }) => String(product._id))
+    );
+    expect(
+      inventoryRes.body.data.items.every((item: { productId: string }) =>
+        canvasProductIds.has(String(item.productId))
+      )
+    ).toBe(true);
+    expect(
+      homepageRes.body.data.sections.every(
+        (section: { title?: string; subtitle?: string; content?: unknown }) =>
+          !('title' in section) && !('subtitle' in section) && !('content' in section)
+      )
+    ).toBe(true);
+    expect(
+      [...homepageRes.body.data.featured, ...homepageRes.body.data.bestsellers].every(
+        (product: { productType: string }) => product.productType === 'physical'
+      )
+    ).toBe(true);
+
+    const { Product } = await import('../src/models/Product');
+    const digitalProduct = await Product.findOne({ productType: 'digital' });
+    const hiddenDigitalProduct = await request(app).get(
+      `/api/v1/products/${digitalProduct?.slug}`
+    );
+    expect(hiddenDigitalProduct.status).toBe(404);
+  });
+
+  it('Filters published products accurately from MongoDB', async () => {
+    const res = await request(app).get('/api/v1/products?category=canvas-art');
+    expect(res.status).toBe(200);
+    expect(res.body.data.length).toBeGreaterThan(0);
+    expect(res.body.data.every((p: { productType: string }) => p.productType === 'physical')).toBe(true);
   });
 
   it('Supports guest cart, login merge, coupon calculation, and blocks COD on digital/mixed orders', async () => {
@@ -129,9 +220,9 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     const physicalProd = productsRes.body.data.find(
       (p: { productType: string }) => p.productType === 'physical'
     );
-    const digitalProd = productsRes.body.data.find(
-      (p: { productType: string }) => p.productType === 'digital'
-    );
+    const { Product } = await import('../src/models/Product');
+    const digitalProd = await Product.findOne({ productType: 'digital' }).lean();
+    expect(digitalProd).toBeTruthy();
 
     const guestId = 'guest-session-test-12345';
     const addGuest = await request(app)

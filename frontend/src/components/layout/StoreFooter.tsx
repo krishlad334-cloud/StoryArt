@@ -47,8 +47,8 @@ export function StoreFooter() {
           <div className="lg:col-span-4">
             <StoryArtLogo />
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-brown-muted">
-              Curated original artworks, solid timber &amp; champagne brass picture frames, bespoke
-              custom framing, instant archival print templates, and weekly Seven Days Live Auctions.
+              A curated collection of unframed, gallery-wrapped canvas art made to bring colour,
+              texture, and character to the spaces you call home.
             </p>
             <p className="mt-4 text-xs text-brown-muted">
               Kala Ghoda Art Precinct · Mumbai, Maharashtra 400001
@@ -67,28 +67,13 @@ export function StoreFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/shop?category=wooden-frames" className="hover:text-brown">
-                  Wooden Frames
-                </Link>
-              </li>
-              <li>
-                <Link href="/shop?category=metal-frames" className="hover:text-brown">
-                  Metal Frames
-                </Link>
-              </li>
-              <li>
                 <Link href="/shop?category=canvas-art" className="hover:text-brown">
                   Canvas Art
                 </Link>
               </li>
               <li>
-                <Link href="/shop?category=digital-templates" className="hover:text-brown">
-                  Digital Templates
-                </Link>
-              </li>
-              <li>
-                <Link href="/customize" className="hover:text-brown">
-                  Custom Frame Builder
+                <Link href="/shop?category=abstract-art" className="hover:text-brown">
+                  Abstract Canvas
                 </Link>
               </li>
             </ul>
@@ -97,14 +82,9 @@ export function StoreFooter() {
           {/* Gallery & Help */}
           <div className="lg:col-span-2">
             <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-brown">
-              Atelier &amp; Care
+              Help &amp; About
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm text-brown-muted">
-              <li>
-                <Link href="/auction" className="hover:text-brown">
-                  Seven Days Live Auction
-                </Link>
-              </li>
               <li>
                 <Link href="/about" className="hover:text-brown">
                   About Story Art
@@ -134,7 +114,7 @@ export function StoreFooter() {
               Collector Journal
             </h3>
             <p className="mt-3 text-sm text-brown-muted">
-              Private previews of upcoming auctions, seasonal releases, and interior framing notes.
+              New canvas releases, room inspiration, and notes from the Story Art studio.
             </p>
             <form onSubmit={handleSubscribe} className="mt-4 flex flex-col gap-2 sm:flex-row">
               <input
@@ -143,12 +123,12 @@ export function StoreFooter() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Your email address"
-                className="h-11 flex-1 rounded-[3px] border border-border bg-white px-3.5 text-sm text-brown placeholder:text-brown-soft focus:border-brown focus:outline-none"
+                className="h-11 w-full min-w-0 rounded-[3px] border border-border bg-white px-3.5 text-sm text-brown placeholder:text-brown-soft focus:border-brown focus:outline-none sm:flex-1"
               />
               <button
                 type="submit"
                 disabled={submitting}
-                className="h-11 rounded-[3px] bg-brown px-5 text-xs font-semibold uppercase tracking-wider text-white hover:bg-brown-deep disabled:opacity-60"
+                className="h-11 w-full rounded-[3px] bg-brown px-5 text-xs font-semibold uppercase tracking-wider text-white hover:bg-brown-deep disabled:opacity-60 sm:w-auto"
               >
                 {submitting ? 'Joining...' : 'Subscribe'}
               </button>
@@ -167,18 +147,12 @@ export function StoreFooter() {
               <Link href="/policies/terms" className="hover:text-brown">
                 Terms
               </Link>
-              <Link href="/policies/auction-terms" className="hover:text-brown">
-                Auction Terms
-              </Link>
-              <Link href="/policies/digital-license" className="hover:text-brown">
-                Digital License
-              </Link>
             </div>
           </div>
         </div>
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 text-center text-xs text-brown-muted md:flex-row md:text-left">
-          <p>© {new Date().getFullYear()} STORY ART Gallery &amp; Framing Atelier. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} STORY ART Canvas Gallery. All rights reserved.</p>
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
             <span>Insured Pan-India Delivery · Secure Razorpay Payments</span>
             <Link

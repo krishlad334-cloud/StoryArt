@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, X } from 'lucide-react';
 import { Badge, Button } from '@/components/ui/primitives';
-import { formatINR, resolveImageUrl } from '@/lib/utils';
+import {
+  formatINR,
+  getCanvasArtworkImageUrl,
+  getCanvasProductDescription,
+  getCanvasVariantLabel,
+} from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 
 export function QuickViewModal() {
@@ -70,7 +75,7 @@ export function QuickViewModal() {
 
           <div className="aspect-square bg-ivory md:aspect-auto">
             <img
-              src={resolveImageUrl(product.images[0]?.url)}
+              src={getCanvasArtworkImageUrl(product.slug, product.images[0]?.url)}
               alt={product.title}
               className="h-full w-full object-cover"
             />
@@ -78,7 +83,7 @@ export function QuickViewModal() {
 
           <div className="flex flex-col p-6 sm:p-8">
             <div className="flex flex-wrap gap-2">
-              <Badge variant="champagne">{product.productType}</Badge>
+              <Badge variant="champagne">Canvas art</Badge>
               {product.isLimitedEdition && <Badge variant="default">Limited Edition</Badge>}
             </div>
 
@@ -89,13 +94,13 @@ export function QuickViewModal() {
               {formatINR(price)}
             </p>
             <p className="mt-3 text-sm leading-relaxed text-brown-muted">
-              {product.shortDescription}
+              {getCanvasProductDescription(product.slug, product.shortDescription)}
             </p>
 
             {product.variants.length > 0 && (
               <div className="mt-5">
                 <p className="text-xs font-semibold uppercase tracking-wider text-brown">
-                  Select Format / Size
+                  Select Canvas Size
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {product.variants.map((variant) => {
@@ -112,7 +117,7 @@ export function QuickViewModal() {
                         }`}
                       >
                         {selected && <Check className="h-3 w-3 text-terracotta" />}
-                        {variant.label}
+                        {getCanvasVariantLabel(product.slug, variant.label)}
                       </button>
                     );
                   })}

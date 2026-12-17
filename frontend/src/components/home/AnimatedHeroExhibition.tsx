@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'framer-motion';
-import { ArrowRight, KeyRound } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { resolveImageUrl } from '@/lib/utils';
 import { HomepageSection } from '@/types';
 
@@ -15,29 +15,24 @@ interface HeroSlide {
 
 const DEFAULT_HERO_SLIDES: HeroSlide[] = [
   {
-    src: '/images/hero-gallery.jpg',
-    title: 'Atelier Diptych in Natural Oak',
-    credit: 'Story Art Exhibition Series',
+    src: '/images/canvas-art/hero-room.svg',
+    title: 'Canvas art, made to feel at home',
+    credit: 'Unframed canvas collection',
   },
   {
-    src: '/images/auction-mediterranean-dusk.jpg',
-    title: 'Dusk Over Siena — Original Oil',
-    credit: 'Seven Days Live Collector Collection',
+    src: '/images/canvas-art/terracotta-horizon.svg',
+    title: 'Terracotta Horizon',
+    credit: 'Gallery-wrapped canvas',
   },
   {
-    src: '/images/custom-frame-studio.jpg',
-    title: 'Kala Ghoda Studio Bench',
-    credit: 'Hand-Joined Timber & Brass Framing',
+    src: '/images/canvas-art/abstract-earth.svg',
+    title: 'Sienna Earth',
+    credit: 'Linen-textured canvas',
   },
   {
-    src: '/images/canvas-earth-horizon.jpg',
-    title: 'Raw Linen & Sienna Earth',
-    credit: 'Hand-Textured Belgian Linen Canvas',
-  },
-  {
-    src: '/images/vintage-colonnade-walnut.jpg',
-    title: 'Mediterranean Colonnade Etching',
-    credit: 'Archival Dark Walnut Gallery Frame',
+    src: '/images/canvas-art/botanical.svg',
+    title: 'Quiet Botanical',
+    credit: 'Canvas art for calm spaces',
   },
 ];
 
@@ -62,13 +57,13 @@ export function AnimatedHeroExhibition({
   heroParallaxRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const prefersReducedMotion = useReducedMotion();
-  const heroTitle = section.title || 'Every Frame Tells a Story';
+  const heroTitle = section.title || 'Canvas art, made to feel at home';
   const heroSubtitle =
     section.subtitle ||
-    'Step into STORY ART, where solid timber frames, fine canvases, and collector auctions bring quiet character to every room.';
+    'Bring your walls to life with expressive, gallery-wrapped canvas prints made for the spaces you love.';
   const primaryCtaLabel =
     !section.content?.primaryCtaLabel || section.content.primaryCtaLabel === 'Shop Now'
-      ? 'Step into the gallery'
+      ? 'Shop canvas art'
       : section.content.primaryCtaLabel;
   const primaryCtaLink = section.content?.primaryCtaLink || '/shop';
   const primaryImg = section.content?.heroImage;
@@ -164,8 +159,8 @@ export function AnimatedHeroExhibition({
             transition={{ duration: 0.5 }}
             className="inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.24em] text-[#C8D5CE] sm:text-[11px]"
           >
-            <KeyRound className="h-3.5 w-3.5 opacity-80" />
-            <span>{section.content?.eyebrow || 'The Curated World of Story Art'}</span>
+            <Sparkles className="h-3.5 w-3.5 opacity-80" />
+            <span>{section.content?.eyebrow || 'Unframed canvas collection'}</span>
           </motion.p>
 
           {/* Editorial Italic Display Headline */}
@@ -211,7 +206,7 @@ export function AnimatedHeroExhibition({
             transition={{ duration: 0.7, delay: 0.32 }}
             className="mt-6 text-[11px] tracking-[0.02em] text-[#C5D1CA]/85"
           >
-            Framed artworks · Custom studio · Weekly live auctions
+            Gallery-wrapped canvas · Artful colour · Ready to hang
           </motion.p>
         </div>
 

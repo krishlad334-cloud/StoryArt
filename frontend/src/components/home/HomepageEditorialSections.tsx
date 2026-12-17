@@ -18,23 +18,23 @@ import { formatINR, resolveImageUrl } from '@/lib/utils';
 import { Auction, HomepageSection } from '@/types';
 
 const FALLBACK_PILLARS = [
-  { title: 'Museum Conservation Materials', description: 'Acid-free cotton mats, kiln-dried hardwoods, and archival pigment inks.' },
-  { title: 'Tailored Indian Craftsmanship', description: 'Every mitered corner is hand-joined, sanded, and inspected in our atelier.' },
-  { title: 'Insured Crated Transit', description: 'Custom shock-absorbing packaging protects every work on its journey.' },
-  { title: 'Instant Digital Masters', description: 'Encrypted high-resolution print licenses are released after verified payment.' },
+  { title: 'A canvas-first finish', description: 'Every artwork is presented as canvas, without an external picture frame.' },
+  { title: 'Colour with character', description: 'Curated artwork brings expressive detail and warmth to your walls.' },
+  { title: 'Made for your space', description: 'Choose a canvas size that feels right for your room and the art you love.' },
+  { title: 'Packed with care', description: 'Your artwork is prepared thoughtfully for its journey home.' },
 ];
 
 const FALLBACK_QUOTES = [
-  { quote: 'The white oak frame elevated the entire living room without overpowering the architecture.', author: 'Meera Nair', location: 'Bandra, Mumbai' },
-  { quote: 'The Seven Days Live Auction felt thrilling, transparent, and effortless from final bid to delivery.', author: 'Rohan Malhotra', location: 'Jor Bagh, New Delhi' },
-  { quote: 'Our family photographs arrived crisp, beautifully mounted, and gallery-ready.', author: 'Shruti Iyer', location: 'Indiranagar, Bengaluru' },
+  { quote: 'The canvas brought just the right warmth and colour to our living space.', author: 'Story Art customer', location: 'Mumbai' },
+  { quote: 'The artwork feels considered and looks lovely above our reading nook.', author: 'Story Art customer', location: 'Bengaluru' },
+  { quote: 'A beautiful way to make a quiet corner feel like our own.', author: 'Story Art customer', location: 'Pune' },
 ];
 
 const FALLBACK_SOCIAL_IMAGES = [
-  { src: '/images/hero-gallery.jpg', caption: 'Sunlit Diptych · Mumbai Residence' },
-  { src: '/images/impasto-terracotta-oak.jpg', caption: 'Impasto Study in White Oak' },
-  { src: '/images/botanical-sage-brass.jpg', caption: 'Champagne Brass Botanical Pairing' },
-  { src: '/images/custom-frame-studio.jpg', caption: 'Inside Our Framing Bench' },
+  { src: '/images/canvas-art/terracotta-horizon.svg', caption: 'Terracotta, texture, and warm light' },
+  { src: '/images/canvas-art/abstract-earth.svg', caption: 'Earth tones on gallery-wrapped canvas' },
+  { src: '/images/canvas-art/botanical.svg', caption: 'A quiet botanical canvas study' },
+  { src: '/images/canvas-art/meadow.svg', caption: 'Soft colour inspired by the outdoors' },
 ];
 
 export function CountdownClock({ endTime }: { endTime: string }) {
@@ -141,37 +141,37 @@ export function WallArtSection({ section }: { section: HomepageSection }) {
           <div className="max-w-xl">
             <p className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.2em] text-brown-muted">
               <span className="inline-block h-3 w-[2px] bg-brown" aria-hidden="true" />
-              Signature Wall Art
+              Canvas, made to live with
             </p>
             <h2 className="mt-3 font-serif text-4xl font-normal italic leading-[1.06] tracking-[-0.015em] text-brown sm:text-5xl lg:text-[52px]">
               {section.title}
             </h2>
             <p className="mt-3 text-sm font-medium text-brown sm:text-[15px]">
-              Hand-stretched kiln-dried timber. 100-year archival pigments. Gallery-ready scale.
+              Rich artwork, wrapped canvas edges, and sizes for the spaces you love.
             </p>
             <p className="mt-4 text-sm leading-relaxed text-brown-muted sm:text-[15px]">
               {section.subtitle ||
-                'Oversized gallery-wrapped Belgian linen canvases and harmonious triptychs designed to anchor living spaces, quiet studies, and master suites.'}
+                'Explore expressive canvas art designed to bring colour, texture, and a little more life into everyday rooms.'}
             </p>
 
             <ul className="mt-5 space-y-2 text-sm text-brown">
               <li className="flex items-center gap-2.5">
-                <Check className="h-4 w-4 shrink-0 text-brown" /> Hand-stretched kiln-dried timber frames
+                <Check className="h-4 w-4 shrink-0 text-brown" /> Gallery-wrapped canvas, without an outer frame
               </li>
               <li className="flex items-center gap-2.5">
-                <Check className="h-4 w-4 shrink-0 text-brown" /> 100-year UV pigment color stability
+                <Check className="h-4 w-4 shrink-0 text-brown" /> Canvas artwork selected for colour and detail
               </li>
               <li className="flex items-center gap-2.5">
-                <Check className="h-4 w-4 shrink-0 text-brown" /> Ready-to-hang gallery French cleats included
+                <Check className="h-4 w-4 shrink-0 text-brown" /> Multiple sizes to suit your wall
               </li>
             </ul>
 
             <div className="mt-8 flex flex-wrap items-center gap-5">
               <Link
-                href={section.content?.ctaLink || '/shop?category=wall-art'}
+                href="/shop?category=canvas-art"
                 className="inline-flex items-center gap-2.5 rounded-[2px] border border-brown/45 bg-transparent px-5 py-3 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/50"
               >
-                {section.content?.ctaLabel || 'Browse Wall Art'}
+                Shop canvas art
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
               <Link
@@ -179,23 +179,20 @@ export function WallArtSection({ section }: { section: HomepageSection }) {
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-brown underline underline-offset-4 hover:text-terracotta"
               >
                 <Heart className="h-3.5 w-3.5" />
-                Explore full wall gallery
+                Explore all canvas art
               </Link>
             </div>
           </div>
         </div>
 
-        {/* Right: Full-Bleed Edge-to-Edge Framed Wall Photography */}
-        <div className="relative min-h-[300px] overflow-hidden bg-[#183D34] sm:min-h-[420px] lg:min-h-full">
+        <div className="relative min-h-[300px] overflow-hidden bg-[#e8dccb] sm:min-h-[420px] lg:min-h-full">
           <img
-            src={resolveImageUrl(
-              section.content?.highlightImage || '/images/canvas-earth-horizon.jpg'
-            )}
-            alt="Premium wall art collection"
+            src="/images/canvas-art/hero-room.svg"
+            alt="Unframed canvas artworks styled in a bright living room"
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
           />
           <div className="absolute bottom-4 left-4 bg-ivory/95 px-3.5 py-1.5 text-[11px] font-medium text-brown shadow-sm backdrop-blur-xs sm:bottom-6 sm:left-6">
-            Warm Sienna Belgian Linen · Story Art Collector Room Study
+            Gallery-wrapped canvas · Unframed by design
           </div>
         </div>
       </div>
@@ -425,7 +422,7 @@ export function AuctionHighlightSection({
  * Editorial left-title + 2x2 numbered hairline grid mirroring StoryArt's signature "I · WHAT WE CREATE" layout.
  */
 export function WhyChooseUsSection({ section }: { section: HomepageSection }) {
-  const pillars = section.content?.pillars?.length ? section.content.pillars : FALLBACK_PILLARS;
+  const pillars = FALLBACK_PILLARS;
   return (
     <section
       id="atelier-standards"
@@ -437,21 +434,21 @@ export function WhyChooseUsSection({ section }: { section: HomepageSection }) {
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
           <div className="lg:col-span-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brown-muted">
-              I · The StoryArt Standard
+              I · The Story Art Canvas
             </p>
             <h2 className="mt-3 font-serif text-3xl font-normal leading-[1.1] text-brown sm:text-4xl lg:text-[44px]">
               {section.title}
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-brown-muted">
-              {section.subtitle ||
-                'Museum-grade materials shaped around your photographs, walls, and private collections.'}
+              {section.subtitle || 'Thoughtful art, ready to make your walls feel more like home.'}
             </p>
 
             <div className="mt-8 grid grid-cols-2 gap-5 border-t border-brown/20 pt-6">
-              <AnimatedStat target={4800} suffix="+" label="Frames Crafted" />
-              <AnimatedStat target={19000} suffix="+" label="Pin Codes" />
-              <AnimatedStat target={300} suffix=" DPI" label="Print Spec" />
-              <AnimatedStat target={99} suffix="%" label="Safe Delivery" />
+              <div className="col-span-2 grid grid-cols-3 gap-3 text-center text-[10px] font-medium uppercase tracking-wide text-brown-muted">
+                <span>Unframed<br />canvas</span>
+                <span>Colourful<br />artwork</span>
+                <span>Careful<br />delivery</span>
+              </div>
             </div>
           </div>
 
@@ -583,9 +580,9 @@ export function NewsletterSection({
               value={email}
               onChange={(e) => onEmailChange(e.target.value)}
               placeholder={section.content?.placeholder || 'Enter your email address'}
-              className="h-11 flex-1 rounded-[3px] border border-border bg-white px-4 text-sm text-brown placeholder:text-brown-soft focus:border-brown focus:outline-none"
+              className="h-11 w-full min-w-0 rounded-[3px] border border-border bg-white px-4 text-sm text-brown placeholder:text-brown-soft focus:border-brown focus:outline-none sm:flex-1"
             />
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy} className="w-full sm:w-auto">
               {busy ? 'Joining...' : section.content?.buttonLabel || 'Subscribe'}
             </Button>
           </form>

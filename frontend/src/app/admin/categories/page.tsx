@@ -15,7 +15,7 @@ export default function AdminCategoriesPage() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const load = () => {
-    apiFetch<Category[]>('/admin/categories').then((res) => setCategories(res.data));
+    apiFetch<Category[]>('/admin/categories?canvasOnly=true').then((res) => setCategories(res.data));
   };
 
   useEffect(() => {
@@ -31,7 +31,7 @@ export default function AdminCategoriesPage() {
           name,
           description,
           displayOrder: Number(displayOrder),
-          image: '/images/impasto-terracotta-oak.jpg',
+          image: '/images/canvas-art/abstract-earth.svg',
         }),
       });
       setName('');
@@ -122,6 +122,13 @@ export default function AdminCategoriesPage() {
                 </td>
               </tr>
             ))}
+            {categories.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-8 text-center text-sm text-brown-muted">
+                  No canvas categories yet.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

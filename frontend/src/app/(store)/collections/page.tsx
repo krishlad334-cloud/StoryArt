@@ -26,14 +26,14 @@ export default async function CollectionsPage() {
     <div className="gallery-container py-12 sm:py-16">
       <div className="max-w-2xl border-b border-border pb-8">
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-terracotta">
-          Curated Mediums &amp; Themes
+          Canvas Art, Curated
         </p>
         <h1 className="mt-2 font-serif text-4xl font-medium text-brown sm:text-5xl">
-          Gallery Collections
+          Canvas Collections
         </h1>
         <p className="mt-3 text-base text-brown-muted">
-          From solid timber picture frames and brushed metal profiles to museum-grade canvases and
-          instant digital print masters.
+          Explore unframed canvas art by style, colour, and subject. Every collection is made for
+          walls that feel like your own.
         </p>
       </div>
 

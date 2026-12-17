@@ -104,8 +104,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const SidebarContent = ({ isMobile = false }: { isMobile?: boolean }) => (
     <div className="flex h-full flex-col bg-white">
       <div className="flex h-16 items-center justify-between border-b border-border px-4">
-        <Link href="/admin/dashboard" onClick={() => setMobileOpen(false)}>
-          <StoryArtLogo compact />
+        <Link
+          href="/admin/dashboard"
+          onClick={() => setMobileOpen(false)}
+          aria-label="Story Art Admin home"
+        >
+          <StoryArtLogo
+            compact={collapsed && !isMobile}
+            iconOnly={collapsed && !isMobile}
+            showTagline={false}
+          />
         </Link>
         {!isMobile && (
           <button

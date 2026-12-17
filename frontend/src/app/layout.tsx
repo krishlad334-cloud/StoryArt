@@ -13,18 +13,24 @@ const siteUrl =
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'STORY ART — Every Frame Tells a Story | Curated Art & Live Auctions',
+    default: 'STORY ART — Canvas Art for Your Home',
     template: '%s | STORY ART',
   },
   description:
-    'Online art gallery and custom framing atelier offering original canvas paintings, wooden & brass picture frames, bespoke custom framing, digital print masters, and Seven Days Live Auctions.',
+    'Discover unframed, gallery-wrapped canvas artwork in expressive styles and thoughtful sizes, curated for the spaces you call home.',
   openGraph: {
     type: 'website',
     siteName: 'STORY ART',
-    title: 'STORY ART — Every Frame Tells a Story',
-    description:
-      'Discover museum-grade framed artworks, bespoke custom framing, instant digital templates, and Seven Days Live Collector Auctions.',
-    images: [{ url: '/images/hero-gallery.jpg', width: 1200, height: 675, alt: 'STORY ART Gallery' }],
+    title: 'STORY ART — Canvas Art for Your Home',
+    description: 'Unframed, gallery-wrapped canvas artwork for the spaces you call home.',
+    images: [
+      {
+        url: '/images/canvas-art/hero-room.svg',
+        width: 1800,
+        height: 1100,
+        alt: 'Unframed canvas artwork in a bright living room',
+      },
+    ],
   },
   alternates: {
     canonical: '/',
@@ -42,7 +48,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <head>
-        <link rel="icon" href="/icon.svg" type="image/svg+xml" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

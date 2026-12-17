@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
+import type { FilterQuery } from 'mongoose';
 import { z } from 'zod';
 import { AuthenticatedRequest, requireAdmin, requirePermission } from '../../middlewares/auth';
 import { validateRequest } from '../../middlewares/validateRequest';
@@ -8,12 +9,14 @@ import { DigitalAsset } from '../../models/DigitalAsset';
 import { DownloadGrant } from '../../models/DownloadGrant';
 import { InventoryLog } from '../../models/InventoryLog';
 import { Product } from '../../models/Product';
+import type { IProduct } from '../../models/Product';
 import { recordAuditLog } from '../../services/auditService';
 import { savePrivateDigitalFile } from '../../services/digitalStorageService';
 import { adjustVariantStock } from '../../services/inventoryService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
+import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCatalog';
 import { slugify } from '../../utils/sanitize';
 import { adjustInventorySchema, updateDigitalAssetSchema } from '../../validators/commerce.validators';
 
@@ -110,25 +113,34 @@ router.get(
   requirePermission('products:read'),
   asyncHandler(async (req, res) => {
     const search = String(req.query.search || '').trim();
-    const status = String(req.query.status || 'all');
+    const status = typeof req.query.status === 'string' ? req.query.status : 'all';
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.min(50, Number(req.query.limit || 20));
 
-    const filter: Record<string, unknown> = {};
-    if (status !== 'all') filter.status = status;
+    const filter: FilterQuery<IProduct> = {};
+    if (status !== 'all') {
+      if (status !== 'draft' && status !== 'published' && status !== 'archived') {
+        throw new AppError('Invalid product status filter', 400, 'INVALID_PRODUCT_STATUS');
+      }
+      filter.status = status;
+    }
     if (search) {
       const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.$or = [{ title: regex }, { sku: regex }];
     }
+    const productFilter =
+      req.query.canvasOnly === 'true'
+        ? canvasProductFilter(filter, await getCanvasCategoryIds())
+        : filter;
 
     const [items, total] = await Promise.all([
-      Product.find(filter)
+      Product.find(productFilter)
         .populate('category', 'name slug')
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
-      Product.countDocuments(filter),
+      Product.countDocuments(productFilter),
     ]);
 
     return sendSuccess(res, items, 'Admin products fetched', 200, {
@@ -224,8 +236,12 @@ router.delete(
 router.get(
   '/categories',
   requirePermission('categories:read'),
-  asyncHandler(async (_req, res) => {
-    const categories = await Category.find().sort({ displayOrder: 1, name: 1 }).lean();
+  asyncHandler(async (req, res) => {
+    const filter =
+      req.query.canvasOnly === 'true'
+        ? { slug: { $not: /frame|digital|template/i } }
+        : {};
+    const categories = await Category.find(filter).sort({ displayOrder: 1, name: 1 }).lean();
     return sendSuccess(res, categories);
   })
 );
@@ -281,7 +297,10 @@ router.get(
   requirePermission('inventory:read'),
   asyncHandler(async (req, res) => {
     const lowStockOnly = req.query.lowStockOnly === 'true';
-    const products = await Product.find({ productType: { $ne: 'digital' }, status: { $ne: 'archived' } })
+    const canvasCategoryIds = await getCanvasCategoryIds();
+    const products = await Product.find(
+      canvasProductFilter({ status: { $ne: 'archived' } }, canvasCategoryIds)
+    )
       .select('title slug sku variants status')
       .sort({ title: 1 })
       .lean();
@@ -308,7 +327,7 @@ router.get(
       }
     }
 
-    const logs = await InventoryLog.find()
+    const logs = await InventoryLog.find({ product: { $in: products.map((product) => product._id) } })
       .populate('product', 'title')
       .populate('performedBy', 'name role')
       .sort({ createdAt: -1 })
