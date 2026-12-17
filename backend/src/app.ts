@@ -41,7 +41,10 @@ export const createApp = () => {
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || env.corsOrigins.includes(origin)) {
+        const isLocalDevelopmentOrigin =
+          !env.isProd && /^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin || '');
+
+        if (!origin || env.corsOrigins.includes(origin) || isLocalDevelopmentOrigin) {
           callback(null, true);
           return;
         }
