@@ -59,7 +59,10 @@ export function ProductCard({ product }: { product: Product }) {
             src={primaryImage}
             alt={product.title}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+            className={cn(
+              'h-full w-full transition-transform duration-700 ease-out group-hover:scale-105',
+              product.orientation === 'landscape' ? 'object-contain' : 'object-cover'
+            )}
           />
         </Link>
 

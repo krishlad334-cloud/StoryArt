@@ -8,6 +8,8 @@ import { formatINR, getCanvasArtworkImageUrl } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { Category, Product } from '@/types';
 
+const CANVAS_SIZE_OPTIONS = ['12x16 in', '18x24 in', '24x30 in', '24x36 in', '30x40 in'];
+
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -103,9 +105,9 @@ export default function AdminProductsPage() {
       imageUrl:
         getCanvasArtworkImageUrl(p.slug, p.images[0]?.url) ||
         '/images/canvas-art/abstract-earth.svg',
-      variantLabel: isCanvasProduct && v?.size
-        ? `${v.size.replace('x', '×')} · Gallery Wrap`
-        : v?.label || 'Standard',
+      variantLabel:
+        v?.label ||
+        (isCanvasProduct && v?.size ? `${v.size.replace('x', '×')} · Gallery Wrap` : 'Standard'),
       variantSize: v?.size || '18x24 in',
       variantColor: isCanvasProduct ? 'Warm Ivory' : v?.color || 'Warm Ivory',
       variantMaterial: isCanvasProduct
@@ -259,7 +261,9 @@ export default function AdminProductsPage() {
                     <img
                       src={getCanvasArtworkImageUrl(p.slug, p.images[0]?.url)}
                       alt={p.title}
-                      className="h-12 w-11 shrink-0 rounded-[2px] border border-border object-cover md:h-11 md:w-11"
+                      className={`h-12 w-11 shrink-0 rounded-[2px] border border-border ${
+                        p.orientation === 'landscape' ? 'object-contain' : 'object-cover'
+                      } md:h-11 md:w-11`}
                     />
                     <div className="min-w-0">
                       <div className="truncate font-semibold text-brown">{p.title}</div>
@@ -400,7 +404,10 @@ export default function AdminProductsPage() {
                     }
                     className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm"
                   >
-                    {['12x16 in', '18x24 in', '24x30 in', '24x36 in', '30x40 in'].map((size) => (
+                    {!CANVAS_SIZE_OPTIONS.includes(form.variantSize) && (
+                      <option value={form.variantSize}>{form.variantSize}</option>
+                    )}
+                    {CANVAS_SIZE_OPTIONS.map((size) => (
                       <option key={size} value={size}>
                         {size}
                       </option>

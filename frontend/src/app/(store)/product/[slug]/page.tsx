@@ -291,7 +291,9 @@ export default function ProductDetailPage() {
                 src={currentImg}
                 alt={product.title}
                 style={{ transformOrigin: zoomOrigin }}
-                className={`h-full w-full object-cover transition-transform duration-300 ${
+                className={`h-full w-full ${
+                  product.orientation === 'landscape' ? 'object-contain' : 'object-cover'
+                } transition-transform duration-300 ${
                   zoomed ? 'scale-150 cursor-zoom-out' : 'scale-100'
                 }`}
               />
@@ -383,7 +385,7 @@ export default function ProductDetailPage() {
                       >
                         <div className="flex w-full items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-brown">
-                            {v.size} · Gallery-wrapped canvas
+                            {v.label || `${v.size} · Gallery-wrapped canvas`}
                           </span>
                           {selected && <Check className="h-3.5 w-3.5 text-terracotta" />}
                         </div>

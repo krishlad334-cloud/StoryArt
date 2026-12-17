@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowRight } from 'lucide-react';
@@ -22,6 +23,7 @@ import { ProductCard } from '@/components/shop/ProductCard';
 import { Button, SectionHeading } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import {
+  formatINR,
   getCanvasCategoryImageUrl,
   getCanvasCategoryLabel,
   resolveImageUrl,
@@ -88,12 +90,128 @@ const FALLBACK_CATEGORIES: Category[] = [
   isActive: true,
 }));
 
-function EmptyCatalogState({ label }: { label: string }) {
+interface FallbackArtwork {
+  title: string;
+  slug: string;
+  category: string;
+  description: string;
+  image: string;
+  imageFit?: 'contain' | 'cover';
+  price: number;
+  compareAtPrice: number;
+  badge: string;
+}
+
+const FALLBACK_BESTSELLER_ARTWORKS: FallbackArtwork[] = [
+  {
+    title: 'Terracotta Horizon Impasto Canvas',
+    slug: 'terracotta-horizon-impasto-canvas',
+    category: 'Abstract Canvas',
+    description: 'Hand-textured terracotta and warm ivory impasto on gallery-wrapped canvas.',
+    image: '/images/canvas-art/terracotta-horizon.svg',
+    price: 5490,
+    compareAtPrice: 6490,
+    badge: 'Bestseller',
+  },
+];
+
+const FALLBACK_NEW_ARRIVAL_ARTWORKS: FallbackArtwork[] = [
+  {
+    title: 'Raw Linen & Sienna Earth Gallery Canvas',
+    slug: 'raw-linen-sienna-earth-canvas',
+    category: 'Canvas Art',
+    description: 'Minimal raw-linen texture and warm sienna relief on unframed canvas.',
+    image: '/images/canvas-art/abstract-earth.svg',
+    price: 6490,
+    compareAtPrice: 7490,
+    badge: 'New arrival',
+  },
+  {
+    title: 'Alpine Sunset Five-Panel Canvas Set',
+    slug: 'alpine-sunset-five-panel-canvas',
+    category: 'Canvas Art',
+    description: 'A golden sunset over alpine peaks and a still lake, in five coordinated canvas panels.',
+    image: '/images/canvas-art/alpine-sunset-five-panel.jpeg',
+    price: 12990,
+    compareAtPrice: 14990,
+    badge: 'New arrival',
+    imageFit: 'contain',
+  },
+  {
+    title: 'Together at Golden Hour Canvas Duo',
+    slug: 'together-golden-hour-canvas-duo',
+    category: 'Canvas Art',
+    description: 'A warm, romantic pair of photographs for a personal gallery wall.',
+    image: '/images/canvas-art/golden-hour-canvas-duo.jpeg',
+    price: 8490,
+    compareAtPrice: 9990,
+    badge: 'New arrival',
+    imageFit: 'contain',
+  },
+  {
+    title: 'Soft Petal Abstract Canvas',
+    slug: 'soft-petal-abstract-canvas',
+    category: 'Canvas Art',
+    description: 'A gentle floral abstract in soft ivory, pale gold, and warm ochre.',
+    image: '/images/canvas-art/soft-petal-abstract-canvas.jpeg',
+    price: 6490,
+    compareAtPrice: 7490,
+    badge: 'New arrival',
+    imageFit: 'contain',
+  },
+  {
+    title: 'Family Moments Gallery Canvas Set',
+    slug: 'family-moments-gallery-canvas-set',
+    category: 'Canvas Art',
+    description: 'A coordinated family portrait gallery set printed as frameless canvas panels.',
+    image: '/images/canvas-art/family-moments-gallery-canvas.jpeg',
+    price: 10990,
+    compareAtPrice: 12990,
+    badge: 'New arrival',
+    imageFit: 'contain',
+  },
+];
+
+function FallbackArtworkCard({ artwork }: { artwork: FallbackArtwork }) {
   return (
-    <div className="rounded-[2px] border border-dashed border-border bg-white/45 px-6 py-10 text-center">
-      <p className="font-serif text-xl text-brown">{label} are syncing</p>
-      <p className="mt-2 text-sm text-brown-muted">Please refresh in a moment while the gallery catalog reconnects.</p>
-    </div>
+    <Link
+      href={`/product/${artwork.slug}`}
+      className="group flex h-full flex-col overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card transition-shadow hover:shadow-elevated"
+    >
+      <div className="relative aspect-[4/5] overflow-hidden bg-ivory">
+        <Image
+          src={artwork.image}
+          alt={artwork.title}
+          fill
+          sizes="(max-width: 479px) 100vw, (max-width: 1023px) 50vw, 25vw"
+          className={`${artwork.imageFit === 'contain' ? 'object-contain' : 'object-cover'} transition-transform duration-700 ease-out group-hover:scale-105`}
+        />
+        <span className="absolute left-2 top-2 rounded-[2px] bg-ivory/95 px-2 py-1 text-[9px] font-medium uppercase tracking-wider text-brown sm:left-3 sm:top-3">
+          {artwork.badge}
+        </span>
+      </div>
+
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
+        <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-brown-muted sm:text-[11px]">
+          <span className="truncate">{artwork.category}</span>
+          <span className="shrink-0">Gallery Wrap</span>
+        </div>
+        <h3 className="mt-1.5 line-clamp-2 font-serif text-base font-medium leading-snug text-brown group-hover:text-terracotta sm:text-lg">
+          {artwork.title}
+        </h3>
+        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-brown-muted sm:text-sm">
+          {artwork.description}
+        </p>
+        <div className="mt-auto flex items-baseline gap-2 pt-3">
+          <span className="text-sm font-semibold tabular-nums text-brown sm:text-base">
+            {formatINR(artwork.price)}
+          </span>
+          <span className="text-[11px] text-brown-soft line-through tabular-nums sm:text-xs">
+            {formatINR(artwork.compareAtPrice)}
+          </span>
+        </div>
+      </div>
+    </Link>
   );
 }
 
@@ -304,9 +422,9 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   <Link
                     key={cat._id}
                     href={`/shop?category=${cat.slug}`}
-                    className="group min-w-[152px] snap-start shrink-0 overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card transition-transform hover:-translate-y-1 sm:min-w-[172px] lg:min-w-0"
+                    className="group w-[min(78vw,18rem)] min-w-0 snap-start shrink-0 overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card transition-transform hover:-translate-y-1 sm:w-[172px] lg:w-auto"
                   >
-                    <div className="aspect-square overflow-hidden bg-ivory">
+                    <div className="aspect-square w-full overflow-hidden bg-ivory">
                       <img
                         src={getCanvasCategoryImageUrl(cat.slug, cat.image)}
                         alt={getCanvasCategoryLabel(cat.slug, cat.name)}
@@ -344,13 +462,17 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                 }
               />
               {data.bestsellers.length > 0 ? (
-                <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
                   {data.bestsellers.slice(0, 4).map((product) => (
                     <ProductCard key={product._id} product={product} />
                   ))}
                 </div>
               ) : (
-                <EmptyCatalogState label="Best-selling artworks" />
+                <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                  {FALLBACK_BESTSELLER_ARTWORKS.map((artwork) => (
+                    <FallbackArtworkCard key={artwork.slug} artwork={artwork} />
+                  ))}
+                </div>
               )}
             </div>
           </section>
@@ -378,13 +500,17 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                 }
               />
               {data.newArrivals.length > 0 ? (
-                <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
                   {data.newArrivals.slice(0, 4).map((product) => (
                     <ProductCard key={product._id} product={product} />
                   ))}
                 </div>
               ) : (
-                <EmptyCatalogState label="New artworks" />
+                <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                  {FALLBACK_NEW_ARRIVAL_ARTWORKS.map((artwork) => (
+                    <FallbackArtworkCard key={artwork.slug} artwork={artwork} />
+                  ))}
+                </div>
               )}
             </div>
           </section>

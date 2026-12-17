@@ -45,6 +45,12 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
       page.getByRole('link', { name: 'Shop canvas art', exact: true }).first()
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: /Canvas favourites/i })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: /Terracotta Horizon Impasto Canvas/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: /Raw Linen & Sienna Earth Gallery Canvas/i })
+    ).toBeVisible();
     await assertNoOverflow(page);
     await assertCanvasCropAssetsAreSelfContained(page);
     await assertVisibleImagesLoaded(page);
@@ -54,13 +60,54 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await assertNoOverflow(page);
   });
 
-  test('Mobile navigation and newsletter controls fit a phone viewport', async ({ page }) => {
+  test('An empty homepage feed still shows the supplied canvas artworks', async ({ page }) => {
+    await page.route('**/homepage*', (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: {
+            sections: [],
+            categories: [],
+            featured: [],
+            bestsellers: [],
+            newArrivals: [],
+            limitedEdition: [],
+            liveAuctions: [],
+          },
+        },
+      })
+    );
+    await page.goto('/');
+
+    for (const title of [
+      'Alpine Sunset Five-Panel Canvas Set',
+      'Together at Golden Hour Canvas Duo',
+      'Soft Petal Abstract Canvas',
+      'Family Moments Gallery Canvas Set',
+    ]) {
+      const card = page.getByRole('link', { name: new RegExp(title, 'i') });
+      await expect(card).toBeVisible();
+      await card.scrollIntoViewIfNeeded();
+      await expect(card.locator('img')).toHaveClass(/object-contain/);
+      await expect
+        .poll(() =>
+          card.locator('img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)
+        )
+        .toBe(true);
+    }
+  });
+
+  test('Mobile navigation, category cards, and newsletter controls fit a phone viewport', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/shop');
+    await expect(page.locator('header a[aria-label="STORY ART Home"]')).toBeHidden();
+    await expect(page.locator('header a[aria-label="Wishlist"]')).toBeHidden();
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
 
     const mobileNavigation = page.getByRole('dialog', { name: 'Mobile navigation' });
     await expect(mobileNavigation).toBeVisible();
+    await expect(mobileNavigation.getByRole('link', { name: 'STORY ART Home' })).toBeVisible();
+    await expect(mobileNavigation.getByRole('link', { name: /Wishlist/ })).toBeVisible();
     const drawer = await mobileNavigation.boundingBox();
     expect(drawer?.height).toBeGreaterThanOrEqual(812);
     await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
@@ -77,6 +124,26 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     const inputWidth = await emailInput.evaluate((element) => element.getBoundingClientRect().width);
     const buttonWidth = await subscribeButton.evaluate((element) => element.getBoundingClientRect().width);
     expect(buttonWidth).toBeCloseTo(inputWidth, 1);
+    await assertNoOverflow(page);
+
+    await page.goto('/');
+    const categoryHeading = page.getByRole('heading', { name: 'Shop canvas by style' });
+    await expect(categoryHeading).toBeVisible();
+    const categorySection = categoryHeading.locator('xpath=ancestor::section[1]');
+    const categoryCard = categorySection.locator('.snap-x > a').first();
+    const categoryCardWidth = await categoryCard.evaluate(
+      (element) => element.getBoundingClientRect().width
+    );
+    expect(categoryCardWidth).toBeGreaterThan(200);
+    expect(categoryCardWidth).toBeLessThanOrEqual(288);
+    const bestsellerCard = page.getByRole('link', { name: /Terracotta Horizon Impasto Canvas/i });
+    const bestsellerCardWidth = await bestsellerCard.evaluate(
+      (element) => element.getBoundingClientRect().width
+    );
+    expect(bestsellerCardWidth).toBeGreaterThan(300);
+    await expect(
+      page.getByRole('link', { name: /Raw Linen & Sienna Earth Gallery Canvas/i })
+    ).toBeVisible();
     await assertNoOverflow(page);
   });
 
