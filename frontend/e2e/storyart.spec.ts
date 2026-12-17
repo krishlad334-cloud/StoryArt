@@ -8,14 +8,13 @@ const assertNoOverflow = async (page: import('@playwright/test').Page) => {
 };
 
 test.describe('STORY ART Full-Stack E2E & Responsive Verification', () => {
-  test('Homepage & /landing render animated exhibition hero and interactive modules with zero horizontal overflow', async ({
+  test('Homepage & /landing render animated exhibition hero cleanly with zero horizontal overflow', async ({
     page,
   }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /Every Frame Tells a Story/i })).toBeVisible();
-    await expect(page.getByText(/Explore & Launch Every Atelier Studio/i)).toBeVisible();
-    await page.getByRole('button', { name: /Preview Champagne Brass frame/i }).click();
-    await expect(page.getByText('Champagne Brass').first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /Step into the gallery/i })).toBeVisible();
+    await expect(page.getByText(/Follow your curiosity into the gallery/i)).toBeVisible();
     await expect(page.getByRole('heading', { name: /Best-Selling Frames/i })).toBeVisible();
     await expect(page.getByRole('link', { name: /Admin Login/i })).toBeVisible();
     await assertNoOverflow(page);

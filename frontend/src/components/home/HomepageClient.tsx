@@ -65,7 +65,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const heroParallaxRef = useRef<HTMLImageElement>(null);
+  const heroParallaxRef = useRef<HTMLDivElement>(null);
 
   // Hydrate latest dynamic homepage data from Express backend (with cold-start backoff)
   useEffect(() => {
@@ -174,7 +174,6 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
           <AnimatedHeroExhibition
             key={section.sectionKey}
             section={section}
-            liveAuction={data.liveAuctions?.[0]}
             heroParallaxRef={heroParallaxRef}
           />
         );

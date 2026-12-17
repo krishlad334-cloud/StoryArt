@@ -66,6 +66,15 @@
   border-top: 2px dashed #cfc5b4;
 }
 
+.editorial-emerald-spotlight {
+  background: radial-gradient(
+      circle at 70% 35%,
+      rgba(50, 106, 91, 0.42) 0%,
+      rgba(22, 57, 49, 0) 58%
+    ),
+    linear-gradient(135deg, #163931 0%, #1d463c 48%, #102b24 100%);
+}
+
 .safe-pb {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }

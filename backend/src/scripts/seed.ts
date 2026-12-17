@@ -1126,8 +1126,8 @@ export const seedDatabase = async (skipDisconnect = false) => {
       subtitle:
         'Curated original canvas works, museum-grade solid wood and champagne brass framing, bespoke photo framing, and live seven-day collector auctions.',
       content: {
-        eyebrow: 'Curated Gallery & Framing Atelier',
-        primaryCtaLabel: 'Shop Now',
+        eyebrow: 'The Curated World of Story Art',
+        primaryCtaLabel: 'Step into the gallery',
         primaryCtaLink: '/shop',
         secondaryCtaLabel: 'Explore Collections',
         secondaryCtaLink: '/collections',

@@ -4,14 +4,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
+  ArrowUpRight,
   Check,
   Clock,
   Frame,
   Gavel,
+  Heart,
   Instagram,
   Sparkles,
 } from 'lucide-react';
-import { Badge, Button, SectionHeading } from '@/components/ui/primitives';
+import { Button, SectionHeading } from '@/components/ui/primitives';
 import { formatINR, resolveImageUrl } from '@/lib/utils';
 import { Auction, HomepageSection } from '@/types';
 
@@ -108,49 +110,72 @@ export function AnimatedStat({
 
 export function WallArtSection({ section }: { section: HomepageSection }) {
   return (
-    <section key={section.sectionKey} data-reveal className="editorial-dashed-divider py-16 sm:py-20">
-      <div className="gallery-container">
-        <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-6">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brown-muted">
+    <section
+      key={section.sectionKey}
+      data-reveal
+      className="w-full overflow-hidden border-y-2 border-brown bg-ivory"
+    >
+      <div className="grid grid-cols-1 lg:grid-cols-2 lg:min-h-[560px] xl:min-h-[620px]">
+        {/* Left: Padded Cream Editorial Copy */}
+        <div className="flex flex-col justify-center px-4 py-12 sm:px-8 sm:py-16 lg:px-14 xl:px-20 2xl:px-24">
+          <div className="max-w-xl">
+            <p className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.2em] text-brown-muted">
+              <span className="inline-block h-3 w-[2px] bg-brown" aria-hidden="true" />
               Signature Wall Art
             </p>
-            <h2 className="mt-3 font-serif text-3xl font-normal text-brown sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
+            <h2 className="mt-3 font-serif text-4xl font-normal italic leading-[1.06] tracking-[-0.015em] text-brown sm:text-5xl lg:text-[52px]">
               {section.title}
             </h2>
-            <p className="mt-4 text-sm leading-relaxed text-brown-muted sm:text-base">
-              {section.subtitle ||
-                'Oversized gallery-wrapped Belgian linen canvases and harmonious triptychs designed to anchor dining rooms, quiet studies, and master suites.'}
+            <p className="mt-3 text-sm font-medium text-brown sm:text-[15px]">
+              Hand-stretched kiln-dried timber. 100-year archival pigments. Gallery-ready scale.
             </p>
-            <ul className="mt-6 space-y-2.5 border-t border-border pt-5 text-sm text-brown">
+            <p className="mt-4 text-sm leading-relaxed text-brown-muted sm:text-[15px]">
+              {section.subtitle ||
+                'Oversized gallery-wrapped Belgian linen canvases and harmonious triptychs designed to anchor living spaces, quiet studies, and master suites.'}
+            </p>
+
+            <ul className="mt-5 space-y-2 text-sm text-brown">
               <li className="flex items-center gap-2.5">
-                <Check className="h-4 w-4 text-brown" /> Hand-stretched kiln-dried timber frames
+                <Check className="h-4 w-4 shrink-0 text-brown" /> Hand-stretched kiln-dried timber frames
               </li>
               <li className="flex items-center gap-2.5">
-                <Check className="h-4 w-4 text-brown" /> 100-year UV pigment color stability
+                <Check className="h-4 w-4 shrink-0 text-brown" /> 100-year UV pigment color stability
               </li>
               <li className="flex items-center gap-2.5">
-                <Check className="h-4 w-4 text-brown" /> Ready-to-hang gallery French cleats included
+                <Check className="h-4 w-4 shrink-0 text-brown" /> Ready-to-hang gallery French cleats included
               </li>
             </ul>
-            <Link href={section.content?.ctaLink || '/shop?category=wall-art'} className="mt-7 inline-block">
-              <Button>
-                {section.content?.ctaLabel || 'Browse Wall Art'} <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
-          <div className="lg:col-span-6">
-            <div className="overflow-hidden rounded-[2px] border-y-[12px] border-brown bg-brown shadow-card">
-              <div className="aspect-[4/3] overflow-hidden bg-champagne">
-                <img
-                  src={resolveImageUrl(
-                    section.content?.highlightImage || '/images/canvas-earth-horizon.jpg'
-                  )}
-                  alt="Premium wall art collection"
-                  className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
-                />
-              </div>
+
+            <div className="mt-8 flex flex-wrap items-center gap-5">
+              <Link
+                href={section.content?.ctaLink || '/shop?category=wall-art'}
+                className="inline-flex items-center gap-2.5 rounded-[2px] border border-brown/45 bg-transparent px-5 py-3 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/50"
+              >
+                {section.content?.ctaLabel || 'Browse Wall Art'}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                href="/shop"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-brown underline underline-offset-4 hover:text-terracotta"
+              >
+                <Heart className="h-3.5 w-3.5" />
+                Explore full wall gallery
+              </Link>
             </div>
+          </div>
+        </div>
+
+        {/* Right: Full-Bleed Edge-to-Edge Framed Wall Photography */}
+        <div className="relative min-h-[300px] overflow-hidden bg-[#183D34] sm:min-h-[420px] lg:min-h-full">
+          <img
+            src={resolveImageUrl(
+              section.content?.highlightImage || '/images/canvas-earth-horizon.jpg'
+            )}
+            alt="Premium wall art collection"
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+          />
+          <div className="absolute bottom-4 left-4 bg-ivory/95 px-3.5 py-1.5 text-[11px] font-medium text-brown shadow-sm backdrop-blur-xs sm:bottom-6 sm:left-6">
+            Warm Sienna Belgian Linen · Story Art Collector Room Study
           </div>
         </div>
       </div>
@@ -163,47 +188,65 @@ export function CustomFramePromoSection({ section }: { section: HomepageSection 
     <section
       key={section.sectionKey}
       data-reveal
-      className="border-y border-border bg-champagne/65 py-16 sm:py-20"
+      className="w-full overflow-hidden border-y-2 border-brown bg-ivory"
     >
-      <div className="gallery-container">
-        <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-          <div className="order-2 lg:order-1 lg:col-span-6">
-            <div className="overflow-hidden rounded-[2px] border-y-[12px] border-brown bg-brown shadow-card">
-              <div className="aspect-square overflow-hidden bg-ivory">
-                <img
-                  src={resolveImageUrl(section.content?.image || '/images/custom-frame-studio.jpg')}
-                  alt="Custom Framing Atelier Bench"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 lg:min-h-[560px] xl:min-h-[620px]">
+        {/* Left: Full-Bleed Edge-to-Edge Workshop Photography */}
+        <div className="relative order-2 min-h-[300px] overflow-hidden bg-[#183D34] sm:min-h-[420px] lg:order-1 lg:min-h-full">
+          <img
+            src={resolveImageUrl(section.content?.image || '/images/custom-frame-studio.jpg')}
+            alt="Custom Framing Atelier Bench"
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+          />
+          <div className="absolute bottom-4 left-4 bg-ivory/95 px-3.5 py-1.5 text-[11px] font-medium text-brown shadow-sm backdrop-blur-xs sm:bottom-6 sm:left-6">
+            Solid White Oak &amp; Walnut Moldings · Kala Ghoda Framing Atelier
           </div>
-          <div className="order-1 lg:order-2 lg:col-span-6">
-            <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-brown-muted">
-              <Frame className="h-4 w-4 text-brown" /> Bespoke Atelier Tool
-            </div>
-            <h2 className="mt-3 font-serif text-3xl font-normal text-brown sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
+        </div>
+
+        {/* Right: Padded Warm Ivory Editorial Copy */}
+        <div className="order-1 flex flex-col justify-center px-4 py-12 sm:px-8 sm:py-16 lg:order-2 lg:px-14 xl:px-20 2xl:px-24">
+          <div className="max-w-xl">
+            <p className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.2em] text-brown-muted">
+              <Frame className="h-3.5 w-3.5 text-brown" />
+              Bespoke Atelier Studio
+            </p>
+            <h2 className="mt-3 font-serif text-4xl font-normal italic leading-[1.06] tracking-[-0.015em] text-brown sm:text-5xl lg:text-[52px]">
               {section.title}
             </h2>
-            <p className="mt-4 text-sm leading-relaxed text-brown-muted sm:text-base">
+            <p className="mt-3 text-sm font-medium text-brown sm:text-[15px]">
+              Your photograph. Museum cotton mats. Built to dimension in our 2D preview studio.
+            </p>
+            <p className="mt-4 text-sm leading-relaxed text-brown-muted sm:text-[15px]">
               {section.subtitle}
             </p>
-            <div className="mt-6 space-y-3 border-t border-brown/20 pt-5">
+
+            <div className="mt-5 space-y-2.5">
               {(section.content?.highlights || []).map((item, idx) => (
                 <div key={idx} className="flex items-center gap-2.5 text-sm text-brown">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full border border-brown/30 bg-white text-brown">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-brown/30 bg-white text-brown">
                     <Check className="h-3 w-3" />
                   </span>
                   {item}
                 </div>
               ))}
             </div>
-            <Link href={section.content?.ctaLink || '/customize'} className="mt-8 inline-block">
-              <Button size="lg">
-                <Sparkles className="h-4 w-4" />
+
+            <div className="mt-8 flex flex-wrap items-center gap-5">
+              <Link
+                href={section.content?.ctaLink || '/customize'}
+                className="inline-flex items-center gap-2.5 rounded-[2px] border border-brown/45 bg-transparent px-5 py-3 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/50"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
                 {section.content?.ctaLabel || 'Launch Frame Builder'}
-              </Button>
-            </Link>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                href="/about"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-brown underline underline-offset-4 hover:text-terracotta"
+              >
+                See our hardwood craft
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -223,108 +266,119 @@ export function AuctionHighlightSection({
       id="live-auction"
       key={section.sectionKey}
       data-reveal
-      className="bg-ivory py-16 sm:py-20"
+      className="editorial-emerald-spotlight relative w-full overflow-hidden border-y border-[#2E594D] py-16 text-ivory sm:py-24"
     >
       <div className="gallery-container">
-        <SectionHeading
-          eyebrow="Exclusive Seven Days Live Auction"
-          title={section.title}
-          subtitle={section.subtitle}
-          align="left"
-          action={
-            <Link href="/auction">
-              <Button variant="outline" size="sm">
-                View Auction Calendar
-              </Button>
-            </Link>
-          }
-        />
+        {/* Centered Top Hairline Eyebrow */}
+        <div className="mb-10 flex items-center justify-center gap-4 text-[10px] font-medium uppercase tracking-[0.26em] text-[#C8D5CE] sm:mb-14">
+          <span className="hidden h-px w-12 bg-[#8FA89B]/40 sm:inline-block" />
+          <span>III · Seven Days Live Auction</span>
+          <span className="hidden h-px w-12 bg-[#8FA89B]/40 sm:inline-block" />
+        </div>
 
         {featuredAuction ? (
-          <div className="grid items-center gap-8 rounded-[3px] border border-border bg-[#FBF9F4] p-6 shadow-card sm:p-10 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <div className="relative aspect-square overflow-hidden rounded-[2px] border-y-[10px] border-brown bg-brown">
-                <img
-                  src={resolveImageUrl(featuredAuction.mainImage)}
-                  alt={featuredAuction.title}
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute left-3 top-3">
-                  <Badge variant={featuredAuction.status === 'live' ? 'default' : 'sage'}>
-                    {featuredAuction.status === 'live' ? 'Live 7-Day Auction' : 'Upcoming Lot'}
-                  </Badge>
+          <div className="mx-auto grid max-w-[1160px] items-center gap-10 lg:grid-cols-12 lg:gap-14">
+            {/* Left: Elevated Framed Collector Poster */}
+            <div className="mx-auto w-full max-w-sm lg:col-span-5 lg:max-w-md">
+              <div className="overflow-hidden rounded-[2px] border border-[#F7F2E7]/20 bg-[#102B24] shadow-[0_28px_60px_-15px_rgba(0,0,0,0.65)]">
+                <div className="relative aspect-[4/5] overflow-hidden bg-[#0E2620]">
+                  <img
+                    src={resolveImageUrl(featuredAuction.mainImage)}
+                    alt={featuredAuction.title}
+                    className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+                  />
+                  <div className="absolute left-3.5 top-3.5">
+                    <span className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#F7F2E7] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#183D34]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#28594B] animate-ping" />
+                      {featuredAuction.status === 'live' ? 'Live 7-Day Lot' : 'Upcoming Lot'}
+                    </span>
+                  </div>
                 </div>
               </div>
+              <p className="mt-3.5 text-center text-[11px] text-[#C5D1CA]">
+                {featuredAuction.artworkDetails.artist} · {featuredAuction.artworkDetails.dimensions}
+              </p>
             </div>
+
+            {/* Right: Luminous Ivory Editorial Typography & Light Cream CTA */}
             <div className="lg:col-span-7">
-              <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-wider text-brown-muted">
-                <span>{featuredAuction.artworkDetails.artist}</span>
-                <span>·</span>
-                <span>{featuredAuction.artworkDetails.medium}</span>
-                <span>·</span>
-                <span>{featuredAuction.artworkDetails.dimensions}</span>
-              </div>
-              <h3 className="mt-3 font-serif text-3xl font-normal text-brown sm:text-4xl">
+              <p className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.2em] text-[#C8D5CE]">
+                <Gavel className="h-3.5 w-3.5" />
+                Featured Seven-Day Collector Lot
+              </p>
+
+              <h2 className="mt-3 font-serif text-4xl font-normal italic leading-[1.04] tracking-[-0.015em] text-[#F7F2E7] sm:text-5xl lg:text-[58px]">
                 {featuredAuction.title}
-              </h3>
-              <p className="mt-3 text-sm leading-relaxed text-brown-muted">
+              </h2>
+
+              <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#D8E1DB]">
+                {featuredAuction.artworkDetails.medium} · {featuredAuction.totalBidsCount} Verified Bid(s)
+              </p>
+
+              <p className="mt-5 font-serif text-2xl font-normal text-[#F7F2E7]/95 sm:text-[30px]">
+                {featuredAuction.totalBidsCount > 0 ? 'Current Highest Bid:' : 'Opening Reserve Bid:'}{' '}
+                <span className="tabular-nums font-medium">
+                  {formatINR(
+                    featuredAuction.currentHighestBid > 0
+                      ? featuredAuction.currentHighestBid
+                      : featuredAuction.startingBid
+                  )}
+                </span>
+              </p>
+
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#D5DFDA] sm:text-[15px]">
                 {featuredAuction.description}
               </p>
 
-              <div className="mt-6 grid gap-5 rounded-[2px] border border-border bg-ivory p-5 sm:grid-cols-2">
-                <div>
-                  <p className="text-xs uppercase tracking-widest text-brown-muted">
-                    {featuredAuction.totalBidsCount > 0 ? 'Current Highest Bid' : 'Opening Bid'}
-                  </p>
-                  <p className="mt-1 font-serif text-3xl font-semibold tabular-nums text-brown">
-                    {formatINR(
-                      featuredAuction.currentHighestBid > 0
-                        ? featuredAuction.currentHighestBid
-                        : featuredAuction.startingBid
-                    )}
-                  </p>
-                  <p className="mt-1 text-xs text-brown-muted">
-                    {featuredAuction.totalBidsCount} verified bid(s) · Min increment{' '}
-                    {formatINR(featuredAuction.minimumIncrement)}
-                  </p>
-                </div>
-                <div>
-                  <p className="mb-2 flex items-center gap-1.5 text-xs uppercase tracking-widest text-brown-muted">
-                    <Clock className="h-3.5 w-3.5 text-brown" />
-                    {featuredAuction.status === 'live' ? 'Closes In' : 'Opens In'}
-                  </p>
-                  <CountdownClock
-                    endTime={
-                      featuredAuction.status === 'live'
-                        ? featuredAuction.endTime
-                        : featuredAuction.startTime
-                    }
-                  />
-                </div>
+              {/* High-Contrast Ivory Countdown Cards on Emerald */}
+              <div className="mt-6 max-w-md rounded-[2px] border border-[#F7F2E7]/20 bg-[#102B24]/70 p-4">
+                <p className="mb-2.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#C8D5CE]">
+                  <Clock className="h-3.5 w-3.5" />
+                  {featuredAuction.status === 'live' ? 'Bidding Closes In' : 'Opens In'}
+                </p>
+                <CountdownClock
+                  endTime={
+                    featuredAuction.status === 'live'
+                      ? featuredAuction.endTime
+                      : featuredAuction.startTime
+                  }
+                />
               </div>
 
-              <div className="mt-7 flex flex-wrap gap-3">
-                <Link href={`/auction/${featuredAuction._id}`}>
-                  <Button size="lg">
-                    <Gavel className="h-4 w-4" />
-                    Place Bid Now
-                  </Button>
+              <div className="mt-8 flex flex-wrap items-center gap-5">
+                <Link
+                  href={`/auction/${featuredAuction._id}`}
+                  className="inline-flex items-center gap-2.5 rounded-[2px] bg-[#F7F2E7] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.1em] text-[#183D34] shadow-md transition-colors hover:bg-white"
+                >
+                  Discover Lot &amp; Place Bid
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
-                <Link href="/auction">
-                  <Button variant="outline" size="lg">
-                    View All Auctions
-                  </Button>
+                <Link
+                  href="/auction"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F7F2E7] underline underline-offset-4 hover:text-white"
+                >
+                  View Full Auction Calendar
+                  <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
+
+              <p className="mt-4 text-[11px] text-[#A8B8B0]">
+                Min bid increment {formatINR(featuredAuction.minimumIncrement)} · Real-time Socket.IO room
+                with 2-minute anti-sniping protection.
+              </p>
             </div>
           </div>
         ) : (
-          <div className="rounded-[3px] border border-border bg-[#FBF9F4] p-10 text-center">
-            <p className="font-serif text-2xl text-brown">
-              Next Seven Days Live Auction Curating Soon
+          <div className="mx-auto max-w-xl rounded-[2px] border border-[#F7F2E7]/25 bg-[#102B24]/70 p-10 text-center">
+            <h2 className="font-serif text-3xl italic text-[#F7F2E7]">{section.title}</h2>
+            <p className="mt-2 text-sm text-[#C8D5CE]">
+              {section.subtitle || 'Next Seven Days Live Auction curating soon.'}
             </p>
-            <Link href="/auction" className="mt-4 inline-block">
-              <Button variant="outline">View Auction Archive</Button>
+            <Link
+              href="/auction"
+              className="mt-6 inline-flex items-center gap-2 rounded-[2px] bg-[#F7F2E7] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#183D34] hover:bg-white"
+            >
+              View Auction Archive <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         )}
