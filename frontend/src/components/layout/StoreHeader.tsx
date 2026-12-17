@@ -51,6 +51,12 @@ export function StoreHeader() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-ivory/95 backdrop-blur-md">
+      <a
+        href="#main-content"
+        className="sr-only fixed left-3 top-3 z-[70] rounded-[3px] bg-brown px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white focus:not-sr-only"
+      >
+        Skip to content
+      </a>
       {/* Main Navigation */}
       <div className="gallery-container flex h-16 items-center justify-between gap-1.5 sm:h-20 sm:gap-4">
         {/* Left: Mobile Menu Button + Calligraphic Brush Logo */}

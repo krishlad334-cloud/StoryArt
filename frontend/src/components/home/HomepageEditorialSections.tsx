@@ -17,6 +17,26 @@ import { Button, SectionHeading } from '@/components/ui/primitives';
 import { formatINR, resolveImageUrl } from '@/lib/utils';
 import { Auction, HomepageSection } from '@/types';
 
+const FALLBACK_PILLARS = [
+  { title: 'Museum Conservation Materials', description: 'Acid-free cotton mats, kiln-dried hardwoods, and archival pigment inks.' },
+  { title: 'Tailored Indian Craftsmanship', description: 'Every mitered corner is hand-joined, sanded, and inspected in our atelier.' },
+  { title: 'Insured Crated Transit', description: 'Custom shock-absorbing packaging protects every work on its journey.' },
+  { title: 'Instant Digital Masters', description: 'Encrypted high-resolution print licenses are released after verified payment.' },
+];
+
+const FALLBACK_QUOTES = [
+  { quote: 'The white oak frame elevated the entire living room without overpowering the architecture.', author: 'Meera Nair', location: 'Bandra, Mumbai' },
+  { quote: 'The Seven Days Live Auction felt thrilling, transparent, and effortless from final bid to delivery.', author: 'Rohan Malhotra', location: 'Jor Bagh, New Delhi' },
+  { quote: 'Our family photographs arrived crisp, beautifully mounted, and gallery-ready.', author: 'Shruti Iyer', location: 'Indiranagar, Bengaluru' },
+];
+
+const FALLBACK_SOCIAL_IMAGES = [
+  { src: '/images/hero-gallery.jpg', caption: 'Sunlit Diptych · Mumbai Residence' },
+  { src: '/images/impasto-terracotta-oak.jpg', caption: 'Impasto Study in White Oak' },
+  { src: '/images/botanical-sage-brass.jpg', caption: 'Champagne Brass Botanical Pairing' },
+  { src: '/images/custom-frame-studio.jpg', caption: 'Inside Our Framing Bench' },
+];
+
 export function CountdownClock({ endTime }: { endTime: string }) {
   const [remaining, setRemaining] = useState({ days: 0, hours: 0, mins: 0, secs: 0 });
 
@@ -369,17 +389,31 @@ export function AuctionHighlightSection({
             </div>
           </div>
         ) : (
-          <div className="mx-auto max-w-xl rounded-[2px] border border-[#F7F2E7]/25 bg-[#102B24]/70 p-10 text-center">
-            <h2 className="font-serif text-3xl italic text-[#F7F2E7]">{section.title}</h2>
-            <p className="mt-2 text-sm text-[#C8D5CE]">
-              {section.subtitle || 'Next Seven Days Live Auction curating soon.'}
-            </p>
-            <Link
-              href="/auction"
-              className="mt-6 inline-flex items-center gap-2 rounded-[2px] bg-[#F7F2E7] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#183D34] hover:bg-white"
-            >
-              View Auction Archive <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+          <div className="mx-auto grid max-w-[980px] items-center overflow-hidden rounded-[2px] border border-[#F7F2E7]/25 bg-[#102B24]/70 md:grid-cols-2">
+            <div className="aspect-[4/3] overflow-hidden bg-[#0E2620]">
+              <img
+                src="/images/auction-mediterranean-dusk.jpg"
+                alt="Dusk Over Siena live auction artwork"
+                className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+              />
+            </div>
+            <div className="p-8 text-center sm:p-12 md:text-left">
+              <p className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#C8D5CE]">
+                <Gavel className="h-3.5 w-3.5" /> Collector Auction
+              </p>
+              <h2 className="mt-3 font-serif text-3xl italic text-[#F7F2E7] sm:text-4xl">
+                {section.title}
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-[#C8D5CE]">
+                {section.subtitle || 'Original works, transparent bidding, and a new seven-day collector event.'}
+              </p>
+              <Link
+                href="/auction"
+                className="mt-7 inline-flex items-center gap-2 rounded-[2px] bg-[#F7F2E7] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#183D34] hover:bg-white"
+              >
+                View Auction Archive <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
         )}
       </div>
@@ -391,7 +425,7 @@ export function AuctionHighlightSection({
  * Editorial left-title + 2x2 numbered hairline grid mirroring StoryArt's signature "I · WHAT WE CREATE" layout.
  */
 export function WhyChooseUsSection({ section }: { section: HomepageSection }) {
-  const pillars = section.content?.pillars || [];
+  const pillars = section.content?.pillars?.length ? section.content.pillars : FALLBACK_PILLARS;
   return (
     <section
       id="atelier-standards"
@@ -441,7 +475,7 @@ export function WhyChooseUsSection({ section }: { section: HomepageSection }) {
 }
 
 export function TestimonialsSection({ section }: { section: HomepageSection }) {
-  const quotes = section.content?.quotes || [];
+  const quotes = section.content?.quotes?.length ? section.content.quotes : FALLBACK_QUOTES;
   return (
     <section key={section.sectionKey} data-reveal className="editorial-dashed-divider py-16 sm:py-20">
       <div className="gallery-container">
@@ -473,7 +507,7 @@ export function TestimonialsSection({ section }: { section: HomepageSection }) {
 }
 
 export function SocialGallerySection({ section }: { section: HomepageSection }) {
-  const images = section.content?.images || [];
+  const images = section.content?.images?.length ? section.content.images : FALLBACK_SOCIAL_IMAGES;
   return (
     <section
       key={section.sectionKey}
@@ -536,7 +570,8 @@ export function NewsletterSection({
             {section.title}
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-sm text-brown-muted sm:text-base">
-            {section.subtitle}
+            {section.subtitle ||
+              'Receive private previews of upcoming auctions, limited edition releases, and interior framing notes.'}
           </p>
           <form
             onSubmit={onSubmit}

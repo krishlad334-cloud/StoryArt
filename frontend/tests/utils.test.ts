@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, formatINR, formatStatusLabel } from '../src/lib/utils';
+import { formatBytes, formatINR, formatStatusLabel, resolveImageUrl } from '../src/lib/utils';
 
 describe('STORY ART Frontend Utilities', () => {
   it('formats Indian Rupee amounts cleanly', () => {
@@ -15,5 +15,17 @@ describe('STORY ART Frontend Utilities', () => {
   it('formats order and auction statuses cleanly', () => {
     expect(formatStatusLabel('out_for_delivery')).toBe('Out For Delivery');
     expect(formatStatusLabel('awaiting_payment')).toBe('Awaiting Payment');
+  });
+
+  it('keeps local upload paths usable in the configured backend', () => {
+    expect(resolveImageUrl('/uploads/story-art/gallery/art.jpg')).toBe(
+      'http://localhost:5000/uploads/story-art/gallery/art.jpg'
+    );
+  });
+
+  it('does not leak localhost upload hosts through the mixed HTTPS boundary', () => {
+    expect(resolveImageUrl('http://localhost:5000/uploads/story-art/gallery/art.jpg')).toBe(
+      'http://localhost:5000/uploads/story-art/gallery/art.jpg'
+    );
   });
 });

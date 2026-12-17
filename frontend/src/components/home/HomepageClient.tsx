@@ -55,6 +55,73 @@ const DEFAULT_FALLBACK_SECTIONS = [
 
 const RETRY_DELAYS_MS = [2000, 3500, 5000, 7500];
 
+const FALLBACK_COLLECTION_ITEMS = [
+  {
+    title: 'Wall Art Editions',
+    description: 'Curated framed compositions for warm architectural interiors.',
+    href: '/shop?category=wall-art',
+    image: '/images/hero-gallery.jpg',
+  },
+  {
+    title: 'Bespoke Custom Frame Studio',
+    description: 'Upload your image and preview museum-grade framing finishes.',
+    href: '/customize',
+    image: '/images/custom-frame-studio.jpg',
+  },
+  {
+    title: 'Live Auction & Digital Prints',
+    description: 'Original collector works and instant archival print licenses.',
+    href: '/auction',
+    image: '/images/auction-mediterranean-dusk.jpg',
+  },
+];
+
+const FALLBACK_LIMITED_EDITIONS = [
+  {
+    title: 'Sovereign Gold-Leaf Silkscreen',
+    description: 'Signed and numbered collector edition with warm gold accents.',
+    href: '/shop?limitedEdition=true',
+    image: '/images/limited-silkscreen-gold.jpg',
+  },
+  {
+    title: 'Atelier Diptych Gallery Wall Suite',
+    description: 'A paired landscape composition curated for gallery-scale interiors.',
+    href: '/shop?category=wall-art&limitedEdition=true',
+    image: '/images/hero-gallery.jpg',
+  },
+  {
+    title: 'Dusk Over Siena Original Oil',
+    description: 'A one-of-one collector work from the Seven Days Live Auction.',
+    href: '/auction',
+    image: '/images/auction-mediterranean-dusk.jpg',
+  },
+];
+
+const FALLBACK_CATEGORIES: Category[] = [
+  ['wall-art', 'Wall Art', '/images/hero-gallery.jpg'],
+  ['wooden-frames', 'Wooden Frames', '/images/vintage-colonnade-walnut.jpg'],
+  ['metal-frames', 'Metal Frames', '/images/botanical-sage-brass.jpg'],
+  ['canvas-art', 'Canvas Art', '/images/canvas-earth-horizon.jpg'],
+  ['abstract-art', 'Abstract Art', '/images/impasto-terracotta-oak.jpg'],
+  ['nature-art', 'Nature Art', '/images/nature-misty-meadow.jpg'],
+].map(([slug, name, image], index) => ({
+  _id: `fallback-category-${slug}`,
+  slug,
+  name,
+  image,
+  displayOrder: index + 1,
+  isActive: true,
+}));
+
+function EmptyCatalogState({ label }: { label: string }) {
+  return (
+    <div className="rounded-[2px] border border-dashed border-border bg-white/45 px-6 py-10 text-center">
+      <p className="font-serif text-xl text-brown">{label} are syncing</p>
+      <p className="mt-2 text-sm text-brown-muted">Please refresh in a moment while the gallery catalog reconnects.</p>
+    </div>
+  );
+}
+
 export function HomepageClient({ initialData }: { initialData: HomepagePayload }) {
   const [data, setData] = useState<HomepagePayload>(initialData);
   const [syncingExhibition, setSyncingExhibition] = useState(
@@ -179,7 +246,9 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
         );
 
       case 'featured_collections': {
-        const items = section.content?.items || [];
+        const items = section.content?.items?.length
+          ? section.content.items
+          : FALLBACK_COLLECTION_ITEMS;
         return (
           <section id="featured-collections" key={section.sectionKey} data-reveal className="py-16 sm:py-20">
             <div className="gallery-container">
@@ -235,6 +304,8 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
       }
 
       case 'categories':
+        {
+        const categories = data.categories.length ? data.categories : FALLBACK_CATEGORIES;
         return (
           <section
             key={section.sectionKey}
@@ -248,7 +319,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                 subtitle={section.subtitle}
               />
               <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 no-scrollbar sm:gap-5 lg:grid lg:grid-cols-6 lg:overflow-visible">
-                {data.categories.slice(0, 12).map((cat) => (
+                {categories.slice(0, 12).map((cat) => (
                   <Link
                     key={cat._id}
                     href={`/shop?category=${cat.slug}`}
@@ -270,6 +341,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
             </div>
           </section>
         );
+        }
 
       case 'bestsellers':
         return (
@@ -288,11 +360,15 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   </Link>
                 }
               />
-              <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-                {data.bestsellers.slice(0, 4).map((product) => (
-                  <ProductCard key={product._id} product={product} />
-                ))}
-              </div>
+              {data.bestsellers.length > 0 ? (
+                <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                  {data.bestsellers.slice(0, 4).map((product) => (
+                    <ProductCard key={product._id} product={product} />
+                  ))}
+                </div>
+              ) : (
+                <EmptyCatalogState label="Best-selling artworks" />
+              )}
             </div>
           </section>
         );
@@ -318,11 +394,15 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   </Link>
                 }
               />
-              <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-                {data.newArrivals.slice(0, 4).map((product) => (
-                  <ProductCard key={product._id} product={product} />
-                ))}
-              </div>
+              {data.newArrivals.length > 0 ? (
+                <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                  {data.newArrivals.slice(0, 4).map((product) => (
+                    <ProductCard key={product._id} product={product} />
+                  ))}
+                </div>
+              ) : (
+                <EmptyCatalogState label="New artworks" />
+              )}
             </div>
           </section>
         );
@@ -359,11 +439,40 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   </Link>
                 }
               />
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
-                {data.limitedEdition.slice(0, 3).map((product) => (
-                  <ProductCard key={product._id} product={product} />
-                ))}
-              </div>
+              {data.limitedEdition.length > 0 ? (
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
+                  {data.limitedEdition.slice(0, 3).map((product) => (
+                    <ProductCard key={product._id} product={product} />
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
+                  {FALLBACK_LIMITED_EDITIONS.map((edition) => (
+                    <Link
+                      key={edition.title}
+                      href={edition.href}
+                      className="group overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card"
+                    >
+                      <div className="aspect-[4/3] overflow-hidden border-b border-border bg-champagne/40">
+                        <img
+                          src={edition.image}
+                          alt={edition.title}
+                          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        />
+                      </div>
+                      <div className="p-5">
+                        <h3 className="font-serif text-2xl font-normal text-brown group-hover:text-terracotta">
+                          {edition.title}
+                        </h3>
+                        <p className="mt-2 text-sm text-brown-muted">{edition.description}</p>
+                        <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-brown underline underline-offset-4">
+                          Explore Edition <ArrowRight className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
           </section>
         );

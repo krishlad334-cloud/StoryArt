@@ -39,7 +39,12 @@ export const env = {
     isProduction
       ? ['https://storyart-beta.vercel.app', 'http://localhost:3000']
       : ['http://localhost:3000', 'http://127.0.0.1:3000', 'https://storyart-beta.vercel.app']
-  ),
+  ).concat(
+    stripTrailingSlash(
+      process.env.FRONTEND_URL ||
+        (isProduction ? 'https://storyart-beta.vercel.app' : 'http://localhost:3000')
+    )
+  ).filter((origin, index, origins) => Boolean(origin) && origins.indexOf(origin) === index),
 
   mongodbUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/story_art',
 

@@ -27,15 +27,27 @@ export function formatBytes(bytes: number): string {
 
 export function resolveImageUrl(url?: string | null): string {
   if (!url) return '/images/impasto-terracotta-oak.jpg';
-  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/images/')) {
-    return url;
-  }
+
   const backendOrigin = (
     process.env.NEXT_PUBLIC_BACKEND_ORIGIN ||
     (process.env.NODE_ENV === 'production'
       ? 'https://storyart-backend.onrender.com'
       : 'http://localhost:5000')
   ).replace(/\/+$/, '');
+
+  if (url.startsWith('/images/')) {
+    return url;
+  }
+
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/uploads\//i.test(url)) {
+    const uploadPath = url.replace(/^https?:\/\/[^/]+/i, '');
+    return `${backendOrigin}${uploadPath}`;
+  }
+
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return url;
+  }
+
   if (url.startsWith('/uploads/')) {
     return `${backendOrigin}${url}`;
   }
