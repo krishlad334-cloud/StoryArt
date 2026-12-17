@@ -95,7 +95,7 @@ export function AnimatedHeroExhibition({
   return (
     <div ref={stageRef}>
       {/* Editorial StoryArt Exhibition Hero */}
-      <section className="bg-ivory pt-8 pb-12 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-20">
+      <section className="bg-ivory pt-6 pb-10 sm:pt-10 sm:pb-14 lg:pt-12 lg:pb-16">
         <div className="gallery-container">
           {/* Top Breadcrumb / Eyebrow */}
           <motion.p
@@ -112,13 +112,13 @@ export function AnimatedHeroExhibition({
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-4 max-w-4xl font-serif text-4xl font-normal italic leading-[1.03] tracking-[-0.02em] text-brown sm:text-6xl lg:text-[68px]"
+            className="mt-3 max-w-5xl font-serif text-4xl font-normal italic leading-[1.03] tracking-[-0.02em] text-brown sm:mt-4 sm:text-6xl lg:text-[66px] 2xl:text-[74px]"
           >
             {heroTitle}
           </motion.h1>
 
           {/* Two-Column Gallery Composition */}
-          <div className="mt-8 grid items-start gap-8 sm:mt-10 lg:grid-cols-12 lg:gap-12">
+          <div className="mt-6 grid items-start gap-8 sm:mt-10 lg:grid-cols-12 lg:gap-12 2xl:gap-16">
             {/* Left: Botanical-Green Matte Framed Exhibition Image */}
             <motion.div
               initial={{ opacity: 0, y: 18 }}
@@ -147,18 +147,18 @@ export function AnimatedHeroExhibition({
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.75, delay: 0.22 }}
-              className="flex flex-col justify-center lg:col-span-6 lg:pl-4"
+              className="flex flex-col justify-center lg:col-span-6 lg:pl-4 2xl:pl-8"
             >
-              <h2 className="font-serif text-3xl font-normal leading-[1.14] tracking-[-0.015em] text-brown sm:text-4xl lg:text-[42px]">
+              <h2 className="max-w-xl font-serif text-3xl font-normal leading-[1.14] tracking-[-0.015em] text-brown sm:text-4xl lg:text-[42px] 2xl:text-[46px]">
                 Artworks framed with enduring stillness.
               </h2>
 
-              <p className="mt-4 text-sm leading-relaxed text-brown-muted sm:text-base">
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-brown-muted sm:text-base">
                 {section.subtitle ||
                   'Hand-crafted timber and champagne brass framing, original textured impasto canvases, custom portrait framing in our interactive 2D atelier, and curated collector editions.'}
               </p>
 
-              <p className="mt-3 text-sm leading-relaxed text-brown-muted">
+              <p className="mt-3 max-w-xl text-sm leading-relaxed text-brown-muted sm:text-[15px]">
                 Every piece arrives museum-mounted on acid-free cotton mat board with insured
                 pan-India courier delivery — alongside instant high-resolution digital print
                 editions and weekly Seven Days Live Auctions.

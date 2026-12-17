@@ -42,7 +42,7 @@ export function CollectionsClient({ initialCategories }: { initialCategories: Ca
 
   if (loading && categories.length === 0) {
     return (
-      <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="h-80 animate-pulse rounded-[4px] border border-border bg-champagne/30" />
         ))}
@@ -51,7 +51,7 @@ export function CollectionsClient({ initialCategories }: { initialCategories: Ca
   }
 
   return (
-    <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
       {categories.map((cat) => (
         <Link
           key={cat._id}

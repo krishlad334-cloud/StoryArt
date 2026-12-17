@@ -91,7 +91,7 @@ export function StoreHeader({ announcementText }: { announcementText?: string })
         </div>
 
         {/* Center: Clean Editorial Nav Links */}
-        <nav className="hidden items-center gap-5 lg:flex xl:gap-7" aria-label="Main navigation">
+        <nav className="hidden items-center gap-4 lg:flex xl:gap-7 2xl:gap-8" aria-label="Main navigation">
           {NAV_LINKS.map((link) => {
             const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
             return (
@@ -99,7 +99,7 @@ export function StoreHeader({ announcementText }: { announcementText?: string })
                 key={link.href}
                 href={link.href}
                 className={cn(
-                  'relative py-1 text-[13px] font-medium tracking-[0.02em] transition-colors',
+                  'relative whitespace-nowrap py-1 text-[13px] font-medium tracking-[0.02em] transition-colors',
                   active
                     ? 'text-brown'
                     : 'text-brown-muted hover:text-brown'
@@ -167,7 +167,7 @@ export function StoreHeader({ announcementText }: { announcementText?: string })
           {isAdminUser ? (
             <Link
               href="/admin/dashboard"
-              className="ml-1.5 hidden items-center gap-1.5 rounded-[2px] border border-brown/40 px-3 py-1.5 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/60 md:inline-flex"
+              className="ml-1.5 hidden items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-brown/40 px-3 py-1.5 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/60 lg:inline-flex"
             >
               <ShieldCheck className="h-3.5 w-3.5" />
               Admin
@@ -175,9 +175,10 @@ export function StoreHeader({ announcementText }: { announcementText?: string })
           ) : (
             <Link
               href="/customize"
-              className="ml-1.5 hidden items-center gap-1.5 rounded-[2px] border border-brown/40 px-3.5 py-2 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/60 xl:inline-flex"
+              className="ml-1.5 hidden items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-brown/40 px-3 py-2 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/60 lg:inline-flex xl:px-3.5"
             >
-              Commission Frame
+              <span className="xl:hidden">Frame Studio</span>
+              <span className="hidden xl:inline">Commission Frame</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           )}

@@ -13,16 +13,17 @@ interface LogoProps {
  */
 export function StoryArtLogo({ compact = false, showTagline = true, className }: LogoProps) {
   return (
-    <span className={cn('inline-flex items-center select-none', compact ? 'gap-2' : 'gap-3.5', className)}>
+    <span className={cn('inline-flex items-center select-none', compact ? 'gap-2' : 'gap-3', className)}>
       <span className="sr-only">STORY ART</span>
       <svg
-        width={compact ? 104 : 126}
-        height={compact ? 38 : 46}
         viewBox="0 0 185 68"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-        className="shrink-0 text-[#262F2B]"
+        className={cn(
+          'shrink-0 text-[#262F2B]',
+          compact ? 'h-8 w-auto min-[375px]:h-9' : 'h-9 w-auto sm:h-11'
+        )}
       >
         {/* Flowing calligraphic "S" */}
         <path
@@ -136,8 +137,11 @@ export function StoryArtLogo({ compact = false, showTagline = true, className }:
 
       {!compact && showTagline && (
         <>
-          <span className="hidden h-7 w-px bg-border sm:inline-block" aria-hidden="true" />
-          <span className="hidden flex-col text-[9px] font-medium uppercase leading-[1.35] tracking-[0.18em] text-brown-muted sm:flex">
+          <span
+            className="hidden h-7 w-px bg-border min-[520px]:inline-block lg:hidden min-[1180px]:inline-block"
+            aria-hidden="true"
+          />
+          <span className="hidden flex-col text-[9px] font-medium uppercase leading-[1.35] tracking-[0.18em] text-brown-muted min-[520px]:flex lg:hidden min-[1180px]:flex">
             <span>Every Frame</span>
             <span>Tells a Story</span>
           </span>

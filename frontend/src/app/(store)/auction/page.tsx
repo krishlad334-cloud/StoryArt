@@ -84,7 +84,7 @@ export default function AuctionListingPage() {
       </div>
 
       {loading ? (
-        <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {Array.from({ length: 3 }).map((_, i) => (
             <Skeleton key={i} className="h-[460px] w-full" />
           ))}
@@ -97,7 +97,7 @@ export default function AuctionListingPage() {
           </p>
         </div>
       ) : (
-        <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {auctions.map((auction) => (
             <article
               key={auction._id}

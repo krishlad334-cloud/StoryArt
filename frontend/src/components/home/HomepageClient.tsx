@@ -283,7 +283,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   </Link>
                 }
               />
-              <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
                 {data.bestsellers.slice(0, 4).map((product) => (
                   <ProductCard key={product._id} product={product} />
                 ))}
@@ -313,7 +313,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   </Link>
                 }
               />
-              <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
                 {data.newArrivals.slice(0, 4).map((product) => (
                   <ProductCard key={product._id} product={product} />
                 ))}
@@ -354,7 +354,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   </Link>
                 }
               />
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
                 {data.limitedEdition.slice(0, 3).map((product) => (
                   <ProductCard key={product._id} product={product} />
                 ))}

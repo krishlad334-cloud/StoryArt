@@ -432,13 +432,13 @@ function ShopContent() {
 
       {/* Main Split */}
       <div className="grid gap-8 lg:grid-cols-12">
-        <aside className="hidden lg:col-span-3 lg:block">
-          <div className="sticky top-28 rounded-[4px] border border-border bg-white p-6 shadow-card">
+        <aside className="hidden lg:col-span-3 lg:block 2xl:col-span-2">
+          <div className="sticky top-28 rounded-[4px] border border-border bg-white p-5 shadow-card 2xl:p-6">
             <FiltersPanel />
           </div>
         </aside>
 
-        <div className="lg:col-span-9">
+        <div className="lg:col-span-9 2xl:col-span-10">
           {loading ? (
             <div className="grid grid-cols-1 gap-3.5 min-[360px]:grid-cols-2 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 6 }).map((_, i) => (

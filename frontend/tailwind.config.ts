@@ -30,7 +30,7 @@ const config: Config = {
         elevated: '0 20px 50px -14px rgba(24, 61, 52, 0.14)',
       },
       maxWidth: {
-        gallery: '1280px',
+        gallery: '1680px',
       },
     },
   },

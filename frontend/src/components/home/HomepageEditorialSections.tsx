@@ -474,7 +474,7 @@ export function NewsletterSection({
   return (
     <section id="collector-journal" key={section.sectionKey} data-reveal className="py-16 sm:py-20">
       <div className="gallery-container">
-        <div className="mx-auto max-w-3xl rounded-[3px] border border-border bg-[#FBF9F4] px-6 py-12 text-center shadow-card sm:px-12">
+        <div className="mx-auto max-w-4xl rounded-[3px] border border-border bg-[#FBF9F4] px-6 py-12 text-center shadow-card sm:px-14 sm:py-14">
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-brown-muted">
             Private Collector List
           </p>
