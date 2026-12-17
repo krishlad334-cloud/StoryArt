@@ -9,28 +9,28 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        ivory: '#F8F4EC',
-        terracotta: '#D8A878',
-        sage: '#A8B5A0',
-        champagne: '#E8D8C5',
+        ivory: '#F7F2E7',
+        terracotta: '#28594B',
+        sage: '#8FA89B',
+        champagne: '#EDE5D4',
         brown: {
-          DEFAULT: '#675548',
-          deep: '#4D3F35',
-          muted: '#8D7B6E',
-          soft: '#B5A699',
+          DEFAULT: '#183D34',
+          deep: '#102C25',
+          muted: '#4D5A52',
+          soft: '#748078',
         },
-        border: '#E2D8C9',
+        border: '#DBD2C1',
       },
       fontFamily: {
         serif: ['var(--font-serif)', 'Georgia', 'serif'],
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        card: '0 6px 24px -8px rgba(103, 85, 72, 0.08)',
-        elevated: '0 18px 48px -12px rgba(103, 85, 72, 0.14)',
+        card: '0 6px 24px -10px rgba(24, 61, 52, 0.08)',
+        elevated: '0 20px 50px -14px rgba(24, 61, 52, 0.14)',
       },
       maxWidth: {
-        gallery: '1440px',
+        gallery: '1280px',
       },
     },
   },

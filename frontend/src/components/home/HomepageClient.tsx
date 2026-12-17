@@ -182,7 +182,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
       case 'featured_collections': {
         const items = section.content?.items || [];
         return (
-          <section key={section.sectionKey} data-reveal className="py-16 sm:py-20">
+          <section id="featured-collections" key={section.sectionKey} data-reveal className="py-16 sm:py-20">
             <div className="gallery-container">
               <SectionHeading
                 eyebrow="Curated Series"
@@ -203,9 +203,9 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   <Link
                     key={idx}
                     href={col.href}
-                    className="group relative overflow-hidden rounded-[4px] border border-border bg-white shadow-card"
+                    className="group relative overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card"
                   >
-                    <div className="aspect-[4/3] overflow-hidden bg-champagne/30">
+                    <div className="aspect-[4/3] overflow-hidden border-b border-border bg-champagne/40">
                       <img
                         src={resolveImageUrl(col.image)}
                         alt={col.title}
@@ -213,11 +213,11 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                       />
                     </div>
                     <div className="p-6">
-                      <h3 className="font-serif text-2xl font-medium text-brown group-hover:text-terracotta">
+                      <h3 className="font-serif text-2xl font-normal text-brown group-hover:text-terracotta">
                         {col.title}
                       </h3>
                       <p className="mt-2 text-sm text-brown-muted">{col.description}</p>
-                      <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brown">
+                      <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-brown underline underline-offset-4">
                         Explore Collection <ArrowRight className="h-3.5 w-3.5" />
                       </span>
                     </div>
@@ -234,7 +234,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
           <section
             key={section.sectionKey}
             data-reveal
-            className="border-y border-border bg-champagne/35 py-16 sm:py-20"
+            className="border-y border-border bg-champagne/55 py-16 sm:py-20"
           >
             <div className="gallery-container">
               <SectionHeading
@@ -247,7 +247,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   <Link
                     key={cat._id}
                     href={`/shop?category=${cat.slug}`}
-                    className="group min-w-[152px] snap-start shrink-0 overflow-hidden rounded-[4px] border border-border bg-white shadow-card transition-transform hover:-translate-y-1 sm:min-w-[172px] lg:min-w-0"
+                    className="group min-w-[152px] snap-start shrink-0 overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card transition-transform hover:-translate-y-1 sm:min-w-[172px] lg:min-w-0"
                   >
                     <div className="aspect-square overflow-hidden bg-ivory">
                       <img
@@ -268,7 +268,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
 
       case 'bestsellers':
         return (
-          <section key={section.sectionKey} data-reveal className="py-16 sm:py-20">
+          <section id="bestsellers" key={section.sectionKey} data-reveal className="py-16 sm:py-20">
             <div className="gallery-container">
               <SectionHeading
                 eyebrow="Collector Favorites"

@@ -124,7 +124,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
               className="pointer-events-auto flex items-start gap-3 rounded-[4px] border border-border bg-white p-4 shadow-elevated"
             >
               {toast.variant === 'success' && (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#5C7A52]" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-terracotta" />
               )}
               {toast.variant === 'error' && (
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#9E4747]" />

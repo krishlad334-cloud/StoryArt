@@ -58,7 +58,7 @@ export function CheckoutSummarySidebar({ createdOrder, cart, shippingMethod }: P
             <dd className="tabular-nums text-brown">{formatINR(pricing.subtotal)}</dd>
           </div>
           {pricing.discountTotal > 0 && (
-            <div className="flex justify-between text-[#5C7A52]">
+            <div className="flex justify-between text-terracotta">
               <dt>Discount</dt>
               <dd className="tabular-nums">-{formatINR(pricing.discountTotal)}</dd>
             </div>

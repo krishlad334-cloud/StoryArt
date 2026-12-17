@@ -89,7 +89,7 @@ export default function ContactPage() {
         <div className="lg:col-span-7">
           {submitted ? (
             <div className="rounded-[4px] border border-sage bg-white p-10 text-center shadow-card">
-              <CheckCircle2 className="mx-auto h-10 w-10 text-[#5C7A52]" />
+              <CheckCircle2 className="mx-auto h-10 w-10 text-terracotta" />
               <h2 className="mt-4 font-serif text-3xl text-brown">Thank You for Writing to Us</h2>
               <p className="mt-2 text-sm text-brown-muted">
                 Your inquiry has been logged and assigned to a STORY ART curator. Expect a personal

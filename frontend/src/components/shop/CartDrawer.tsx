@@ -150,14 +150,14 @@ export function CartDrawer() {
             </div>
 
             {cart.items.length > 0 && (
-              <div className="border-t border-border bg-white p-6">
+              <div className="safe-pb border-t border-border bg-white p-6">
                 <div className="space-y-1.5 text-sm">
                   <div className="flex justify-between text-brown-muted">
                     <span>Subtotal</span>
                     <span className="tabular-nums">{formatINR(cart.pricing.subtotal)}</span>
                   </div>
                   {cart.pricing.discountTotal > 0 && (
-                    <div className="flex justify-between text-[#5C7A52]">
+                    <div className="flex justify-between text-terracotta">
                       <span>Coupon ({cart.appliedCouponCode})</span>
                       <span className="tabular-nums">-{formatINR(cart.pricing.discountTotal)}</span>
                     </div>

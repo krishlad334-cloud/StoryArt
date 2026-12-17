@@ -3,68 +3,146 @@ import { cn } from '@/lib/utils';
 
 interface LogoProps {
   compact?: boolean;
+  showTagline?: boolean;
   className?: string;
 }
 
-export function StoryArtLogo({ compact = false, className }: LogoProps) {
+/**
+ * Calligraphic brush-script "StoryArt" brand mark with artist-brush "A" stroke
+ * and crisp stacked tagline, matching the editorial header composition.
+ */
+export function StoryArtLogo({ compact = false, showTagline = true, className }: LogoProps) {
   return (
-    <span className={cn('inline-flex items-center select-none', compact ? 'gap-2' : 'gap-3', className)}>
+    <span className={cn('inline-flex items-center select-none', compact ? 'gap-2' : 'gap-3.5', className)}>
+      <span className="sr-only">STORY ART</span>
       <svg
-        width={compact ? 30 : 36}
-        height={compact ? 30 : 36}
-        viewBox="0 0 40 40"
+        width={compact ? 104 : 126}
+        height={compact ? 38 : 46}
+        viewBox="0 0 185 68"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-        className={cn('shrink-0', compact ? 'h-6 w-6 min-[360px]:h-[30px] min-[360px]:w-[30px]' : '')}
+        className="shrink-0 text-[#262F2B]"
       >
-        {/* Outer architectural gallery frame */}
-        <rect
-          x="2"
-          y="2"
-          width="36"
-          height="36"
-          rx="1.5"
-          stroke="#675548"
-          strokeWidth="1.75"
-          fill="#F8F4EC"
-        />
-        {/* Inner mat board */}
-        <rect
-          x="8"
-          y="8"
-          width="24"
-          height="24"
-          stroke="#D8A878"
-          strokeWidth="1.35"
-          fill="#FFFFFF"
-        />
-        {/* Story horizon & sculptural arch motif */}
+        {/* Flowing calligraphic "S" */}
         <path
-          d="M12.5 27V20C12.5 15.8579 15.8579 12.5 20 12.5C24.1421 12.5 27.5 15.8579 27.5 20V27"
-          stroke="#675548"
-          strokeWidth="1.5"
+          d="M42 19C43 11 33 6 24 9C15 12 12 20 18 26C24 31 39 34 40 43C41 51 31 57 18 55C10 53 7 47 11 43"
+          stroke="currentColor"
+          strokeWidth="2.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
-        <circle cx="20" cy="20.5" r="2.5" fill="#D8A878" />
-        <line x1="11" y1="27" x2="29" y2="27" stroke="#A8B5A0" strokeWidth="1.5" />
+        {/* Sweeping decorative cursive loop from bottom of S under "tory" */}
+        <path
+          d="M14 52C22 61 48 61 73 48"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+        {/* Script "t" stem & crossbar */}
+        <path
+          d="M55 15L49 45C48 49 52 50 56 46"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M44 26C52 24 62 24 68 25"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+        {/* Script "o" */}
+        <path
+          d="M66 32C61 32 57 38 58 43C59 48 65 49 70 45C74 41 74 33 68 32"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Script "r" */}
+        <path
+          d="M78 33L74 47M76 37C79 32 84 31 87 33"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Script "y" flowing smoothly right */}
+        <path
+          d="M91 32L88 43C87 47 92 48 96 42L100 32L93 53C90 59 83 62 79 59"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {/* Interlocked Brushstroke "A" with paintbrush tip at lower-left handle */}
+        <path
+          d="M132 13C124 27 115 44 106 58"
+          stroke="currentColor"
+          strokeWidth="3.1"
+          strokeLinecap="round"
+        />
+        {/* Paintbrush ferrule collar & bristle ink drop */}
+        <path
+          d="M107 56C104 60 98 63 94 64C96 60 100 56 105 54Z"
+          fill="currentColor"
+        />
+        <path
+          d="M108 51L111 54"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+        {/* Right leg & slanted crossbar of "A" */}
+        <path
+          d="M132 13L131 47"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <path
+          d="M114 39C123 36 132 35 139 36"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+
+        {/* Script "r" */}
+        <path
+          d="M144 33L140 47M142 38C145 32 150 31 153 34"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Script "t" */}
+        <path
+          d="M164 18L157 44C156 49 161 50 168 45"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M153 28C160 27 169 27 175 28"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
       </svg>
-      <span className="flex flex-col leading-none">
-        <span
-          className={cn(
-            'whitespace-nowrap font-serif font-semibold text-brown',
-            compact
-              ? 'text-[11px] tracking-[0.11em] min-[360px]:text-sm min-[360px]:tracking-[0.14em] sm:text-lg sm:tracking-[0.2em]'
-              : 'text-lg tracking-[0.22em] sm:text-xl'
-          )}
-        >
-          STORY ART
-        </span>
-        {!compact && (
-          <span className="mt-1 hidden text-[9px] font-medium uppercase tracking-[0.26em] text-brown-muted sm:block">
-            Every Frame Tells a Story
+
+      {!compact && showTagline && (
+        <>
+          <span className="hidden h-7 w-px bg-border sm:inline-block" aria-hidden="true" />
+          <span className="hidden flex-col text-[9px] font-medium uppercase leading-[1.35] tracking-[0.18em] text-brown-muted sm:flex">
+            <span>Every Frame</span>
+            <span>Tells a Story</span>
           </span>
-        )}
-      </span>
+        </>
+      )}
     </span>
   );
 }

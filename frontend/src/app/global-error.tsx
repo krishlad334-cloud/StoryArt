@@ -10,9 +10,9 @@ export default function GlobalError({
 }) {
   return (
     <html lang="en">
-      <body className="flex min-h-screen flex-col items-center justify-center bg-[#F8F4EC] px-4 text-center text-[#675548]">
+      <body className="flex min-h-screen flex-col items-center justify-center bg-[#F7F2E7] px-4 text-center text-[#183D34]">
         <h1 style={{ fontFamily: 'Georgia, serif', fontSize: '2rem', marginBottom: '0.75rem' }}>
-          STORY ART — Temporary Server Interruption
+          StoryArt — Temporary Server Interruption
         </h1>
         <p style={{ maxWidth: '28rem', fontSize: '0.9rem', lineHeight: 1.5, marginBottom: '1.5rem' }}>
           We encountered an unexpected rendering error. Click below to reload cleanly.
@@ -22,8 +22,8 @@ export default function GlobalError({
             type="button"
             onClick={() => reset()}
             style={{
-              backgroundColor: '#675548',
-              color: '#FFFFFF',
+              backgroundColor: '#183D34',
+              color: '#F7F2E7',
               padding: '0.65rem 1.4rem',
               borderRadius: '3px',
               border: 'none',
@@ -39,9 +39,9 @@ export default function GlobalError({
               if (typeof window !== 'undefined') window.location.assign('/');
             }}
             style={{
-              border: '1px solid #675548',
+              border: '1px solid #183D34',
               backgroundColor: 'transparent',
-              color: '#675548',
+              color: '#183D34',
               padding: '0.65rem 1.4rem',
               borderRadius: '3px',
               cursor: 'pointer',

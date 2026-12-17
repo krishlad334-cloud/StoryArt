@@ -181,10 +181,10 @@ export default function CustomFrameBuilderPage() {
 
   const wallClass =
     wallView === 'sage'
-      ? 'bg-[#DCE2D7]'
+      ? 'bg-[#DDE5DF]'
       : wallView === 'champagne'
-      ? 'bg-[#EAE0D1]'
-      : 'bg-[#F3EDE2]';
+      ? 'bg-[#E9E0CE]'
+      : 'bg-[#F3EDE0]';
 
   return (
     <div className="gallery-container py-8 pb-24 sm:py-14 lg:pb-14">

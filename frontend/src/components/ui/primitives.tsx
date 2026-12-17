@@ -12,14 +12,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = 'primary', size = 'md', ...props }, ref) => {
     const variants: Record<NonNullable<ButtonProps['variant']>, string> = {
       primary:
-        'bg-brown text-white hover:bg-brown-deep active:scale-[0.99] shadow-sm border border-brown',
+        'bg-brown text-ivory hover:bg-brown-deep active:scale-[0.99] shadow-xs border border-brown',
       secondary:
-        'bg-champagne text-brown hover:bg-[#DFCCB5] border border-border active:scale-[0.99]',
+        'bg-champagne text-brown hover:bg-[#E2D8C3] border border-border active:scale-[0.99]',
       outline:
-        'bg-transparent text-brown border border-brown/35 hover:border-brown hover:bg-champagne/40 active:scale-[0.99]',
+        'bg-transparent text-brown border border-brown/35 hover:border-brown hover:bg-champagne/55 active:scale-[0.99]',
       ghost: 'bg-transparent text-brown hover:bg-champagne/50 border border-transparent',
       terracotta:
-        'bg-terracotta text-white hover:bg-[#C69362] border border-terracotta shadow-sm active:scale-[0.99]',
+        'bg-terracotta text-ivory hover:bg-brown-deep border border-terracotta shadow-xs active:scale-[0.99]',
       danger: 'bg-[#9E4747] text-white hover:bg-[#823838] border border-[#9E4747]',
     };
 
@@ -136,11 +136,11 @@ export function SectionHeading({
     >
       <div className={cn(align === 'center' ? 'max-w-2xl' : 'max-w-xl')}>
         {eyebrow && (
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-terracotta">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-brown-muted">
             {eyebrow}
           </p>
         )}
-        <h2 className="font-serif text-3xl font-medium text-brown sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
+        <h2 className="font-serif text-3xl font-normal tracking-[-0.015em] text-brown sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
           {title}
         </h2>
         {subtitle && (

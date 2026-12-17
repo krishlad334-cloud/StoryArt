@@ -5,13 +5,13 @@
 :root {
   --font-serif: 'Cormorant Garamond', Georgia, serif;
   --font-sans: 'Manrope', system-ui, -apple-system, sans-serif;
-  --bg-ivory: #f8f4ec;
-  --accent-terracotta: #d8a878;
-  --accent-sage: #a8b5a0;
-  --surface-champagne: #e8d8c5;
-  --text-brown: #675548;
+  --bg-ivory: #f7f2e7;
+  --accent-terracotta: #28594b;
+  --accent-sage: #8fa89b;
+  --surface-champagne: #ede5d4;
+  --text-brown: #183d34;
   --surface-white: #ffffff;
-  --border-warm: #e2d8c9;
+  --border-warm: #dbd2c1;
 }
 
 @layer base {
@@ -40,8 +40,8 @@
   }
 
   ::selection {
-    background-color: #d8a878;
-    color: #ffffff;
+    background-color: #183d34;
+    color: #f7f2e7;
   }
 }
 
@@ -59,7 +59,11 @@
 }
 
 .gallery-container {
-  @apply mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10;
+  @apply mx-auto w-full max-w-[1280px] px-4 sm:px-8 lg:px-12;
+}
+
+.editorial-dashed-divider {
+  border-top: 2px dashed #cfc5b4;
 }
 
 .safe-pb {

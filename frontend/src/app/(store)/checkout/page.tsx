@@ -151,7 +151,7 @@ function CheckoutContent() {
         email: guestEmail || user?.email,
         contact: shippingAddress.phone || user?.mobile,
       },
-      theme: { color: '#675548' },
+      theme: { color: '#183D34' },
       handler: async (response: {
         razorpay_order_id: string;
         razorpay_payment_id: string;

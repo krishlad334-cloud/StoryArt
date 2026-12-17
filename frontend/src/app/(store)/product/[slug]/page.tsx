@@ -390,7 +390,7 @@ export default function ProductDetailPage() {
             {product.productType === 'digital' && product.digitalAsset && (
               <div className="mt-6 rounded-[4px] border border-sage/60 bg-sage/15 p-4 text-xs text-brown">
                 <div className="flex items-center gap-2 font-semibold uppercase tracking-wider">
-                  <FileDown className="h-4 w-4 text-[#5C7A52]" />
+                  <FileDown className="h-4 w-4 text-terracotta" />
                   Digital Print Master Specifications
                 </div>
                 <dl className="mt-3 grid grid-cols-2 gap-y-2 gap-x-4">

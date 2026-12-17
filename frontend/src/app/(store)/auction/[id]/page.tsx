@@ -432,7 +432,7 @@ export default function AuctionDetailPage() {
 
             {isUserWinning && auction.status === 'live' && (
               <div className="mt-4 flex items-center gap-2 rounded-[3px] bg-sage/20 px-4 py-2.5 text-xs font-semibold text-brown">
-                <CheckCircle2 className="h-4 w-4 text-[#5C7A52]" />
+                <CheckCircle2 className="h-4 w-4 text-terracotta" />
                 You currently hold the highest bid on this artwork!
               </div>
             )}

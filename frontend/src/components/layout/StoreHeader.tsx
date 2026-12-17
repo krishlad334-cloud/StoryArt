@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowUpRight,
   Gavel,
   Heart,
   Menu,
@@ -52,9 +53,9 @@ export function StoreHeader({ announcementText }: { announcementText?: string })
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border/80 bg-ivory/95 backdrop-blur-md">
-      {/* 1. Announcement Bar */}
-      <div className="bg-brown px-3 py-1.5 text-center text-[10px] tracking-[0.1em] text-ivory sm:px-4 sm:py-2 sm:text-xs sm:tracking-[0.12em]">
+    <header className="sticky top-0 z-50 border-b border-border bg-ivory/95 backdrop-blur-md">
+      {/* 1. Calm Parchment Announcement Strip */}
+      <div className="border-b border-border/80 bg-champagne/65 px-3 py-1.5 text-center text-[10px] tracking-[0.12em] text-brown-muted sm:px-4 sm:py-2 sm:text-[11px]">
         <div className="gallery-container flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 sm:gap-x-3 sm:gap-y-1">
           <span>
             {announcementText ||
@@ -62,7 +63,7 @@ export function StoreHeader({ announcementText }: { announcementText?: string })
           </span>
           <Link
             href="/auction"
-            className="inline-flex items-center gap-1 font-semibold text-terracotta underline-offset-4 hover:underline"
+            className="inline-flex items-center gap-1 font-semibold text-brown underline underline-offset-4 hover:text-terracotta"
           >
             <Gavel className="h-3 w-3" />
             Live Auction Open
@@ -72,12 +73,12 @@ export function StoreHeader({ announcementText }: { announcementText?: string })
 
       {/* 2. Main Navigation */}
       <div className="gallery-container flex h-16 items-center justify-between gap-1.5 sm:h-20 sm:gap-4">
-        {/* Left: Mobile Menu Button + Logo */}
+        {/* Left: Mobile Menu Button + Calligraphic Brush Logo */}
         <div className="flex shrink-0 items-center gap-1 min-[360px]:gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/60 min-[360px]:h-10 min-[360px]:w-10 lg:hidden"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/70 min-[360px]:h-10 min-[360px]:w-10 lg:hidden"
             aria-label="Open navigation menu"
           >
             <Menu className="h-5 w-5" />
@@ -89,7 +90,7 @@ export function StoreHeader({ announcementText }: { announcementText?: string })
           </Link>
         </div>
 
-        {/* Center: Desktop Nav Links */}
+        {/* Center: Clean Editorial Nav Links */}
         <nav className="hidden items-center gap-5 lg:flex xl:gap-7" aria-label="Main navigation">
           {NAV_LINKS.map((link) => {
             const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
@@ -98,22 +99,22 @@ export function StoreHeader({ announcementText }: { announcementText?: string })
                 key={link.href}
                 href={link.href}
                 className={cn(
-                  'relative py-1 text-xs font-medium uppercase tracking-[0.14em] transition-colors',
-                  link.accent
-                    ? 'inline-flex items-center gap-1.5 text-brown hover:text-terracotta'
-                    : active
+                  'relative py-1 text-[13px] font-medium tracking-[0.02em] transition-colors',
+                  active
                     ? 'text-brown'
                     : 'text-brown-muted hover:text-brown'
                 )}
               >
-                {link.accent && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-terracotta animate-pulse" />
-                )}
-                {link.label}
+                <span className="inline-flex items-center gap-1.5">
+                  {link.accent && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-brown animate-pulse" />
+                  )}
+                  {link.label}
+                </span>
                 {active && (
                   <motion.span
                     layoutId="nav-underline"
-                    className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-terracotta"
+                    className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-brown"
                   />
                 )}
               </Link>
@@ -121,35 +122,25 @@ export function StoreHeader({ announcementText }: { announcementText?: string })
           })}
         </nav>
 
-        {/* Right: Utility Icons */}
-        <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
+        {/* Right: Utility Icons + Framed Editorial CTA */}
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
           <button
             type="button"
             onClick={() => setSearchOpen((v) => !v)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/50 sm:h-10 sm:w-10"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/60 sm:h-10 sm:w-10"
             aria-label="Search artworks"
           >
             <Search className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
           </button>
 
-          {isAdminUser && (
-            <Link
-              href="/admin/dashboard"
-              className="hidden items-center gap-1.5 rounded-[3px] border border-terracotta/50 bg-champagne/50 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-brown hover:bg-champagne md:inline-flex"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-terracotta" />
-              Admin
-            </Link>
-          )}
-
           <Link
             href={user ? '/account/wishlist' : '/login'}
-            className="relative inline-flex h-9 w-9 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/50 sm:h-10 sm:w-10"
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/60 sm:h-10 sm:w-10"
             aria-label="Wishlist"
           >
             <Heart className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
             {wishlistIds.length > 0 && (
-              <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-sage px-1 text-[10px] font-semibold text-white">
+              <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brown px-1 text-[10px] font-semibold text-ivory">
                 {wishlistIds.length}
               </span>
             )}
@@ -157,7 +148,7 @@ export function StoreHeader({ announcementText }: { announcementText?: string })
 
           <Link
             href={user ? '/account/profile' : '/login'}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/50 sm:h-10 sm:w-10"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/60 sm:h-10 sm:w-10"
             aria-label={user ? 'My Account' : 'Sign In'}
           >
             <UserIcon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
@@ -166,12 +157,30 @@ export function StoreHeader({ announcementText }: { announcementText?: string })
           <button
             type="button"
             onClick={() => setCartDrawerOpen(true)}
-            className="relative inline-flex h-9 items-center gap-1 rounded-[3px] px-1.5 text-brown hover:bg-champagne/50 sm:h-10 sm:gap-1.5 sm:px-2.5"
+            className="relative inline-flex h-9 items-center gap-1 rounded-[3px] px-1.5 text-brown hover:bg-champagne/60 sm:h-10 sm:gap-1.5 sm:px-2.5"
             aria-label="Shopping Bag"
           >
             <ShoppingBag className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
             <span className="text-xs font-semibold tabular-nums">{totalItems}</span>
           </button>
+
+          {isAdminUser ? (
+            <Link
+              href="/admin/dashboard"
+              className="ml-1.5 hidden items-center gap-1.5 rounded-[2px] border border-brown/40 px-3 py-1.5 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/60 md:inline-flex"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Admin
+            </Link>
+          ) : (
+            <Link
+              href="/customize"
+              className="ml-1.5 hidden items-center gap-1.5 rounded-[2px] border border-brown/40 px-3.5 py-2 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/60 xl:inline-flex"
+            >
+              Commission Frame
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
         </div>
       </div>
 

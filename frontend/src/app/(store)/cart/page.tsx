@@ -189,7 +189,7 @@ export default function CartPage() {
                   <dd className="tabular-nums text-brown">{formatINR(cart.pricing.subtotal)}</dd>
                 </div>
                 {cart.pricing.discountTotal > 0 && (
-                  <div className="flex justify-between text-[#5C7A52]">
+                  <div className="flex justify-between text-terracotta">
                     <dt>Discount</dt>
                     <dd className="tabular-nums">-{formatINR(cart.pricing.discountTotal)}</dd>
                   </div>

@@ -2,24 +2,25 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
+import { motion, useScroll, useSpring } from 'framer-motion';
 import {
+  ArrowDown,
   ArrowRight,
+  ArrowUpRight,
   Clock,
   FileDown,
   Frame,
   Gavel,
   ShoppingBag,
-  Sparkles,
 } from 'lucide-react';
 import { Badge, Button } from '@/components/ui/primitives';
 import { formatINR, resolveImageUrl } from '@/lib/utils';
 import { Auction, HomepageSection } from '@/types';
 
 const FRAME_SWATCHES = [
-  { name: 'White Oak', hex: '#C9A87C', mat: '#F6F1E6' },
-  { name: 'Walnut', hex: '#5B4031', mat: '#EFE7DA' },
-  { name: 'Champagne Brass', hex: '#D4B684', mat: '#FAF7F0' },
+  { name: 'White Oak', hex: '#C9A87C', mat: '#F7F2E7' },
+  { name: 'Walnut', hex: '#5B4031', mat: '#EDE5D4' },
+  { name: 'Champagne Brass', hex: '#B99B6B', mat: '#FBF9F4' },
 ];
 
 const MARQUEE_ITEMS = [
@@ -32,6 +33,14 @@ const MARQUEE_ITEMS = [
   'Insured Pan-India Art Delivery',
 ];
 
+const SECTION_ANCHORS = [
+  { href: '#featured-collections', label: 'Curated series' },
+  { href: '#bestsellers', label: 'Best-selling frames' },
+  { href: '#atelier-standards', label: 'The StoryArt craft' },
+  { href: '#live-auction', label: '7-day live auction' },
+  { href: '#collector-journal', label: 'Collector journal' },
+];
+
 function MiniAuctionCountdown({ endTime }: { endTime: string }) {
   const [label, setLabel] = useState('--d --h --m');
 
@@ -42,7 +51,9 @@ function MiniAuctionCountdown({ endTime }: { endTime: string }) {
       const h = Math.floor((diff / 3600000) % 24);
       const m = Math.floor((diff / 60000) % 60);
       const s = Math.floor((diff / 1000) % 60);
-      setLabel(`${d}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`);
+      setLabel(
+        `${d}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`
+      );
     };
     tick();
     const id = setInterval(tick, 1000);
@@ -59,7 +70,7 @@ export function ScrollProgressHairline() {
   return (
     <motion.div
       style={{ scaleX }}
-      className="fixed left-0 right-0 top-0 z-[60] h-[2.5px] origin-left bg-terracotta"
+      className="fixed left-0 right-0 top-0 z-[60] h-[2.5px] origin-left bg-brown"
       aria-hidden="true"
     />
   );
@@ -75,260 +86,189 @@ export function AnimatedHeroExhibition({
   heroParallaxRef: React.RefObject<HTMLImageElement | null>;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: stageRef,
-    offset: ['start start', 'end start'],
-  });
-
-  const floatingLeftY = useTransform(scrollYProgress, [0, 1], [0, -34]);
-  const floatingRightY = useTransform(scrollYProgress, [0, 1], [0, 26]);
-
   const [swatchIdx, setSwatchIdx] = useState(0);
   const activeSwatch = FRAME_SWATCHES[swatchIdx];
 
   const heroTitle = section.title || 'Every Frame Tells a Story';
-  const words = heroTitle.split(' ');
   const heroImg = section.content?.heroImage || '/images/hero-gallery.jpg';
 
   return (
     <div ref={stageRef}>
-      {/* Opening Animated Gallery Hero */}
-      <section className="relative overflow-hidden border-b border-border bg-ivory">
-        {/* Soft warm architectural ambient glow */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-champagne/50 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-20 -left-20 h-80 w-80 rounded-full bg-terracotta/15 blur-3xl"
-        />
+      {/* Editorial StoryArt Exhibition Hero */}
+      <section className="bg-ivory pt-8 pb-12 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-20">
+        <div className="gallery-container">
+          {/* Top Breadcrumb / Eyebrow */}
+          <motion.p
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45 }}
+            className="text-[11px] font-medium uppercase tracking-[0.2em] text-brown-muted"
+          >
+            {section.content?.eyebrow || 'Curated Gallery & Fine Framing Atelier'}
+          </motion.p>
 
-        <div className="gallery-container relative grid items-center gap-10 py-10 sm:py-16 lg:grid-cols-12 lg:gap-12 lg:py-20">
-          {/* Left Typography Choreography */}
-          <div className="lg:col-span-5">
+          {/* Editorial Italic Display Headline */}
+          <motion.h1
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-4 max-w-4xl font-serif text-4xl font-normal italic leading-[1.03] tracking-[-0.02em] text-brown sm:text-6xl lg:text-[68px]"
+          >
+            {heroTitle}
+          </motion.h1>
+
+          {/* Two-Column Gallery Composition */}
+          <div className="mt-8 grid items-start gap-8 sm:mt-10 lg:grid-cols-12 lg:gap-12">
+            {/* Left: Botanical-Green Matte Framed Exhibition Image */}
             <motion.div
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45 }}
-              className="inline-flex items-center gap-2 rounded-[2px] border border-terracotta/40 bg-white/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-terracotta"
+              transition={{ duration: 0.75, delay: 0.12 }}
+              className="lg:col-span-6"
             >
-              <Sparkles className="h-3 w-3" />
-              {section.content?.eyebrow || 'Curated Gallery & Framing Atelier'}
+              <div className="overflow-hidden rounded-[2px] border-y-[12px] border-brown bg-brown shadow-card">
+                <div className="aspect-[16/10] overflow-hidden bg-champagne/40">
+                  <img
+                    ref={heroParallaxRef}
+                    src={resolveImageUrl(heroImg)}
+                    alt={section.content?.heroCaption || 'StoryArt curated framed canvas gallery'}
+                    className="h-[106%] w-full -translate-y-[3%] object-cover transition-transform duration-700 hover:scale-[1.03]"
+                  />
+                </div>
+              </div>
+              <p className="mt-2.5 text-[11px] text-brown-muted">
+                {section.content?.heroCaption ||
+                  'Museum framing exhibition · Solid white oak, brushed brass, and archival linen canvas.'}
+              </p>
             </motion.div>
 
-            <h1 className="mt-5 font-serif text-4xl font-medium leading-[1.05] text-brown sm:text-5xl lg:text-6xl">
-              {words.map((word, idx) => (
-                <motion.span
-                  key={`${word}-${idx}`}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: 0.08 + idx * 0.07, ease: 'easeOut' }}
-                  className="mr-[0.24em] inline-block"
-                >
-                  {word}
-                </motion.span>
-              ))}
-            </h1>
-
+            {/* Right: Calm Editorial Copy + Deep Forest CTA */}
             <motion.div
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: 1 }}
-              transition={{ duration: 0.75, delay: 0.35, ease: 'easeOut' }}
-              className="mt-4 h-[2px] w-24 origin-left bg-terracotta"
-            />
-
-            <motion.p
-              initial={{ opacity: 0, y: 16 }}
+              initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.3 }}
-              className="mt-5 max-w-lg text-base leading-relaxed text-brown-muted sm:text-lg"
+              transition={{ duration: 0.75, delay: 0.22 }}
+              className="flex flex-col justify-center lg:col-span-6 lg:pl-4"
             >
-              {section.subtitle ||
-                'Museum-grade solid timber & champagne brass framing, original textured canvases, custom photo framing, and our weekly Seven Days Live Auction.'}
-            </motion.p>
+              <h2 className="font-serif text-3xl font-normal leading-[1.14] tracking-[-0.015em] text-brown sm:text-4xl lg:text-[42px]">
+                Artworks framed with enduring stillness.
+              </h2>
 
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.4 }}
-              className="mt-8 flex flex-wrap items-center gap-3.5"
-            >
-              <Link href={section.content?.primaryCtaLink || '/shop'}>
-                <Button size="lg">
-                  {section.content?.primaryCtaLabel || 'Shop Now'}{' '}
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link href={section.content?.secondaryCtaLink || '/collections'}>
-                <Button variant="outline" size="lg">
-                  {section.content?.secondaryCtaLabel || 'Explore Collections'}
-                </Button>
-              </Link>
-              <Link href="/auction">
-                <Button variant="secondary" size="lg">
-                  <Gavel className="h-4 w-4 text-terracotta" />
-                  Live Auction
-                </Button>
-              </Link>
-            </motion.div>
+              <p className="mt-4 text-sm leading-relaxed text-brown-muted sm:text-base">
+                {section.subtitle ||
+                  'Hand-crafted timber and champagne brass framing, original textured impasto canvases, custom portrait framing in our interactive 2D atelier, and curated collector editions.'}
+              </p>
 
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.6, delay: 0.55 }}
-              className="mt-10 grid grid-cols-3 gap-4 border-t border-border pt-6 text-xs text-brown-muted"
-            >
-              <div>
-                <div className="font-serif text-lg font-semibold text-brown">100% Archival</div>
-                <p className="mt-0.5">Acid-free cotton mats</p>
-              </div>
-              <div>
-                <div className="font-serif text-lg font-semibold text-brown">Pan-India</div>
-                <p className="mt-0.5">Insured crated courier</p>
-              </div>
-              <div>
-                <div className="font-serif text-lg font-semibold text-brown">Live 7-Day</div>
-                <p className="mt-0.5">Real-time bidding</p>
-              </div>
-            </motion.div>
-          </div>
+              <p className="mt-3 text-sm leading-relaxed text-brown-muted">
+                Every piece arrives museum-mounted on acid-free cotton mat board with insured
+                pan-India courier delivery — alongside instant high-resolution digital print
+                editions and weekly Seven Days Live Auctions.
+              </p>
 
-          {/* Right Layered Gallery Frame Stage */}
-          <div className="relative lg:col-span-7">
-            <motion.div
-              initial={{ opacity: 0, clipPath: 'inset(6% 0% 6% 0%)' }}
-              animate={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0%)' }}
-              transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-              className="relative aspect-[16/10] overflow-hidden rounded-[4px] border border-border bg-champagne/40 shadow-elevated"
-            >
-              <img
-                ref={heroParallaxRef}
-                src={resolveImageUrl(heroImg)}
-                alt={section.content?.heroCaption || 'STORY ART curated framed canvas diptych'}
-                className="h-[108%] w-full -translate-y-[4%] object-cover"
-              />
-              <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2 rounded-[3px] border border-white/60 bg-ivory/95 px-4 py-2.5 backdrop-blur-sm xl:left-44">
-                <span className="text-xs font-medium text-brown">
-                  {section.content?.heroCaption ||
-                    'Atelier Diptych in Natural White Oak & Brushed Brass'}
-                </span>
+              <div className="mt-7 flex flex-wrap items-center gap-4">
+                <Link href={section.content?.primaryCtaLink || '/shop'}>
+                  <Button size="lg">
+                    {section.content?.primaryCtaLabel || 'Explore the Collection'}
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+                <Link href={section.content?.secondaryCtaLink || '/collections'}>
+                  <Button variant="outline" size="lg">
+                    {section.content?.secondaryCtaLabel || 'View Collections'}
+                  </Button>
+                </Link>
+              </div>
+
+              <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-4 text-xs">
                 <Link
-                  href="/shop"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-terracotta hover:underline"
+                  href="/customize"
+                  className="inline-flex items-center gap-1.5 font-medium text-brown underline underline-offset-4 hover:text-terracotta"
                 >
-                  View Series <ArrowRight className="h-3 w-3" />
+                  Commission a bespoke frame
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+                <Link
+                  href="/auction"
+                  className="inline-flex items-center gap-1.5 font-medium text-brown underline underline-offset-4 hover:text-terracotta"
+                >
+                  Enter 7-Day Live Auction
+                  <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
             </motion.div>
-
-            {/* Floating Artwork Accent Cards (Desktop) */}
-            <motion.div
-              style={{ y: floatingLeftY }}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.7, delay: 0.45 }}
-              className="hidden xl:block"
-            >
-              <Link
-                href="/product/terracotta-horizon-impasto-canvas"
-                className="absolute -bottom-6 -left-6 w-44 overflow-hidden rounded-[4px] border border-border bg-white p-2 shadow-elevated transition-transform hover:-translate-y-1"
-              >
-                <img
-                  src="/images/impasto-terracotta-oak.jpg"
-                  alt="Terracotta Horizon Impasto"
-                  className="aspect-square w-full rounded-[2px] object-cover"
-                />
-                <div className="pt-2 text-[11px]">
-                  <div className="truncate font-serif font-semibold text-brown">
-                    Terracotta Horizon
-                  </div>
-                  <div className="text-brown-muted">Solid White Oak</div>
-                </div>
-              </Link>
-            </motion.div>
-
-            <motion.div
-              style={{ y: floatingRightY }}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.7, delay: 0.55 }}
-              className="hidden xl:block"
-            >
-              <Link
-                href="/product/olive-sage-botanical-giclee-print"
-                className="absolute -right-5 -top-6 w-40 overflow-hidden rounded-[4px] border border-border bg-white p-2 shadow-elevated transition-transform hover:-translate-y-1"
-              >
-                <img
-                  src="/images/botanical-sage-brass.jpg"
-                  alt="Olive & Sage Botanical"
-                  className="aspect-square w-full rounded-[2px] object-cover"
-                />
-                <div className="pt-2 text-[11px]">
-                  <div className="truncate font-serif font-semibold text-brown">
-                    Botanical Giclée
-                  </div>
-                  <div className="text-brown-muted">Champagne Brass</div>
-                </div>
-              </Link>
-            </motion.div>
           </div>
+
+          {/* Centered Section Jump Navigation Strip */}
+          <nav
+            aria-label="Homepage sections"
+            className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-2.5 border-y border-border py-3.5 text-xs font-medium text-brown sm:mt-16"
+          >
+            {SECTION_ANCHORS.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="inline-flex items-center gap-1.5 text-brown-muted transition-colors hover:text-brown"
+              >
+                <span>{item.label}</span>
+                <ArrowDown className="h-3 w-3 text-brown-soft" />
+              </a>
+            ))}
+          </nav>
         </div>
       </section>
 
-      {/* Smooth Continuous Craftsmanship Exhibition Ribbon */}
-      <div className="overflow-hidden border-b border-border bg-champagne/45 py-3">
+      {/* Subtle Parchment Exhibition Ribbon */}
+      <div className="overflow-hidden border-y border-border bg-champagne/60 py-2.5">
         <motion.div
           animate={{ x: ['0%', '-50%'] }}
-          transition={{ duration: 32, repeat: Infinity, ease: 'linear' }}
-          className="flex w-max items-center gap-8 whitespace-nowrap text-xs font-medium uppercase tracking-[0.22em] text-brown"
+          transition={{ duration: 34, repeat: Infinity, ease: 'linear' }}
+          className="flex w-max items-center gap-8 whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.22em] text-brown-muted"
         >
           {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((label, idx) => (
             <span key={idx} className="inline-flex items-center gap-8">
               <span>{label}</span>
-              <span className="h-1.5 w-1.5 rounded-full bg-terracotta" />
+              <span className="h-1 w-1 rounded-full bg-brown/50" />
             </span>
           ))}
         </motion.div>
       </div>
 
-      {/* Interactive "Run Every Experience" 4-Pillar Deck */}
-      <section className="border-b border-border bg-white/75 py-14 sm:py-16">
+      {/* Interactive "Explore & Launch Every Atelier Studio" 4-Pillar Deck */}
+      <section className="border-b border-border bg-champagne/45 py-14 sm:py-16">
         <div className="gallery-container">
           <div className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-terracotta">
-                Interactive Gallery Experiences
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-brown-muted">
+                Atelier Modules
               </p>
-              <h2 className="mt-1.5 font-serif text-3xl font-medium text-brown sm:text-4xl">
+              <h2 className="mt-1.5 font-serif text-3xl font-normal text-brown sm:text-4xl">
                 Explore &amp; Launch Every Atelier Studio
               </h2>
             </div>
-            <p className="max-w-md text-xs text-brown-muted sm:text-sm">
-              Try our live frame tone preview, step into the Seven Days Live Auction, browse physical
-              works, or download instant print masters.
+            <p className="max-w-md text-xs leading-relaxed text-brown-muted sm:text-sm">
+              Preview museum molding finishes live, step into the Seven Days Live Auction, browse
+              framed works, or download 300 DPI print masters.
             </p>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {/* Card 1: Curated Gallery Shop */}
             <motion.div
-              whileHover={{ y: -5 }}
+              whileHover={{ y: -4 }}
               transition={{ duration: 0.2 }}
-              className="flex flex-col justify-between rounded-[4px] border border-border bg-white p-5 shadow-card"
+              className="flex flex-col justify-between rounded-[3px] border border-border bg-[#FBF9F4] p-5 shadow-card"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-[3px] bg-ivory text-terracotta">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-[2px] bg-champagne/70 text-brown">
                     <ShoppingBag className="h-5 w-5" />
                   </span>
                   <Badge variant="champagne">Physical &amp; Framed</Badge>
                 </div>
-                <h3 className="mt-4 font-serif text-2xl font-medium text-brown">
+                <h3 className="mt-4 font-serif text-2xl font-normal text-brown">
                   Curated Gallery Shop
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed text-brown-muted">
-                  Filter wall art, oak &amp; walnut frames, champagne metal profiles, acrylic floats,
+                  Filter wall art, oak &amp; walnut frames, brushed metal profiles, acrylic floats,
                   and tactile canvases.
                 </p>
               </div>
@@ -341,23 +281,23 @@ export function AnimatedHeroExhibition({
 
             {/* Card 2: Interactive Custom Frame Preview */}
             <motion.div
-              whileHover={{ y: -5 }}
+              whileHover={{ y: -4 }}
               transition={{ duration: 0.2 }}
-              className="flex flex-col justify-between rounded-[4px] border border-border bg-white p-5 shadow-card"
+              className="flex flex-col justify-between rounded-[3px] border border-border bg-[#FBF9F4] p-5 shadow-card"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-[3px] bg-ivory text-terracotta">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-[2px] bg-champagne/70 text-brown">
                     <Frame className="h-5 w-5" />
                   </span>
                   <Badge variant="terracotta">Interactive 2D</Badge>
                 </div>
-                <h3 className="mt-4 font-serif text-2xl font-medium text-brown">
+                <h3 className="mt-4 font-serif text-2xl font-normal text-brown">
                   Custom Frame Builder
                 </h3>
 
                 {/* Live Interactive Mini Frame Swatch Switcher */}
-                <div className="mt-3 flex items-center gap-3 rounded-[3px] bg-ivory p-2.5">
+                <div className="mt-3 flex items-center gap-3 rounded-[2px] border border-border/60 bg-ivory p-2.5">
                   <div
                     style={{
                       borderColor: activeSwatch.hex,
@@ -385,7 +325,7 @@ export function AnimatedHeroExhibition({
                           style={{ backgroundColor: sw.hex }}
                           className={`h-5 w-5 rounded-full border transition-transform ${
                             swatchIdx === idx
-                              ? 'scale-110 border-brown ring-2 ring-terracotta/50'
+                              ? 'scale-110 border-brown ring-2 ring-brown/30'
                               : 'border-black/15 opacity-80'
                           }`}
                         />
@@ -403,21 +343,21 @@ export function AnimatedHeroExhibition({
 
             {/* Card 3: Seven Days Live Auction */}
             <motion.div
-              whileHover={{ y: -5 }}
+              whileHover={{ y: -4 }}
               transition={{ duration: 0.2 }}
-              className="flex flex-col justify-between rounded-[4px] border border-terracotta/60 bg-ivory/70 p-5 shadow-card"
+              className="flex flex-col justify-between rounded-[3px] border border-brown/35 bg-white p-5 shadow-card"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-[3px] bg-white text-terracotta">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-[2px] bg-brown text-ivory">
                     <Gavel className="h-5 w-5" />
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-[2px] bg-terracotta px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
-                    <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
+                  <span className="inline-flex items-center gap-1.5 rounded-[2px] bg-brown px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ivory">
+                    <span className="h-1.5 w-1.5 rounded-full bg-ivory animate-ping" />
                     Live 7-Day
                   </span>
                 </div>
-                <h3 className="mt-4 font-serif text-2xl font-medium text-brown">
+                <h3 className="mt-4 font-serif text-2xl font-normal text-brown">
                   Live Art Auction
                 </h3>
                 {liveAuction ? (
@@ -434,7 +374,7 @@ export function AnimatedHeroExhibition({
                       </strong>
                     </p>
                     <div className="flex items-center gap-1.5 pt-0.5">
-                      <Clock className="h-3.5 w-3.5 text-terracotta" />
+                      <Clock className="h-3.5 w-3.5 text-brown" />
                       <MiniAuctionCountdown endTime={liveAuction.endTime} />
                     </div>
                   </div>
@@ -448,7 +388,7 @@ export function AnimatedHeroExhibition({
                 href={liveAuction ? `/auction/${liveAuction._id}` : '/auction'}
                 className="mt-5 block"
               >
-                <Button variant="terracotta" size="sm" className="w-full">
+                <Button size="sm" className="w-full">
                   Enter Bidding Room <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
               </Link>
@@ -456,18 +396,18 @@ export function AnimatedHeroExhibition({
 
             {/* Card 4: Instant Digital Masters */}
             <motion.div
-              whileHover={{ y: -5 }}
+              whileHover={{ y: -4 }}
               transition={{ duration: 0.2 }}
-              className="flex flex-col justify-between rounded-[4px] border border-border bg-white p-5 shadow-card"
+              className="flex flex-col justify-between rounded-[3px] border border-border bg-[#FBF9F4] p-5 shadow-card"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-[3px] bg-ivory text-[#5C7A52]">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-[2px] bg-champagne/70 text-brown">
                     <FileDown className="h-5 w-5" />
                   </span>
                   <Badge variant="sage">Instant 300 DPI</Badge>
                 </div>
-                <h3 className="mt-4 font-serif text-2xl font-medium text-brown">
+                <h3 className="mt-4 font-serif text-2xl font-normal text-brown">
                   Digital Art Templates
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed text-brown-muted">

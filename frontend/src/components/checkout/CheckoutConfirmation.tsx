@@ -28,7 +28,7 @@ export function CheckoutConfirmation({ order, gatewayPendingConfig }: Props) {
           </div>
         ) : (
           <div className="text-center">
-            <CheckCircle2 className="mx-auto h-12 w-12 text-[#5C7A52]" />
+            <CheckCircle2 className="mx-auto h-12 w-12 text-terracotta" />
             <p className="mt-3 text-xs font-semibold uppercase tracking-[0.25em] text-terracotta">
               Order Confirmed
             </p>
