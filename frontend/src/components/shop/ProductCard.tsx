@@ -20,6 +20,8 @@ export function ProductCard({ product }: { product: Product }) {
   const primaryImage = product.images[0]?.url;
   const activePrice = product.discountPrice ?? product.basePrice;
   const hasDiscount = Boolean(product.discountPrice && product.discountPrice < product.basePrice);
+  const cardBadgeClass =
+    'px-1.5 py-0.5 text-[8.5px] leading-tight tracking-normal sm:px-2.5 sm:text-[10.5px] sm:tracking-wider';
 
   const defaultVariant = product.variants[0];
   const totalAvailable =
@@ -57,15 +59,27 @@ export function ProductCard({ product }: { product: Product }) {
         </Link>
 
         {/* Badges */}
-        <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
-          {product.isLimitedEdition && <Badge variant="default">Limited Edition</Badge>}
+        <div className="pointer-events-none absolute left-2 right-11 top-2 flex flex-wrap gap-1 sm:left-3 sm:right-14 sm:top-3 sm:gap-1.5">
+          {product.isLimitedEdition && (
+            <Badge variant="default" className={cardBadgeClass}>
+              Limited Edition
+            </Badge>
+          )}
           {product.isBestseller && !product.isLimitedEdition && (
-            <Badge variant="terracotta">Bestseller</Badge>
+            <Badge variant="terracotta" className={cardBadgeClass}>
+              Bestseller
+            </Badge>
           )}
           {product.isNewArrival && !product.isBestseller && !product.isLimitedEdition && (
-            <Badge variant="sage">New</Badge>
+            <Badge variant="sage" className={cn('bg-ivory/95', cardBadgeClass)}>
+              New
+            </Badge>
           )}
-          {product.productType === 'digital' && <Badge variant="champagne">Digital Print</Badge>}
+          {product.productType === 'digital' && (
+            <Badge variant="champagne" className={cardBadgeClass}>
+              Digital Print
+            </Badge>
+          )}
         </div>
 
         {/* Wishlist Heart */}
@@ -74,7 +88,7 @@ export function ProductCard({ product }: { product: Product }) {
           whileTap={{ scale: 0.82 }}
           onClick={() => void toggleWishlist(product._id)}
           aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-white/90 text-brown backdrop-blur-xs transition-colors hover:bg-white"
+          className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full border border-border/70 bg-white/95 text-brown backdrop-blur-xs transition-colors hover:bg-white sm:right-3 sm:top-3 sm:h-9 sm:w-9"
         >
           <Heart
             className={cn(
