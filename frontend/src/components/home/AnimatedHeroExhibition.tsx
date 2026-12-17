@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'framer-motion';
-import { ArrowDown, ArrowRight, KeyRound } from 'lucide-react';
+import { ArrowRight, KeyRound } from 'lucide-react';
 import { resolveImageUrl } from '@/lib/utils';
 import { HomepageSection } from '@/types';
 
@@ -215,17 +215,9 @@ export function AnimatedHeroExhibition({
           </motion.p>
         </div>
 
-        {/* Minimalist Bottom Anchor & Live Slide Artwork Attribution */}
-        <div className="flex flex-wrap items-end justify-between gap-4 pt-6">
-          <a
-            href="#featured-collections"
-            className="inline-flex items-center gap-2 text-xs font-normal tracking-wide text-[#D5DFDA] transition-colors hover:text-white"
-          >
-            <ArrowDown className="h-3.5 w-3.5" />
-            <span>Follow your curiosity into the gallery</span>
-          </a>
-
-          <div className="ml-auto text-right">
+        {/* Minimalist Live Slide Artwork Attribution */}
+        <div className="flex flex-wrap items-end justify-end gap-4 pt-6">
+          <div className="text-right">
             <AnimatePresence mode="wait">
               <motion.div
                 key={currentSlide.src}
