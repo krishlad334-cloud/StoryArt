@@ -244,7 +244,7 @@ export default function CustomFrameBuilderPage() {
                   boxShadow:
                     '0 24px 48px -12px rgba(67, 52, 40, 0.35), inset 0 2px 6px rgba(0,0,0,0.18)',
                 }}
-                className={`relative w-full max-w-[260px] border-solid transition-all duration-300 sm:max-w-[340px] ${activeSizeObj.ratio}`}
+                className={`relative w-[min(78vw,340px)] max-w-none border-solid transition-all duration-300 ${activeSizeObj.ratio}`}
               >
                 {/* Inner Mat Board */}
                 <div
@@ -254,7 +254,7 @@ export default function CustomFrameBuilderPage() {
                     <img
                       src={resolveImageUrl(uploadedImageUrl)}
                       alt="Custom Frame Artwork Preview"
-                      className="h-full w-full object-cover"
+                      className="h-full w-full bg-white object-contain"
                     />
                   </div>
                 </div>
