@@ -10,6 +10,7 @@ export interface IRefreshTokenEntry {
 
 export interface IUser extends Document {
   name: string;
+  username?: string;
   email: string;
   mobile: string;
   passwordHash: string;
@@ -40,6 +41,16 @@ const refreshTokenSchema = new Schema<IRefreshTokenEntry>(
 const userSchema = new Schema<IUser>(
   {
     name: { type: String, required: true, trim: true, maxlength: 100 },
+    username: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      minlength: 3,
+      maxlength: 32,
+      match: /^[a-z0-9._-]+$/,
+      unique: true,
+      sparse: true,
+    },
     email: {
       type: String,
       required: true,

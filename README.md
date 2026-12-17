@@ -82,6 +82,9 @@ Create or reset a Super Admin account explicitly:
 ```bash
 npm --prefix backend run create-admin
 ```
+Set `ADMIN_EMAIL`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD` in the environment before running the command. The password must be 8–128 characters; it is hashed before storage, and existing refresh sessions are revoked.
+
+Admins can sign in with their username or email address. Collector accounts continue to use email.
 
 ### Demo Accounts (from `npm run seed`)
 - **Super Admin**: `admin@storyart.gallery` / `StoryArtAdmin!2026`
@@ -98,6 +101,8 @@ npm run dev
 npm run dev:backend
 npm run dev:frontend
 ```
+- Use `npm run dev:local` instead to point the backend at local MongoDB without changing `backend/.env`.
+- Set `LOCAL_MONGODB_URI` to override the default local MongoDB URI.
 - Frontend: `http://localhost:3000`
 - Backend API: `http://localhost:5000/api/v1/health`
 

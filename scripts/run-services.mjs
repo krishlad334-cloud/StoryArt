@@ -1,7 +1,9 @@
 import { execSync, spawn } from 'node:child_process';
 import path from 'node:path';
 
-const mode = process.argv[2] === 'start' ? 'start' : 'dev';
+const requestedMode = process.argv[2] || 'dev';
+const mode = requestedMode === 'start' ? 'start' : 'dev';
+const useLocalDatabase = requestedMode === 'dev-local';
 const isWin = process.platform === 'win32';
 const rootDir = path.resolve(import.meta.dirname, '..');
 
@@ -13,11 +15,17 @@ const services = [
 const children = services.map((svc) => {
   const cmd = isWin ? 'cmd.exe' : 'npm';
   const args = isWin ? ['/d', '/s', '/c', `npm run ${mode}`] : ['run', mode];
+  const childEnv = { ...process.env };
+  if (svc.name === 'backend' && useLocalDatabase) {
+    childEnv.MONGODB_URI =
+      process.env.LOCAL_MONGODB_URI || 'mongodb://127.0.0.1:27017/story_art';
+  }
 
   const child = spawn(cmd, args, {
     cwd: svc.cwd,
     stdio: ['inherit', 'pipe', 'pipe'],
     windowsHide: true,
+    env: childEnv,
   });
 
   const pipeLines = (stream, isErr) => {

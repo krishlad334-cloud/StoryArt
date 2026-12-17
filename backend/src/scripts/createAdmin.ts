@@ -5,36 +5,56 @@ import { User } from '../models/User';
 
 const createAdmin = async () => {
   const email = (process.env.ADMIN_EMAIL || 'admin@storyart.gallery').toLowerCase().trim();
-  const password = process.env.ADMIN_PASSWORD || 'StoryArtAdmin!2026';
+  const username = (process.env.ADMIN_USERNAME || '').toLowerCase().trim();
+  const password = process.env.ADMIN_PASSWORD;
   const name = process.env.ADMIN_NAME || 'Story Art Curator';
   const mobile = process.env.ADMIN_MOBILE || '+91 98200 11223';
 
-  await connectDatabase();
-
-  const existing = await User.findOne({ email });
-  const passwordHash = await bcrypt.hash(password, env.bcryptRounds);
-
-  if (existing) {
-    existing.role = 'super_admin';
-    existing.passwordHash = passwordHash;
-    existing.emailVerified = true;
-    existing.accountStatus = 'active';
-    await existing.save();
-    console.log(`Updated existing Super Admin account: ${email}`);
-  } else {
-    await User.create({
-      name,
-      email,
-      mobile,
-      passwordHash,
-      role: 'super_admin',
-      emailVerified: true,
-      accountStatus: 'active',
-    });
-    console.log(`Created new Super Admin account: ${email}`);
+  if (!username) {
+    throw new Error('ADMIN_USERNAME must be set');
+  }
+  if (!password || password.length < 8 || password.length > 128) {
+    throw new Error('ADMIN_PASSWORD must be between 8 and 128 characters');
   }
 
-  await disconnectDatabase();
+  await connectDatabase();
+
+  try {
+    await User.init();
+    const existing = await User.findOne({ email });
+    const usernameOwner = await User.findOne({ username });
+    if (usernameOwner && String(usernameOwner._id) !== String(existing?._id)) {
+      throw new Error('ADMIN_USERNAME is already assigned to another account');
+    }
+
+    const passwordHash = await bcrypt.hash(password, env.bcryptRounds);
+
+    if (existing) {
+      existing.name = name;
+      existing.username = username;
+      existing.role = 'super_admin';
+      existing.passwordHash = passwordHash;
+      existing.emailVerified = true;
+      existing.accountStatus = 'active';
+      existing.refreshTokens = [];
+      await existing.save();
+      console.log(`Updated existing Super Admin account: ${email}`);
+    } else {
+      await User.create({
+        name,
+        username,
+        email,
+        mobile,
+        passwordHash,
+        role: 'super_admin',
+        emailVerified: true,
+        accountStatus: 'active',
+      });
+      console.log(`Created new Super Admin account: ${email}`);
+    }
+  } finally {
+    await disconnectDatabase();
+  }
 };
 
 createAdmin().catch((err) => {

@@ -5,6 +5,7 @@
   "description": "STORY ART — Every Frame Tells a Story. Full-stack E-commerce and Seven Days Live Art Auction Platform.",
   "scripts": {
     "dev": "node scripts/run-services.mjs dev",
+    "dev:local": "node scripts/run-services.mjs dev-local",
     "start": "node scripts/run-services.mjs start",
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",

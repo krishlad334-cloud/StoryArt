@@ -122,8 +122,11 @@ router.post(
   authRateLimiter,
   validateRequest({ body: loginSchema }),
   asyncHandler(async (req, res) => {
-    const { email, password } = req.body;
-    const user = await User.findOne({ email });
+    const { loginId, email, password } = req.body;
+    const identifier = loginId || email;
+    const user = identifier.includes('@')
+      ? await User.findOne({ email: identifier })
+      : await User.findOne({ username: identifier });
 
     if (!user) {
       throw new AppError('Invalid email or password', 401, 'INVALID_CREDENTIALS');

@@ -15,7 +15,7 @@ function LoginForm() {
   const redirect = searchParams.get('redirect') || '';
   const verifyToken = searchParams.get('verify') || '';
 
-  const [email, setEmail] = useState('');
+  const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -43,7 +43,7 @@ function LoginForm() {
     try {
       const res = await apiFetch<{ user: User; accessToken?: string }>('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ loginId, password }),
       });
 
       if (res.data.accessToken) {
@@ -87,13 +87,14 @@ function LoginForm() {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-brown">Email Address</label>
+            <label className="mb-1 block text-xs font-medium text-brown">Email or Login ID</label>
             <Input
-              type="email"
+              type="text"
               required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="collector@storyart.gallery"
+              autoComplete="username"
+              value={loginId}
+              onChange={(e) => setLoginId(e.target.value)}
+              placeholder="collector@storyart.gallery or admin ID"
             />
           </div>
 

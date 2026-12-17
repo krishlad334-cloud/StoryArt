@@ -71,6 +71,17 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(col2.status).toBe(200);
     secondCustomerCookie = col2.headers['set-cookie'] as unknown as string[];
 
+    const { User } = await import('../src/models/User');
+    await User.updateOne(
+      { email: 'admin@storyart.gallery' },
+      { $set: { username: 'user' } }
+    );
+    const adminByLoginId = await request(app).post('/api/v1/auth/login').send({
+      loginId: 'USER',
+      password: 'StoryArtAdmin!2026',
+    });
+    expect(adminByLoginId.status).toBe(200);
+
     const admin = await request(app).post('/api/v1/auth/login').send({
       email: 'admin@storyart.gallery',
       password: 'StoryArtAdmin!2026',

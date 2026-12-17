@@ -8,8 +8,12 @@ export const registerSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  email: z.string().trim().email().toLowerCase(),
+  loginId: z.string().trim().min(1).max(254).toLowerCase().optional(),
+  email: z.string().trim().email().toLowerCase().optional(),
   password: z.string().min(1),
+}).refine((data) => Boolean(data.loginId || data.email), {
+  path: ['loginId'],
+  message: 'A login ID or email address is required',
 });
 
 export const forgotSchema = z.object({
