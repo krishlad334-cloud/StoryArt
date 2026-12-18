@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatINR } from '@/lib/utils';
+import { formatDate, formatINR } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 
 interface CouponRow {
@@ -153,7 +153,7 @@ export default function AdminCouponsPage() {
                 </td>
                 <td className="px-4 py-3">{formatINR(c.minCartValue)}</td>
                 <td className="px-4 py-3">{c.usedCount}</td>
-                <td className="px-4 py-3">{new Date(c.expiryDate).toLocaleDateString('en-IN')}</td>
+                <td className="px-4 py-3">{formatDate(c.expiryDate)}</td>
                 <td className="px-4 py-3">
                   <Badge variant={c.isActive ? 'sage' : 'champagne'}>
                     {c.isActive ? 'Active' : 'Inactive'}

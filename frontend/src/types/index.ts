@@ -147,10 +147,25 @@ export interface CartSummary {
   };
 }
 
+export interface AuctionCanvasProduct {
+  _id: string;
+  title: string;
+  slug: string;
+  description?: string;
+  sku?: string;
+  basePrice: number;
+  images: Array<{ url: string; alt?: string; isPrimary?: boolean }>;
+  availableSizes: string[];
+  materials: string[];
+  isLimitedEdition?: boolean;
+  editionInfo?: string;
+}
+
 export interface Auction {
   _id: string;
   title: string;
   slug: string;
+  product?: AuctionCanvasProduct | string | null;
   description: string;
   artworkDetails: {
     artist: string;
@@ -165,6 +180,7 @@ export interface Auction {
   startingBid: number;
   currentHighestBid: number;
   currentHighestBidder?: { _id: string; name: string } | string | null;
+  reservePrice?: number | null;
   minimumIncrement: number;
   minimumNextBid: number;
   startTime: string;

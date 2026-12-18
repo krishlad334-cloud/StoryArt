@@ -1,6 +1,6 @@
 # STORY ART — Every Frame Tells a Story
 
-A full-stack E-commerce and Seven Days Live Art Auction platform built with **Next.js (App Router + TypeScript)**, **Node.js + Express.js (TypeScript)**, **MongoDB Atlas + Mongoose**, **Socket.IO**, **BullMQ + Redis**, **Razorpay**, **Shiprocket**, and **Cloudinary**.
+A full-stack E-commerce and canvas auction platform built with **Next.js (App Router + TypeScript)**, **Node.js + Express.js (TypeScript)**, **MongoDB Atlas + Mongoose**, **Socket.IO**, **BullMQ + Redis**, **Razorpay**, **Shiprocket**, and **Cloudinary**.
 
 ---
 
@@ -86,6 +86,9 @@ Set `ADMIN_EMAIL`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD` in the environment bef
 
 Admins can sign in with their username or email address. Collector accounts continue to use email.
 
+### Canvas Auctions
+In Admin → Canvas Auctions, select a published physical canvas product to create a lot. The auction uses the product's catalog image gallery and links back to the product; set the opening bid, optional reserve, minimum increment, start time, and duration (1–30 days). The end time is calculated from the start time and duration, and live or scheduled lots appear on the storefront homepage and auction pages.
+
 ### Local Demo Accounts (from `npm run seed` — never use in production)
 - **Super Admin**: `admin@storyart.gallery` / `StoryArtAdmin!2026`
 - **Product Manager**: `curator@storyart.gallery` / `StoryArtAdmin!2026`
@@ -135,6 +138,10 @@ Run Playwright E2E & responsive checks (320px–1920px):
 ```bash
 npm --prefix frontend run test:e2e
 ```
+
+The COD checkout E2E test creates an order and is skipped by default. Set
+`E2E_ALLOW_ORDER_MUTATIONS=true` only when the backend points to an isolated test database.
+Set `E2E_ADMIN_LOGIN_ID` and `E2E_ADMIN_PASSWORD` for the admin browser test account.
 
 ---
 

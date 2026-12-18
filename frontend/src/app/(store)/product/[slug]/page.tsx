@@ -19,7 +19,13 @@ import {
 import { ProductCard } from '@/components/shop/ProductCard';
 import { Badge, Button, Input, Skeleton, Textarea } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatBytes, formatINR, getCanvasArtworkImageUrl, resolveImageUrl } from '@/lib/utils';
+import {
+  formatBytes,
+  formatDate,
+  formatINR,
+  getCanvasArtworkImageUrl,
+  resolveImageUrl,
+} from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { OrderRecord, Product } from '@/types';
 
@@ -621,7 +627,7 @@ export default function ProductDetailPage() {
                     <p className="mt-1 text-sm text-brown-muted">{rev.comment}</p>
                     <p className="mt-3 text-xs text-brown-soft">
                       {rev.user?.name || 'Collector'} ·{' '}
-                      {new Date(rev.createdAt).toLocaleDateString('en-IN')}
+                      {formatDate(rev.createdAt)}
                     </p>
                   </div>
                 ))

@@ -42,7 +42,7 @@ const ADMIN_NAV = [
   { href: '/admin/orders', label: 'Orders', icon: Package, perm: 'orders:read' },
   { href: '/admin/payments', label: 'Payments', icon: CreditCard, perm: 'payments:read' },
   { href: '/admin/shipping', label: 'Shipping', icon: Truck, perm: 'shipping:read' },
-  { href: '/admin/auctions', label: '7-Day Auctions', icon: Gavel, perm: 'auctions:read' },
+  { href: '/admin/auctions', label: 'Canvas Auctions', icon: Gavel, perm: 'auctions:read' },
   { href: '/admin/customers', label: 'Customers', icon: Users, perm: 'customers:read' },
   { href: '/admin/coupons', label: 'Coupons', icon: TicketPercent, perm: 'coupons:read' },
   { href: '/admin/reviews', label: 'Reviews', icon: MessageSquareQuote, perm: 'reviews:read' },

@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation';
 import { CheckCircle2, Truck } from 'lucide-react';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatStatusLabel } from '@/lib/utils';
+import { formatDate, formatDateTime, formatStatusLabel } from '@/lib/utils';
 
 const STAGES = [
   'order_placed',
@@ -82,7 +82,7 @@ export default function OrderTrackingDetailPage() {
             </p>
             <h1 className="mt-1 font-serif text-3xl font-medium text-brown">{data.orderNumber}</h1>
             <p className="mt-1 text-xs text-brown-muted">
-              Placed on {new Date(data.orderDate).toLocaleString('en-IN')}
+              Placed on {formatDateTime(data.orderDate)}
             </p>
           </div>
           <Badge variant="terracotta">{formatStatusLabel(data.fulfillmentStatus)}</Badge>
@@ -128,7 +128,7 @@ export default function OrderTrackingDetailPage() {
               {data.shipment.estimatedDelivery && (
                 <span className="text-xs text-brown-muted">
                   Est. Delivery:{' '}
-                  {new Date(data.shipment.estimatedDelivery).toLocaleDateString('en-IN')}
+                  {formatDate(data.shipment.estimatedDelivery)}
                 </span>
               )}
             </div>
@@ -145,7 +145,7 @@ export default function OrderTrackingDetailPage() {
               </div>
               <div className="text-xs text-brown-muted">{ev.note}</div>
               <div className="mt-0.5 text-[11px] text-brown-soft">
-                {new Date(ev.timestamp).toLocaleString('en-IN')}
+                {formatDateTime(ev.timestamp)}
               </div>
             </div>
           ))}

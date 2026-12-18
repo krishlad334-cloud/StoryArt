@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { env, integrationStatus } from '../../config/env';
 import { validateRequest } from '../../middlewares/validateRequest';
+import { Auction } from '../../models/Auction';
 import { Category } from '../../models/Category';
 import { ContactInquiry, NewsletterSubscriber } from '../../models/Engagement';
 import { HomepageSection } from '../../models/HomepageSection';
@@ -10,6 +11,7 @@ import { Product } from '../../models/Product';
 import { Setting } from '../../models/Setting';
 import { Shipment } from '../../models/Shipment';
 import { sendEmail, wrapStoryArtEmail } from '../../services/emailService';
+import { processAuctionLifecycle } from '../../services/auctionService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
@@ -36,8 +38,9 @@ const newsletterSchema = z.object({
 router.get(
   '/homepage',
   asyncHandler(async (_req, res) => {
+    await processAuctionLifecycle().catch(() => undefined);
     const canvasCategoryIds = await getCanvasCategoryIds();
-    const [sections, allCategories, featured, bestsellers, newArrivals, limitedEdition] =
+    const [sections, allCategories, featured, bestsellers, newArrivals, limitedEdition, liveAuctions] =
       await Promise.all([
         HomepageSection.find()
           .select('_id sectionType isVisible')
@@ -70,6 +73,12 @@ router.get(
           .populate('category', 'name slug')
           .limit(6)
           .lean(),
+        Auction.find({ status: { $in: ['live', 'scheduled'] } })
+          .populate('product', 'title slug basePrice images availableSizes materials')
+          .select('-reservePrice')
+          .sort({ status: 1, startTime: 1 })
+          .limit(3)
+          .lean(),
       ]);
     const [productCategoryIds, productSubcategoryIds] = await Promise.all([
       Product.distinct('category', canvasProductFilter({ status: 'published' }, canvasCategoryIds)),
@@ -91,7 +100,7 @@ router.get(
       bestsellers,
       newArrivals,
       limitedEdition,
-      liveAuctions: [],
+      liveAuctions,
     });
   })
 );

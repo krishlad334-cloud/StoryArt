@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Bell, CreditCard, KeyRound, Star, User as UserIcon } from 'lucide-react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatINR } from '@/lib/utils';
+import { formatDate, formatINR } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { NotificationItem } from '@/types';
 
@@ -234,7 +234,7 @@ export default function AccountProfilePage() {
                       {p.order?.orderNumber || 'Order'} ({p.gateway.toUpperCase()})
                     </div>
                     <div className="text-brown-muted">
-                      {new Date(p.createdAt).toLocaleDateString('en-IN')}
+                      {formatDate(p.createdAt)}
                     </div>
                   </div>
                   <div className="text-right">

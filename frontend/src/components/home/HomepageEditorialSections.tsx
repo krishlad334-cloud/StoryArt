@@ -14,7 +14,12 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Button, SectionHeading } from '@/components/ui/primitives';
-import { formatINR, resolveImageUrl } from '@/lib/utils';
+import {
+  formatINR,
+  formatNumber,
+  getAuctionArtworkImage,
+  resolveImageUrl,
+} from '@/lib/utils';
 import { Auction, HomepageSection } from '@/types';
 
 const FALLBACK_PILLARS = [
@@ -120,7 +125,7 @@ export function AnimatedStat({
   return (
     <div ref={ref} className="text-left">
       <div className="font-serif text-3xl font-normal text-brown sm:text-4xl">
-        {val.toLocaleString('en-IN')}
+        {formatNumber(val)}
         <span className="text-terracotta">{suffix}</span>
       </div>
       <div className="mt-1 text-[11px] uppercase tracking-widest text-brown-muted">{label}</div>
@@ -289,7 +294,7 @@ export function AuctionHighlightSection({
         {/* Centered Top Hairline Eyebrow */}
         <div className="mb-10 flex items-center justify-center gap-4 text-[10px] font-medium uppercase tracking-[0.26em] text-[#C8D5CE] sm:mb-14">
           <span className="hidden h-px w-12 bg-[#8FA89B]/40 sm:inline-block" />
-          <span>III · Seven Days Live Auction</span>
+          <span>III · Canvas Live Auction</span>
           <span className="hidden h-px w-12 bg-[#8FA89B]/40 sm:inline-block" />
         </div>
 
@@ -300,14 +305,16 @@ export function AuctionHighlightSection({
               <div className="overflow-hidden rounded-[2px] border border-[#F7F2E7]/20 bg-[#102B24] shadow-[0_28px_60px_-15px_rgba(0,0,0,0.65)]">
                 <div className="relative aspect-[4/5] overflow-hidden bg-[#0E2620]">
                   <img
-                    src={resolveImageUrl(featuredAuction.mainImage)}
+                    src={resolveImageUrl(getAuctionArtworkImage(featuredAuction))}
                     alt={featuredAuction.title}
                     className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
                   />
                   <div className="absolute left-3.5 top-3.5">
                     <span className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#F7F2E7] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#183D34]">
                       <span className="h-1.5 w-1.5 rounded-full bg-[#28594B] animate-ping" />
-                      {featuredAuction.status === 'live' ? 'Live 7-Day Lot' : 'Upcoming Lot'}
+                      {featuredAuction.status === 'live'
+                        ? `Live ${featuredAuction.durationDays}-Day Lot`
+                        : 'Upcoming Lot'}
                     </span>
                   </div>
                 </div>
@@ -321,7 +328,7 @@ export function AuctionHighlightSection({
             <div className="lg:col-span-7">
               <p className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.2em] text-[#C8D5CE]">
                 <Gavel className="h-3.5 w-3.5" />
-                Featured Seven-Day Collector Lot
+                Featured {featuredAuction.durationDays}-Day Collector Lot
               </p>
 
               <h2 className="mt-3 font-serif text-4xl font-normal italic leading-[1.04] tracking-[-0.015em] text-[#F7F2E7] sm:text-5xl lg:text-[58px]">
@@ -333,7 +340,7 @@ export function AuctionHighlightSection({
               </p>
 
               <p className="mt-5 font-serif text-2xl font-normal text-[#F7F2E7]/95 sm:text-[30px]">
-                {featuredAuction.totalBidsCount > 0 ? 'Current Highest Bid:' : 'Opening Reserve Bid:'}{' '}
+                {featuredAuction.totalBidsCount > 0 ? 'Current Highest Bid:' : 'Opening Bid:'}{' '}
                 <span className="tabular-nums font-medium">
                   {formatINR(
                     featuredAuction.currentHighestBid > 0
@@ -402,7 +409,7 @@ export function AuctionHighlightSection({
                 {section.title}
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-[#C8D5CE]">
-                {section.subtitle || 'Original works, transparent bidding, and a new seven-day collector event.'}
+                {section.subtitle || 'Canvas artwork, transparent bidding, and scheduled collector events.'}
               </p>
               <Link
                 href="/auction"

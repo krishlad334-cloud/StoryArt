@@ -24,7 +24,7 @@ All responses use the standard envelope:
 - `POST /auth/change-password` — Update password.
 
 ## Catalog & Storefront
-- `GET /homepage` — Dynamic homepage sections, categories, featured/bestseller/new/limited products, and live auctions.
+- `GET /homepage` — Dynamic homepage sections, canvas categories and products, and live/scheduled canvas auctions.
 - `GET /products` — Filterable catalog (`search`, `category`, `subcategory`, `minPrice`, `maxPrice`, `size`, `material`, `color`, `orientation`, `inStock`, `productType`, `sort`, `page`, `limit`).
 - `GET /products/featured`, `/products/bestsellers`, `/products/new-arrivals`, `/products/limited-edition`
 - `GET /products/:slug` & `GET /products/:slug/related`
@@ -46,8 +46,8 @@ All responses use the standard envelope:
 - `POST /payments/webhook` — Verified Razorpay webhook handler with duplicate event deduplication.
 - `GET /downloads` & `GET /downloads/:grantId/file` — Signed HMAC download stream enforcing payment verification, expiry, and max downloads.
 
-## Seven Days Live Auction (`/auctions`)
-- `GET /auctions` — List live, scheduled, and completed auction lots.
+## Canvas Live Auctions (`/auctions`)
+- `GET /auctions` — List live, scheduled, and completed auction lots, including linked canvas product details.
 - `GET /auctions/:auctionId` & `GET /auctions/:auctionId/bids`
 - `POST /auctions/:auctionId/bids` — Authenticated atomic bid submission with anti-sniping extension and Socket.IO broadcast.
 - `GET /auctions/my-bids` & `GET /auctions/won`
@@ -60,7 +60,9 @@ Protected by `authenticate` + `requireAdmin` + granular `requirePermission`:
 - `GET /admin/inventory`, `POST /admin/inventory/adjust`
 - `GET /admin/orders`, `PATCH /admin/orders/:id/status`, `POST /admin/orders/:id/refund`
 - `GET /admin/payments`, `GET /admin/shipments`, `POST /admin/shipments/order/:orderId`, `PATCH /admin/shipments/:id`
+- `GET /admin/auctions/canvas-products` — List published physical canvas products available for auction.
 - `GET/POST/PATCH /admin/auctions`, `POST /admin/auctions/:id/publish`, `POST /admin/auctions/:id/cancel`, `GET /admin/auctions/:id/participants`
+- New auction creation requires a published canvas `productId`; the backend derives its image gallery and calculates `endTime` from `startTime` plus `durationDays` (1–30).
 - `GET /admin/customers`, `GET /admin/customers/:id`, `PATCH /admin/customers/:id/status`
 - `GET/POST/PATCH/DELETE /admin/coupons`, `GET/PATCH /admin/reviews`, `GET/POST/PATCH/DELETE /admin/homepage`
 - `GET/POST/PATCH /admin/digital-assets`, `POST /admin/download-grants/:id/revoke`

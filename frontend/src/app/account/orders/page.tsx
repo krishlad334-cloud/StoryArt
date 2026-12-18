@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Package } from 'lucide-react';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatINR, formatStatusLabel } from '@/lib/utils';
+import { formatDate, formatINR, formatStatusLabel } from '@/lib/utils';
 import { OrderRecord } from '@/types';
 
 export default function AccountOrdersPage() {
@@ -50,7 +50,7 @@ export default function AccountOrdersPage() {
                     {order.orderNumber}
                   </span>
                   <span className="ml-3 text-xs text-brown-muted">
-                    {new Date(order.createdAt).toLocaleDateString('en-IN')}
+                    {formatDate(order.createdAt)}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

@@ -15,7 +15,13 @@ import {
 } from 'lucide-react';
 import { Badge, Button, Input, Skeleton } from '@/components/ui/primitives';
 import { apiFetch, getStoredAccessToken, SOCKET_BASE_URL } from '@/lib/api';
-import { formatINR, formatStatusLabel, resolveImageUrl } from '@/lib/utils';
+import {
+  formatDateTime,
+  formatINR,
+  formatStatusLabel,
+  getAuctionArtworkImage,
+  resolveImageUrl,
+} from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { Auction, BidRecord } from '@/types';
 
@@ -54,7 +60,7 @@ export default function AuctionDetailPage() {
         const res = await apiFetch<{ auction: Auction; bids: BidRecord[] }>(`/auctions/${id}`);
         setAuction(res.data.auction);
         setBids(res.data.bids || []);
-        setActiveImage(res.data.auction.mainImage);
+        setActiveImage(getAuctionArtworkImage(res.data.auction));
         setBidAmount(String(res.data.auction.minimumNextBid));
       } catch {
         setAuction(null);
@@ -265,9 +271,15 @@ export default function AuctionDetailPage() {
     );
   }
 
-  const gallery = [auction.mainImage, ...(auction.galleryImages || [])].filter(
-    (v, i, a) => Boolean(v) && a.indexOf(v) === i
-  );
+  const productImages =
+    typeof auction.product === 'object' && auction.product !== null
+      ? auction.product.images.map((image) => image.url)
+      : [];
+  const gallery = [
+    getAuctionArtworkImage(auction),
+    ...productImages,
+    ...(auction.galleryImages || []),
+  ].filter((v, i, a) => Boolean(v) && a.indexOf(v) === i);
 
   const highestBidderId =
     typeof auction.currentHighestBidder === 'object' && auction.currentHighestBidder
@@ -283,7 +295,7 @@ export default function AuctionDetailPage() {
     <div className="gallery-container py-10 sm:py-14">
       <nav className="mb-6 flex items-center gap-2 text-xs text-brown-muted">
         <Link href="/auction" className="hover:text-brown">
-          Seven Days Live Auction
+          Canvas Live Auction
         </Link>
         <span>/</span>
         <span className="text-brown">{auction.title}</span>
@@ -294,7 +306,7 @@ export default function AuctionDetailPage() {
         <div className="lg:col-span-6">
           <div className="relative aspect-square overflow-hidden rounded-[4px] border border-border bg-white shadow-card">
             <img
-              src={resolveImageUrl(activeImage || auction.mainImage)}
+              src={resolveImageUrl(activeImage || getAuctionArtworkImage(auction))}
               alt={auction.title}
               className="h-full w-full object-cover"
             />
@@ -346,6 +358,23 @@ export default function AuctionDetailPage() {
                 <dd className="mt-0.5 font-semibold text-brown">{auction.artworkDetails.frameIncluded}</dd>
               </div>
             </dl>
+            {typeof auction.product === 'object' && auction.product !== null && (
+              <div className="mt-5 border-t border-border pt-4 text-xs">
+                <p className="font-semibold text-brown">{auction.product.title}</p>
+                <p className="mt-1 text-brown-muted">
+                  Product base price: {formatINR(auction.product.basePrice)}
+                  {auction.product.availableSizes.length > 0
+                    ? ` · Sizes: ${auction.product.availableSizes.join(', ')}`
+                    : ''}
+                </p>
+                <Link
+                  href={`/product/${auction.product.slug}`}
+                  className="mt-2 inline-block font-semibold text-terracotta underline underline-offset-2"
+                >
+                  View canvas product
+                </Link>
+              </div>
+            )}
           </div>
         </div>
 
@@ -504,7 +533,7 @@ export default function AuctionDetailPage() {
                   settlement before{' '}
                   <strong>
                     {auction.paymentDeadline
-                      ? new Date(auction.paymentDeadline).toLocaleString('en-IN')
+                      ? formatDateTime(auction.paymentDeadline)
                       : 'deadline'}
                   </strong>
                   .
@@ -588,7 +617,7 @@ export default function AuctionDetailPage() {
                         {typeof b.bidder === 'object' && b.bidder ? b.bidder.name : 'Collector'}
                       </span>
                       <div className="text-[11px] text-brown-muted">
-                        {new Date(b.serverTimestamp).toLocaleString('en-IN')}
+                        {formatDateTime(b.serverTimestamp)}
                         {b.triggeredExtension && ' · Extended +2m'}
                       </div>
                     </div>

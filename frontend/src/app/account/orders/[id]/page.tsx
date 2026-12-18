@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation';
 import { Printer } from 'lucide-react';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatINR, formatStatusLabel, resolveImageUrl } from '@/lib/utils';
+import { formatDateTime, formatINR, formatStatusLabel, resolveImageUrl } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { OrderRecord } from '@/types';
 
@@ -82,7 +82,7 @@ export default function OrderDetailPage() {
         <div>
           <h1 className="font-serif text-3xl font-medium text-brown">{order.orderNumber}</h1>
           <p className="text-xs text-brown-muted">
-            Placed {new Date(order.createdAt).toLocaleString('en-IN')} · Method:{' '}
+            Placed {formatDateTime(order.createdAt)} · Method:{' '}
             {order.paymentMethod.toUpperCase()}
           </p>
         </div>

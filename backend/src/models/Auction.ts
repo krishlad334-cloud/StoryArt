@@ -12,6 +12,7 @@ export type AuctionStatus =
 export interface IAuction extends Document {
   title: string;
   slug: string;
+  product?: Types.ObjectId | null;
   description: string;
   artworkDetails: {
     artist: string;
@@ -51,14 +52,15 @@ const auctionSchema = new Schema<IAuction>(
   {
     title: { type: String, required: true, trim: true, maxlength: 180 },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    product: { type: Schema.Types.ObjectId, ref: 'Product', default: null, index: true },
     description: { type: String, required: true },
     artworkDetails: {
       artist: { type: String, default: 'Story Art Atelier' },
-      medium: { type: String, default: 'Oil & Mixed Media on Belgian Linen' },
-      dimensions: { type: String, default: '90 × 120 cm (Framed)' },
-      yearCreated: { type: String, default: '2026' },
-      editionInfo: { type: String, default: 'Original 1 of 1 Collector Work' },
-      frameIncluded: { type: String, default: 'Hand-rubbed Solid Walnut Floater Frame' },
+      medium: { type: String, default: 'Canvas' },
+      dimensions: { type: String, default: '' },
+      yearCreated: { type: String, default: '' },
+      editionInfo: { type: String, default: '' },
+      frameIncluded: { type: String, default: 'As shown in product details' },
     },
     mainImage: { type: String, required: true },
     galleryImages: { type: [String], default: [] },

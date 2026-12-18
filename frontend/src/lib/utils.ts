@@ -1,8 +1,40 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
+const dateFormatter = new Intl.DateTimeFormat('en-IN', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'Asia/Kolkata',
+});
+
+const timeFormatter = new Intl.DateTimeFormat('en-IN', {
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+  timeZone: 'Asia/Kolkata',
+});
+
+const numberFormatter = new Intl.NumberFormat('en-IN', {
+  maximumFractionDigits: 2,
+});
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
+}
+
+export function formatDate(value: string | number | Date): string {
+  return dateFormatter.format(new Date(value));
+}
+
+export function formatDateTime(value: string | number | Date): string {
+  const date = new Date(value);
+  const time = timeFormatter.format(date).replace(/am|pm/i, (period) => period.toUpperCase());
+  return `${dateFormatter.format(date)}, ${time}`;
+}
+
+export function formatNumber(value: number): string {
+  return numberFormatter.format(Number.isFinite(value) ? value : 0);
 }
 
 export function formatINR(amount: number): string {
@@ -52,6 +84,21 @@ export function resolveImageUrl(url?: string | null): string {
     return `${backendOrigin}${url}`;
   }
   return url;
+}
+
+export function getAuctionArtworkImage(auction: {
+  mainImage: string;
+  product?: { images?: Array<{ url: string; isPrimary?: boolean }> } | string | null;
+}): string {
+  const product =
+    typeof auction.product === 'object' && auction.product !== null
+      ? auction.product
+      : null;
+  return (
+    product?.images?.find((image) => image.isPrimary)?.url ||
+    product?.images?.[0]?.url ||
+    auction.mainImage
+  );
 }
 
 const CANVAS_ARTWORK_IMAGES: Record<string, string> = {

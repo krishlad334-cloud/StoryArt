@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Search, Upload, Archive, Edit2, X } from 'lucide-react';
 import { Badge, Button, Input, Textarea } from '@/components/ui/primitives';
-import { apiFetch } from '@/lib/api';
+import { ApiClientError, apiFetch } from '@/lib/api';
 import { formatINR, getCanvasArtworkImageUrl } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { Category, Product } from '@/types';
@@ -155,6 +155,18 @@ export default function AdminProductsPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (
+      !editingId &&
+      products.some((product) => product.sku.trim().toLowerCase() === form.sku.trim().toLowerCase())
+    ) {
+      pushToast({
+        title: 'SKU already exists',
+        description: 'Edit the existing product or choose a unique SKU.',
+        variant: 'error',
+      });
+      return;
+    }
+
     setSaving(true);
     try {
       const variants = editingId && editingVariants.length > 0
@@ -168,7 +180,11 @@ export default function AdminProductsPage() {
                   color: form.variantColor,
                   material: form.variantMaterial,
                   price: Number(form.basePrice),
-                  discountPrice: form.discountPrice ? Number(form.discountPrice) : null,
+                  ...(form.discountPrice
+                    ? { discountPrice: Number(form.discountPrice) }
+                    : variant.discountPrice != null
+                      ? { discountPrice: null }
+                      : {}),
                   image: form.imageUrl,
                 }
               : variant
@@ -193,7 +209,11 @@ export default function AdminProductsPage() {
         productType: form.productType,
         category: form.category,
         basePrice: Number(form.basePrice),
-        discountPrice: form.discountPrice ? Number(form.discountPrice) : null,
+        ...(form.discountPrice
+          ? { discountPrice: Number(form.discountPrice) }
+          : editingId
+            ? { discountPrice: null }
+            : {}),
         sku: form.sku,
         images: [
           { url: form.imageUrl, alt: form.title, isPrimary: true },
@@ -226,9 +246,23 @@ export default function AdminProductsPage() {
       setModalOpen(false);
       loadData();
     } catch (err) {
+      const validationDetails =
+        err instanceof ApiClientError && Array.isArray(err.details)
+          ? err.details
+              .map((detail) => {
+                if (typeof detail !== 'object' || detail === null) return '';
+                const path = 'path' in detail && typeof detail.path === 'string' ? detail.path : '';
+                const message =
+                  'message' in detail && typeof detail.message === 'string' ? detail.message : '';
+                return message ? `${path ? `${path}: ` : ''}${message}` : '';
+              })
+              .filter(Boolean)
+              .join('; ')
+          : undefined;
       pushToast({
         title: 'Save failed',
-        description: err instanceof Error ? err.message : undefined,
+        description:
+          validationDetails || (err instanceof Error ? err.message : undefined),
         variant: 'error',
       });
     } finally {

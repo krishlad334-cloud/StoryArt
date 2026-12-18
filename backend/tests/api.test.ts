@@ -620,7 +620,86 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     gatewayVerification.mockRestore();
   });
 
-  it('Enforces Seven Days Live Auction bidding rules, anti-sniping, simultaneous race safety, and automatic closure', async () => {
+  it('Creates scheduled auctions from published canvas products with validated pricing and duration', async () => {
+    const { Product } = await import('../src/models/Product');
+    const { canvasProductFilter, getCanvasCategoryIds } = await import('../src/utils/canvasCatalog');
+    const canvasProduct = await Product.findOne(
+      canvasProductFilter(
+        { status: 'published', productType: 'physical' },
+        await getCanvasCategoryIds()
+      )
+    );
+    expect(canvasProduct).toBeTruthy();
+    expect(canvasProduct?.images.length).toBeGreaterThan(0);
+
+    const startTime = new Date(Date.now() + 60 * 60 * 1000);
+    const payload = {
+      productId: String(canvasProduct!._id),
+      title: 'Canvas Auction Integration Test',
+      description: 'A scheduled auction linked to a published canvas product.',
+      startingBid: 12500,
+      minimumIncrement: 500,
+      startTime: startTime.toISOString(),
+      durationDays: 3,
+      publishImmediately: true,
+    };
+
+    const options = await request(app)
+      .get('/api/v1/admin/auctions/canvas-products')
+      .set('Cookie', adminCookie);
+    expect(options.status).toBe(200);
+    expect(options.body.data.some((product: { _id: string }) => product._id === payload.productId))
+      .toBe(true);
+
+    const created = await request(app)
+      .post('/api/v1/admin/auctions')
+      .set('Cookie', adminCookie)
+      .send(payload);
+    expect(created.status).toBe(201);
+    expect(String(created.body.data.product)).toBe(payload.productId);
+    expect(created.body.data.mainImage).toBe(
+      canvasProduct!.images.find((image) => image.isPrimary)?.url ||
+        canvasProduct!.images[0].url
+    );
+    expect(created.body.data.durationDays).toBe(3);
+    expect(new Date(created.body.data.endTime).getTime()).toBe(
+      startTime.getTime() + 3 * 24 * 60 * 60 * 1000
+    );
+    expect(created.body.data.status).toBe('scheduled');
+
+    const publicListing = await request(app).get('/api/v1/auctions?status=scheduled');
+    const publicAuction = publicListing.body.data.find(
+      (auction: { _id: string }) => auction._id === created.body.data._id
+    );
+    expect(publicAuction?.product.title).toBe(canvasProduct!.title);
+
+    const homepage = await request(app).get('/api/v1/homepage');
+    expect(homepage.status).toBe(200);
+    const featuredAuction = homepage.body.data.liveAuctions.find(
+      (auction: { _id: string }) => auction._id === created.body.data._id
+    );
+    expect(featuredAuction?.product.title).toBe(canvasProduct!.title);
+
+    const invalidDuration = await request(app)
+      .post('/api/v1/admin/auctions')
+      .set('Cookie', adminCookie)
+      .send({ ...payload, title: 'Invalid Duration Test', durationDays: 31 });
+    expect(invalidDuration.status).toBe(400);
+
+    const digitalProduct = await Product.findOne({
+      status: 'published',
+      productType: 'digital',
+    });
+    expect(digitalProduct).toBeTruthy();
+    const invalidProduct = await request(app)
+      .post('/api/v1/admin/auctions')
+      .set('Cookie', adminCookie)
+      .send({ ...payload, title: 'Non Canvas Auction Test', productId: String(digitalProduct!._id) });
+    expect(invalidProduct.status).toBe(400);
+    expect(invalidProduct.body.code).toBe('INVALID_AUCTION_PRODUCT');
+  });
+
+  it('Enforces Live Auction bidding rules, anti-sniping, simultaneous race safety, and automatic closure', async () => {
     const auctionsRes = await request(app).get('/api/v1/auctions?status=live');
     expect(auctionsRes.status).toBe(200);
     const liveAuction = auctionsRes.body.data[0];

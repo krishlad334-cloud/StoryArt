@@ -11,7 +11,7 @@ export default function GlobalError({
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col items-center justify-center bg-[#F7F2E7] px-4 text-center text-[#183D34]">
-        <h1 style={{ fontFamily: 'Georgia, serif', fontSize: '2rem', marginBottom: '0.75rem' }}>
+        <h1 style={{ fontFamily: 'Arial, sans-serif', fontSize: '2rem', marginBottom: '0.75rem' }}>
           StoryArt — Temporary Server Interruption
         </h1>
         <p style={{ maxWidth: '28rem', fontSize: '0.9rem', lineHeight: 1.5, marginBottom: '1.5rem' }}>

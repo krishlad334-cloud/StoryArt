@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatINR } from '@/lib/utils';
+import { formatDate, formatINR } from '@/lib/utils';
 
 interface PaymentRow {
   _id: string;
@@ -67,7 +67,7 @@ export default function AdminPaymentsPage() {
                     {p.status}
                   </Badge>
                 </td>
-                <td className="px-4 py-3">{new Date(p.createdAt).toLocaleDateString('en-IN')}</td>
+                <td className="px-4 py-3">{formatDate(p.createdAt)}</td>
               </tr>
             ))}
           </tbody>

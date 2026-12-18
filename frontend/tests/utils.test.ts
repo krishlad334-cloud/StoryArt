@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatBytes,
+  formatDate,
+  formatDateTime,
   formatINR,
+  formatNumber,
   formatStatusLabel,
+  getAuctionArtworkImage,
   getCanvasArtworkImageUrl,
   getCanvasCategoryDescription,
   getCanvasCategoryImageUrl,
@@ -23,6 +27,13 @@ describe('STORY ART Frontend Utilities', () => {
     expect(formatBytes(2097152)).toBe('2.0 MB');
   });
 
+  it('formats dates, times, and numbers consistently for India', () => {
+    const timestamp = '2026-12-18T05:52:00.000Z';
+    expect(formatDate(timestamp)).toBe('18 Dec 2026');
+    expect(formatDateTime(timestamp)).toBe('18 Dec 2026, 11:22 AM');
+    expect(formatNumber(1234567)).toBe('12,34,567');
+  });
+
   it('formats order and auction statuses cleanly', () => {
     expect(formatStatusLabel('out_for_delivery')).toBe('Out For Delivery');
     expect(formatStatusLabel('awaiting_payment')).toBe('Awaiting Payment');
@@ -37,6 +48,23 @@ describe('STORY ART Frontend Utilities', () => {
   it('does not leak localhost upload hosts through the mixed HTTPS boundary', () => {
     expect(resolveImageUrl('http://localhost:5000/uploads/story-art/gallery/art.jpg')).toBe(
       'http://localhost:5000/uploads/story-art/gallery/art.jpg'
+    );
+  });
+
+  it('prefers the linked canvas product image and falls back for legacy auctions', () => {
+    expect(
+      getAuctionArtworkImage({
+        mainImage: '/images/legacy.jpg',
+        product: {
+          images: [
+            { url: '/images/secondary.jpg' },
+            { url: '/images/canvas-primary.jpg', isPrimary: true },
+          ],
+        },
+      })
+    ).toBe('/images/canvas-primary.jpg');
+    expect(getAuctionArtworkImage({ mainImage: '/images/legacy.jpg' })).toBe(
+      '/images/legacy.jpg'
     );
   });
 

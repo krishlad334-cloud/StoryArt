@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { PackageSearch, CheckCircle2, Truck } from 'lucide-react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatINR, formatStatusLabel } from '@/lib/utils';
+import { formatDate, formatINR, formatStatusLabel } from '@/lib/utils';
 
 interface LookupResponse {
   _id: string;
@@ -111,7 +111,7 @@ export default function TrackOrderLookupPage() {
               <div>
                 <h2 className="font-serif text-2xl text-brown">{result.orderNumber}</h2>
                 <p className="text-xs text-brown-muted">
-                  Ordered {new Date(result.createdAt).toLocaleDateString('en-IN')} ·{' '}
+                  Ordered {formatDate(result.createdAt)} ·{' '}
                   {formatINR(result.pricing.grandTotal)}
                 </p>
               </div>
@@ -155,7 +155,7 @@ export default function TrackOrderLookupPage() {
                       <span>
                         <strong className="text-brown">{ev.location}</strong> — {ev.description}
                       </span>
-                      <span>{new Date(ev.timestamp).toLocaleDateString('en-IN')}</span>
+                      <span>{formatDate(ev.timestamp)}</span>
                     </div>
                   ))}
                 </div>

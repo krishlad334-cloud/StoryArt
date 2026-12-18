@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { FileDown, Lock } from 'lucide-react';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatBytes } from '@/lib/utils';
+import { formatBytes, formatDate } from '@/lib/utils';
 import { DownloadGrantRecord } from '@/types';
 
 export default function AccountDownloadsPage() {
@@ -63,7 +63,7 @@ export default function AccountDownloadsPage() {
                 <p className="mt-1 text-xs text-brown-muted">
                   Order {g.order?.orderNumber} · {g.digitalAsset?.fileFormat} ·{' '}
                   {g.digitalAsset ? formatBytes(g.digitalAsset.fileSizeBytes) : ''} · Expires{' '}
-                  {new Date(g.expiresAt).toLocaleDateString('en-IN')}
+                  {formatDate(g.expiresAt)}
                 </p>
                 {g.digitalAsset?.licenseText && (
                   <p className="mt-2 max-w-2xl text-[11px] text-brown-muted">

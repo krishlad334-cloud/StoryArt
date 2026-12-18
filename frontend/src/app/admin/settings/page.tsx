@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Upload, Shield, KeyRound, FileLock2 } from 'lucide-react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatBytes } from '@/lib/utils';
+import { formatBytes, formatDateTime } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 
 export default function AdminSettingsPage() {
@@ -232,7 +232,7 @@ export default function AdminSettingsPage() {
                     <span className="text-brown-muted">{log.actor?.email || log.actorRole}</span>
                   </div>
                   <span className="text-brown-soft">
-                    {new Date(log.createdAt).toLocaleString('en-IN')}
+                    {formatDateTime(log.createdAt)}
                   </span>
                 </div>
               ))}

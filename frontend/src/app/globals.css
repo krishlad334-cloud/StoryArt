@@ -3,8 +3,8 @@
 @tailwind utilities;
 
 :root {
-  --font-serif: 'Cormorant Garamond', Georgia, serif;
-  --font-sans: 'Manrope', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Manrope', Arial, sans-serif;
+  --font-sans: 'Manrope', Arial, sans-serif;
   --bg-ivory: #f7f2e7;
   --accent-terracotta: #28594b;
   --accent-sage: #8fa89b;
@@ -20,12 +20,13 @@
     color: var(--text-brown);
     scroll-behavior: smooth;
     overflow-x: clip;
+    font-variant-numeric: lining-nums tabular-nums;
   }
 
   body {
     background-color: var(--bg-ivory);
     color: var(--text-brown);
-    font-family: var(--font-sans), system-ui, sans-serif;
+    font-family: var(--font-sans), Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
     overflow-x: clip;
   }
@@ -35,7 +36,7 @@
   h3,
   h4,
   .font-editorial {
-    font-family: var(--font-serif), Georgia, serif;
+    font-family: var(--font-sans), Arial, sans-serif;
     letter-spacing: -0.01em;
   }
 

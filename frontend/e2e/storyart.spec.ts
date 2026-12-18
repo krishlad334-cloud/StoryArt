@@ -46,10 +46,10 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: /Canvas favourites/i })).toBeVisible();
     await expect(
-      page.getByRole('link', { name: /Terracotta Horizon Impasto Canvas/i })
+      page.getByRole('link', { name: /Terracotta Horizon Impasto Canvas/i }).first()
     ).toBeVisible();
     await expect(
-      page.getByRole('link', { name: /Raw Linen & Sienna Earth Gallery Canvas/i })
+      page.getByRole('link', { name: /Raw Linen & Sienna Earth Gallery Canvas/i }).first()
     ).toBeVisible();
     await assertNoOverflow(page);
     await assertCanvasCropAssetsAreSelfContained(page);
@@ -136,13 +136,15 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     );
     expect(categoryCardWidth).toBeGreaterThan(200);
     expect(categoryCardWidth).toBeLessThanOrEqual(288);
-    const bestsellerCard = page.getByRole('link', { name: /Terracotta Horizon Impasto Canvas/i });
+    const bestsellerCard = page
+      .getByRole('link', { name: /Terracotta Horizon Impasto Canvas/i })
+      .first();
     const bestsellerCardWidth = await bestsellerCard.evaluate(
       (element) => element.getBoundingClientRect().width
     );
     expect(bestsellerCardWidth).toBeGreaterThan(300);
     await expect(
-      page.getByRole('link', { name: /Raw Linen & Sienna Earth Gallery Canvas/i })
+      page.getByRole('link', { name: /Raw Linen & Sienna Earth Gallery Canvas/i }).first()
     ).toBeVisible();
     await assertNoOverflow(page);
   });
@@ -182,6 +184,11 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
   test('Canvas product detail, cart, and COD checkout flow work end-to-end', async ({
     page,
   }) => {
+    test.skip(
+      process.env.E2E_ALLOW_ORDER_MUTATIONS !== 'true',
+      'This test creates a COD order; enable it only against an isolated test database.'
+    );
+
     const productsResponse = await page.request.get(
       'http://localhost:5000/api/v1/products?limit=1'
     );
@@ -249,6 +256,18 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.waitForURL(/\/admin\/dashboard/);
 
     await expect(page.getByText(/Total Revenue/i)).toBeVisible();
+    const salesTrend = page.getByRole('heading', { name: 'Sales Trend' }).locator('xpath=..');
+    await expect(salesTrend).toBeVisible();
+    const chart = salesTrend.locator('.h-56');
+    if (await chart.count()) {
+      const barStyles = await chart
+        .locator('div[style*="height:"]')
+        .evaluateAll((bars) => bars.map((bar) => bar.getAttribute('style') || ''));
+      expect(barStyles.length).toBeGreaterThan(0);
+      expect(barStyles.every((style) => /height:\s*\d+(?:\.\d+)?px/.test(style))).toBe(true);
+    } else {
+      await expect(salesTrend.getByText('No orders recorded in this period.')).toBeVisible();
+    }
     await assertNoOverflow(page);
 
     const canvasProductsResponsePromise = page.waitForResponse(
@@ -298,6 +317,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.goto('/admin/orders');
     await expect(page.getByPlaceholder('Search order number or customer email...')).toBeVisible();
     await assertNoOverflow(page);
-
+    await page.getByRole('button', { name: 'Sign Out' }).click();
+    await page.waitForURL(/\/login/);
   });
 });

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatINR, formatStatusLabel } from '@/lib/utils';
+import { formatINR, formatNumber, formatStatusLabel } from '@/lib/utils';
 
 interface DashboardData {
   metrics: {
@@ -88,10 +88,10 @@ export default function AdminDashboardPage() {
 
   const cards = [
     { label: 'Total Revenue', val: formatINR(data.metrics.totalRevenue), icon: IndianRupee, sub: `Auctions: ${formatINR(data.metrics.auctionRevenue)}` },
-    { label: 'Total Orders', val: String(data.metrics.totalOrders), icon: Package, sub: `${data.metrics.pendingOrders} pending · ${data.metrics.completedOrders} delivered` },
-    { label: 'Collectors', val: String(data.metrics.totalCustomers), icon: Users, sub: 'Registered patrons' },
-    { label: 'Active Products', val: `${data.metrics.activeProducts} / ${data.metrics.totalProducts}`, icon: ShoppingBag, sub: `${data.metrics.lowStockProducts} low-stock alerts` },
-    { label: 'Live Auctions', val: String(data.metrics.activeAuctions), icon: Gavel, sub: `${data.metrics.completedAuctions} completed` },
+    { label: 'Total Orders', val: formatNumber(data.metrics.totalOrders), icon: Package, sub: `${formatNumber(data.metrics.pendingOrders)} pending · ${formatNumber(data.metrics.completedOrders)} delivered` },
+    { label: 'Collectors', val: formatNumber(data.metrics.totalCustomers), icon: Users, sub: 'Registered patrons' },
+    { label: 'Active Products', val: `${formatNumber(data.metrics.activeProducts)} / ${formatNumber(data.metrics.totalProducts)}`, icon: ShoppingBag, sub: `${formatNumber(data.metrics.lowStockProducts)} low-stock alerts` },
+    { label: 'Live Auctions', val: formatNumber(data.metrics.activeAuctions), icon: Gavel, sub: `${formatNumber(data.metrics.completedAuctions)} completed` },
   ];
 
   const maxRev = Math.max(1, ...data.salesChart.map((d) => d.revenue));
@@ -192,23 +192,29 @@ export default function AdminDashboardPage() {
           {data.salesChart.length === 0 ? (
             <p className="mt-6 text-sm text-brown-muted">No orders recorded in this period.</p>
           ) : (
-            <div className="mt-6 flex h-52 items-end gap-2 overflow-x-auto border-b border-border pb-2">
+            <div className="mt-6 flex h-56 items-end gap-2 overflow-x-auto border-b border-border pb-2">
               {data.salesChart.map((pt) => {
-                const heightPct = Math.max(8, Math.round((pt.revenue / maxRev) * 100));
+                const barHeight = pt.revenue > 0 ? Math.max(6, Math.round((pt.revenue / maxRev) * 144)) : 2;
                 return (
                   <div
                     key={pt.date}
-                    className="flex min-w-[44px] flex-1 flex-col items-center gap-1.5"
+                    className="flex h-full min-w-[44px] flex-1 flex-col items-center justify-end"
                     title={`${pt.date}: ${formatINR(pt.revenue)} (${pt.orders} orders)`}
                   >
-                    <span className="text-[10px] font-medium text-brown-muted">
+                    <span className="mb-1 text-[10px] font-medium text-brown-muted">
                       {formatINR(pt.revenue)}
                     </span>
-                    <div
-                      style={{ height: `${heightPct}%` }}
-                      className="w-full max-w-[34px] rounded-t-[2px] bg-terracotta/85 transition-all hover:bg-brown"
-                    />
-                    <span className="text-[10px] text-brown-soft">{pt.date.slice(5)}</span>
+                    <div className="flex h-36 w-full items-end justify-center">
+                      <div
+                        style={{ height: `${barHeight}px` }}
+                        className={`w-full max-w-[34px] rounded-t-[2px] transition-all ${
+                          pt.revenue > 0
+                            ? 'bg-terracotta/85 hover:bg-brown'
+                            : 'bg-champagne'
+                        }`}
+                      />
+                    </div>
+                    <span className="mt-1 text-[10px] text-brown-soft">{pt.date.slice(5)}</span>
                   </div>
                 );
               })}

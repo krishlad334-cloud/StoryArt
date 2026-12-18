@@ -50,6 +50,7 @@ router.get(
     const auctions = await Auction.find(filter)
       .populate('currentHighestBidder', 'name')
       .populate('winner', 'name')
+      .populate('product', 'title slug basePrice images availableSizes materials')
       .select('-reservePrice')
       .sort({ status: 1, endTime: 1 })
       .lean();
@@ -110,6 +111,7 @@ router.get(
     const auction = await Auction.findOne({ ...query, status: { $ne: 'draft' } })
       .populate('currentHighestBidder', 'name')
       .populate('winner', 'name')
+      .populate('product', 'title slug basePrice images availableSizes materials')
       .select('-reservePrice')
       .lean();
 

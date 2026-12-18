@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Award, Gavel } from 'lucide-react';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatINR, formatStatusLabel, resolveImageUrl } from '@/lib/utils';
+import { formatDateTime, formatINR, formatStatusLabel, resolveImageUrl } from '@/lib/utils';
 import { Auction } from '@/types';
 
 export default function AccountMyAuctionsPage() {
@@ -89,7 +89,7 @@ export default function AccountMyAuctionsPage() {
           <p className="mt-4 text-sm text-brown-muted">
             You have not placed any bids yet.{' '}
             <Link href="/auction" className="font-semibold text-brown underline">
-              Explore Seven Days Live Auction
+              Explore Canvas Live Auctions
             </Link>
           </p>
         ) : (
@@ -104,7 +104,7 @@ export default function AccountMyAuctionsPage() {
                     {b.auction?.title || 'Auction Lot'}
                   </Link>
                   <div className="text-xs text-brown-muted">
-                    {new Date(b.serverTimestamp).toLocaleString('en-IN')}
+                    {formatDateTime(b.serverTimestamp)}
                   </div>
                 </div>
                 <div className="flex items-center gap-3">

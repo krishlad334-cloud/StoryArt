@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { Clock, Gavel, ArrowRight } from 'lucide-react';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatINR, formatStatusLabel, resolveImageUrl } from '@/lib/utils';
+import {
+  formatINR,
+  formatStatusLabel,
+  getAuctionArtworkImage,
+  resolveImageUrl,
+} from '@/lib/utils';
 import { Auction } from '@/types';
 
 function RemainingTimer({ targetDate }: { targetDate: string }) {
@@ -50,14 +55,14 @@ export default function AuctionListingPage() {
     <div className="gallery-container py-10 sm:py-16">
       <div className="border-b border-border pb-8">
         <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.26em] text-terracotta">
-          <Gavel className="h-4 w-4" /> Exclusive Seven-Day Bidding Events
+          <Gavel className="h-4 w-4" /> Exclusive Canvas Bidding Events
         </div>
         <h1 className="mt-2 font-serif text-4xl font-medium text-brown sm:text-5xl">
-          Seven Days Live Auction
+          Canvas Live Auction
         </h1>
         <p className="mt-3 max-w-2xl text-sm text-brown-muted sm:text-base">
-          Admin-curated one-of-one original works opened for transparent seven-day bidding. Anti-sniping
-          protection extends live auctions by 2 minutes whenever a valid bid arrives in the final moments.
+          Admin-curated canvas artworks with transparent bidding and schedules set for each lot.
+          Anti-sniping protection extends live auctions by 2 minutes whenever a valid bid arrives in the final moments.
         </p>
 
         <div className="mt-6 flex flex-wrap gap-2">
@@ -105,7 +110,7 @@ export default function AuctionListingPage() {
             >
               <div className="relative aspect-square overflow-hidden bg-ivory">
                 <img
-                  src={resolveImageUrl(auction.mainImage)}
+                  src={resolveImageUrl(getAuctionArtworkImage(auction))}
                   alt={auction.title}
                   className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
                 />

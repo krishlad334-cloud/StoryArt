@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Truck, RefreshCcw } from 'lucide-react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatINR, formatStatusLabel } from '@/lib/utils';
+import { formatDate, formatINR, formatStatusLabel } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { OrderRecord } from '@/types';
 
@@ -147,7 +147,7 @@ export default function AdminOrdersPage() {
                 <div className="flex items-center justify-between gap-2 sm:block">
                   <div className="font-semibold text-brown">{o.orderNumber}</div>
                   <div className="text-[11px] font-normal text-brown-muted">
-                    {new Date(o.createdAt).toLocaleDateString('en-IN')}
+                    {formatDate(o.createdAt)}
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-2 sm:contents">
