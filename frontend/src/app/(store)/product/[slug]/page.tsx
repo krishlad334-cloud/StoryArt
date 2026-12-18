@@ -653,7 +653,7 @@ export default function ProductDetailPage() {
             <h2 className="mb-8 font-serif text-3xl font-medium text-brown">
               Pair With Curated Works
             </h2>
-            <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 md:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 md:grid-cols-4">
               {related.map((p) => (
                 <ProductCard key={p._id} product={p} />
               ))}
@@ -664,7 +664,7 @@ export default function ProductDetailPage() {
         {recentlyViewed.filter((r) => r._id !== product._id).length > 0 && (
           <section className="mt-14 border-t border-border pt-10">
             <h2 className="mb-6 font-serif text-2xl font-medium text-brown">Recently Viewed</h2>
-            <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:gap-6 md:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 md:grid-cols-4">
               {recentlyViewed
                 .filter((r) => r._id !== product._id)
                 .slice(0, 4)

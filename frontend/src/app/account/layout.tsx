@@ -42,17 +42,43 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   }, [authLoaded, user, pathname, router]);
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col pb-24 lg:pb-0 print:pb-0">
       <StoreHeader />
       <main className="gallery-container flex-1 py-10 sm:py-14 print:m-0 print:max-w-none print:p-0">
         {!authLoaded || !user ? (
           <div className="grid gap-6 lg:grid-cols-12 print:hidden">
-            <Skeleton className="h-64 lg:col-span-3" />
+            <Skeleton className="hidden h-64 lg:col-span-3 lg:block" />
             <Skeleton className="h-96 lg:col-span-9" />
           </div>
         ) : (
           <div className="grid gap-8 lg:grid-cols-12 print:block">
-            <aside className="lg:col-span-3 print:hidden">
+            <nav className="mb-6 lg:hidden print:hidden" aria-label="Account sections">
+              <select
+                aria-label="Account section"
+                value={
+                  ACCOUNT_LINKS.find(
+                    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
+                  )?.href ?? '/account/profile'
+                }
+                onChange={async (event) => {
+                  if (event.currentTarget.value === 'sign-out') {
+                    await logout();
+                    router.push('/');
+                    return;
+                  }
+                  router.push(event.currentTarget.value);
+                }}
+                className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm text-brown"
+              >
+                {ACCOUNT_LINKS.map((item) => (
+                  <option key={item.href} value={item.href}>
+                    {item.label}
+                  </option>
+                ))}
+                <option value="sign-out">Sign Out</option>
+              </select>
+            </nav>
+            <aside className="hidden lg:col-span-3 lg:block print:hidden">
               <div className="rounded-[4px] border border-border bg-white p-5 shadow-card">
                 <div className="border-b border-border pb-4">
                   <p className="text-[11px] uppercase tracking-widest text-terracotta">

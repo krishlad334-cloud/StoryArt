@@ -542,7 +542,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   {data.bestsellers.slice(0, 4).map((product) => (
                     <div
                       key={product._id}
-                      className="w-[min(84vw,324px)] shrink-0 snap-start sm:w-auto"
+                      className="w-full shrink-0 snap-start sm:w-auto"
                     >
                       <ProductCard product={product} />
                     </div>
@@ -585,7 +585,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                     {data.newArrivals.slice(0, 4).map((product) => (
                       <div
                         key={product._id}
-                        className="w-[min(84vw,324px)] shrink-0 snap-start sm:w-auto"
+                        className="w-full shrink-0 snap-start sm:w-auto"
                       >
                         <ProductCard product={product} />
                       </div>
@@ -626,7 +626,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                     {data.rollerBlinds.slice(0, 4).map((blind) => (
                       <div
                         key={blind._id}
-                        className="w-[min(84vw,324px)] shrink-0 snap-start sm:w-auto"
+                        className="w-full shrink-0 snap-start sm:w-auto"
                       >
                         <ProductCard product={blind} />
                       </div>

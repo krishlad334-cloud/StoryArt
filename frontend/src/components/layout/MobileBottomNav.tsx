@@ -13,7 +13,6 @@ function MobileBottomNavInner() {
   const searchParams = useSearchParams();
   const user = useStoryArtStore((s) => s.user);
   const cart = useStoryArtStore((s) => s.cart);
-  const isMobileMenuOpen = useStoryArtStore((s) => s.isMobileMenuOpen);
   const isCartDrawerOpen = useStoryArtStore((s) => s.isCartDrawerOpen);
 
   // Hide app tab bar on screens that own dedicated bottom sticky CTAs or overlays
@@ -24,7 +23,7 @@ function MobileBottomNavInner() {
     /^\/auction\/.+/.test(pathname) ||
     (pathname === '/cart' && cart.items.length > 0);
 
-  if (isHiddenRoute || isMobileMenuOpen || isCartDrawerOpen) {
+  if (isHiddenRoute || isCartDrawerOpen) {
     return null;
   }
 
@@ -57,7 +56,7 @@ function MobileBottomNavInner() {
     },
     {
       label: user ? 'Account' : 'Sign In',
-      href: user ? '/account/orders' : '/login',
+      href: user ? '/account/profile' : '/login',
       icon: UserIcon,
       active: pathname.startsWith('/account') || pathname.startsWith('/login'),
     },
@@ -66,7 +65,7 @@ function MobileBottomNavInner() {
   return (
     <nav
       aria-label="Mobile app navigation"
-      className="safe-pb fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(24,61,52,0.06)] md:hidden print:hidden"
+      className="safe-pb fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(24,61,52,0.06)] lg:hidden print:hidden"
     >
       <div className="grid grid-cols-5">
         {tabs.map((tab) => {

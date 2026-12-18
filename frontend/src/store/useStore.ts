@@ -37,7 +37,6 @@ interface StoryArtState {
   cartLoading: boolean;
   wishlistIds: string[];
   isCartDrawerOpen: boolean;
-  isMobileMenuOpen: boolean;
   quickViewProduct: Product | null;
   toasts: ToastMessage[];
   recentlyViewed: Product[];
@@ -69,7 +68,6 @@ interface StoryArtState {
   toggleWishlist: (productId: string) => Promise<void>;
 
   setCartDrawerOpen: (open: boolean) => void;
-  setMobileMenuOpen: (open: boolean) => void;
   setQuickViewProduct: (product: Product | null) => void;
   addRecentlyViewed: (product: Product) => void;
 
@@ -89,7 +87,6 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
   cartLoading: false,
   wishlistIds: [],
   isCartDrawerOpen: false,
-  isMobileMenuOpen: false,
   quickViewProduct: null,
   toasts: [],
   recentlyViewed: [],
@@ -298,7 +295,6 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
   },
 
   setCartDrawerOpen: (isCartDrawerOpen) => set({ isCartDrawerOpen }),
-  setMobileMenuOpen: (isMobileMenuOpen) => set({ isMobileMenuOpen }),
   setQuickViewProduct: (quickViewProduct) => set({ quickViewProduct }),
 
   addRecentlyViewed: (product) => {

@@ -108,15 +108,15 @@ export default function AccountProfilePage() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       <div className="grid gap-6 md:grid-cols-2">
         {/* Edit Profile */}
         <form
           onSubmit={handleSaveProfile}
-          className="space-y-4 rounded-[4px] border border-border bg-white p-6 shadow-card"
+          className="min-w-0 space-y-4 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6"
         >
-          <h1 className="flex items-center gap-2 font-serif text-2xl font-medium text-brown">
-            <UserIcon className="h-5 w-5 text-terracotta" /> Profile Details
+          <h1 className="flex items-center gap-2 font-serif text-xl font-medium text-brown sm:text-2xl">
+            <UserIcon className="h-5 w-5 shrink-0 text-terracotta" /> Profile Details
           </h1>
           <div>
             <label className="mb-1 block text-xs font-medium text-brown">Full Name</label>
@@ -138,10 +138,10 @@ export default function AccountProfilePage() {
         {/* Change Password */}
         <form
           onSubmit={handleChangePassword}
-          className="space-y-4 rounded-[4px] border border-border bg-white p-6 shadow-card"
+          className="min-w-0 space-y-4 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6"
         >
-          <h2 className="flex items-center gap-2 font-serif text-2xl font-medium text-brown">
-            <KeyRound className="h-5 w-5 text-terracotta" /> Change Password
+          <h2 className="flex items-center gap-2 font-serif text-xl font-medium text-brown sm:text-2xl">
+            <KeyRound className="h-5 w-5 shrink-0 text-terracotta" /> Change Password
           </h2>
           <div>
             <label className="mb-1 block text-xs font-medium text-brown">Current Password</label>
@@ -171,10 +171,10 @@ export default function AccountProfilePage() {
       </div>
 
       {/* Notifications */}
-      <div className="rounded-[4px] border border-border bg-white p-6 shadow-card">
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-serif text-2xl font-medium text-brown">
-            <Bell className="h-5 w-5 text-terracotta" /> Notifications ({notifications.length})
+      <div className="min-w-0 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex min-w-0 items-center gap-2 font-serif text-xl font-medium text-brown sm:text-2xl">
+            <Bell className="h-5 w-5 shrink-0 text-terracotta" /> Notifications ({notifications.length})
           </h2>
           {notifications.some((n) => !n.isRead) && (
             <button
@@ -199,7 +199,7 @@ export default function AccountProfilePage() {
                     )}
                     {n.title}
                   </p>
-                  <p className="mt-0.5 text-xs text-brown-muted">{n.message}</p>
+                  <p className="mt-0.5 break-words text-xs text-brown-muted">{n.message}</p>
                 </div>
                 {n.link && (
                   <Link href={n.link} className="shrink-0 text-xs font-semibold text-brown underline">
@@ -214,9 +214,9 @@ export default function AccountProfilePage() {
 
       {/* Payment History & My Reviews */}
       <div className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card">
-          <h2 className="flex items-center gap-2 font-serif text-2xl font-medium text-brown">
-            <CreditCard className="h-5 w-5 text-terracotta" /> Payment History
+        <div className="min-w-0 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6">
+          <h2 className="flex items-center gap-2 font-serif text-xl font-medium text-brown sm:text-2xl">
+            <CreditCard className="h-5 w-5 shrink-0 text-terracotta" /> Payment History
           </h2>
           {payments.length === 0 ? (
             <p className="mt-3 text-sm text-brown-muted">No recorded payments yet.</p>
@@ -247,9 +247,9 @@ export default function AccountProfilePage() {
           )}
         </div>
 
-        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card">
-          <h2 className="flex items-center gap-2 font-serif text-2xl font-medium text-brown">
-            <Star className="h-5 w-5 text-terracotta" /> My Product Reviews
+        <div className="min-w-0 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6">
+          <h2 className="flex items-center gap-2 font-serif text-xl font-medium text-brown sm:text-2xl">
+            <Star className="h-5 w-5 shrink-0 text-terracotta" /> My Product Reviews
           </h2>
           {myReviews.length === 0 ? (
             <p className="mt-3 text-sm text-brown-muted">You have not posted any reviews yet.</p>

@@ -40,13 +40,13 @@ export function StoreFooter() {
   };
 
   return (
-    <footer className="border-t border-border bg-champagne/80 pb-20 text-brown md:pb-0 print:hidden">
-      <div className="gallery-container py-14 sm:py-16">
-        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-12">
+    <footer className="border-t border-border bg-champagne/80 text-brown print:hidden">
+      <div className="gallery-container py-10 sm:py-16">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-8 md:gap-10 lg:grid-cols-12">
           {/* Brand Column */}
-          <div className="lg:col-span-4">
+          <div className="col-span-2 md:col-span-2 lg:col-span-4">
             <StoryArtLogo />
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-brown-muted">
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-brown-muted sm:mt-4">
               A curated collection of unframed, gallery-wrapped canvas art made to bring colour,
               texture, and character to the spaces you call home.
             </p>
@@ -56,11 +56,11 @@ export function StoreFooter() {
           </div>
 
           {/* Shop Links */}
-          <div className="lg:col-span-2">
+          <div className="min-w-0 lg:col-span-2">
             <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-brown">
               Collections
             </h3>
-            <ul className="mt-4 space-y-2.5 text-sm text-brown-muted">
+            <ul className="mt-3 space-y-2 text-sm text-brown-muted sm:mt-4 sm:space-y-2.5">
               <li>
                 <Link href="/shop?category=wall-art" className="hover:text-brown">
                   Wall Art
@@ -90,11 +90,11 @@ export function StoreFooter() {
           </div>
 
           {/* Gallery & Help */}
-          <div className="lg:col-span-2">
+          <div className="min-w-0 lg:col-span-2">
             <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-brown">
               Help &amp; About
             </h3>
-            <ul className="mt-4 space-y-2.5 text-sm text-brown-muted">
+            <ul className="mt-3 space-y-2 text-sm text-brown-muted sm:mt-4 sm:space-y-2.5">
               <li>
                 <Link href="/about" className="hover:text-brown">
                   About Story Art
@@ -119,7 +119,7 @@ export function StoreFooter() {
           </div>
 
           {/* Policies & Newsletter */}
-          <div className="lg:col-span-4">
+          <div className="col-span-2 min-w-0 lg:col-span-4">
             <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-brown">
               Collector Journal
             </h3>
@@ -161,7 +161,7 @@ export function StoreFooter() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 text-center text-xs text-brown-muted md:flex-row md:text-left">
+        <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 text-center text-xs text-brown-muted sm:mt-12 md:flex-row md:text-left">
           <p>© {new Date().getFullYear()} STORY ART Canvas Gallery. All rights reserved.</p>
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
             <span>Insured Pan-India Delivery · Secure Razorpay Payments</span>

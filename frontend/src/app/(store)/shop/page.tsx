@@ -458,7 +458,7 @@ function ShopContent() {
 
         <div className="lg:col-span-9 2xl:col-span-10">
           {loading ? (
-            <div className="grid grid-cols-1 gap-3.5 min-[360px]:grid-cols-2 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="space-y-3 rounded-[4px] border border-border bg-white p-3">
                   <Skeleton className="aspect-[4/5] w-full" />
@@ -479,7 +479,7 @@ function ShopContent() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-3.5 min-[360px]:grid-cols-2 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
                 {products.map((product) => (
                   <ProductCard key={product._id} product={product} />
                 ))}
