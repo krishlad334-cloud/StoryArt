@@ -18,9 +18,9 @@ const assertVisibleImagesLoaded = async (page: import('@playwright/test').Page) 
 
         const failures: string[] = [];
         for (const img of visibleImgs) {
-          img.scrollIntoView({ behavior: 'instant', block: 'center' });
+          img.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
           if (!img.complete || img.naturalWidth === 0) {
-            await new Promise((r) => setTimeout(r, 150));
+            await new Promise((r) => setTimeout(r, 200));
           }
           if (!img.complete || img.naturalWidth === 0) {
             failures.push(img.currentSrc || img.src || 'unknown-src');
@@ -299,6 +299,15 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     }
     await assertNoOverflow(page);
 
+    // Ensure clean cart before adding item so repeated test runs never hit variant stock cap
+    const apiBase = process.env.E2E_API_URL || 'http://localhost:5000/api/v1';
+    const token = await page.evaluate(() => window.localStorage.getItem('story_art_access_token'));
+    if (token) {
+      await page.request.delete(`${apiBase}/cart`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    }
+
     // Add coastal canvas product to bag and verify Razorpay GPay/UPI/Card/NetBanking/Wallet options on Checkout Step 3
     await page.getByRole('button', { name: /Add to Bag/i }).first().click();
     await expect(page.getByRole('heading', { name: /Your Gallery Bag/i })).toBeVisible();
@@ -334,6 +343,12 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await expect(page.getByLabel('Card Expiry')).toBeVisible();
     await expect(page.getByLabel('Card CVV')).toBeVisible();
     await assertNoOverflow(page);
+
+    if (token) {
+      await page.request.delete(`${apiBase}/cart`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    }
   });
 
   test('Super Admin logs in and verifies Admin Dashboard, Products & Orders', async ({
