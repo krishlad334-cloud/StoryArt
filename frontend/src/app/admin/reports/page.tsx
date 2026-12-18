@@ -26,10 +26,16 @@ export default function AdminReportsPage() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
-    apiFetch<typeof dataset & { type: string }>(`/admin/reports?type=${type}`).then((res) =>
-      setDataset({ columns: res.data.columns, rows: res.data.rows })
-    );
-  }, [type]);
+    apiFetch<typeof dataset & { type: string }>(`/admin/reports?type=${type}`)
+      .then((res) => setDataset({ columns: res.data.columns, rows: res.data.rows }))
+      .catch((err) =>
+        pushToast({
+          title: 'Could not load report',
+          description: err instanceof Error ? err.message : undefined,
+          variant: 'error',
+        })
+      );
+  }, [type, pushToast]);
 
   const handleExport = async (format: 'csv' | 'xlsx') => {
     setDownloading(format);

@@ -1,25 +1,101 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Search, Upload, Archive, Edit2, X } from 'lucide-react';
+import {
+  Archive,
+  CheckCircle2,
+  Edit2,
+  Eye,
+  Plus,
+  Search,
+  Star,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { Badge, Button, Input, Textarea } from '@/components/ui/primitives';
 import { ApiClientError, apiFetch } from '@/lib/api';
-import { formatINR, getCanvasArtworkImageUrl } from '@/lib/utils';
+import { formatINR, getCanvasArtworkImageUrl, resolveImageUrl } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { Category, Product } from '@/types';
 
 const CANVAS_SIZE_OPTIONS = ['12x16 in', '18x24 in', '24x30 in', '24x36 in', '30x40 in'];
+const CANVAS_MATERIAL_OPTIONS = [
+  'Belgian Linen Canvas',
+  'Cotton Canvas',
+  'Gallery-wrapped canvas',
+];
+const CANVAS_COLOR_OPTIONS = [
+  'Warm Ivory',
+  'Terracotta',
+  'Sage Green',
+  'Deep Forest',
+  'Cerulean',
+  'Ochre',
+  'Travertine',
+  'Sienna',
+  'Espresso',
+  'Charcoal',
+  'Olive',
+];
+const CANVAS_ORIENTATION_OPTIONS: Array<'portrait' | 'landscape' | 'square' | 'panoramic'> = [
+  'portrait',
+  'landscape',
+  'square',
+  'panoramic',
+];
+
+const STUDIO_CANVAS_PRESETS = [
+  { label: 'Coastal Horizon', url: '/images/canvas-art/coastal-horizon-canvas.jpg' },
+  { label: 'Eucalyptus Diptych', url: '/images/canvas-art/eucalyptus-diptych-canvas.jpg' },
+  { label: 'Emerald & Ochre', url: '/images/canvas-art/ochre-forest-abstract-canvas.jpg' },
+  { label: 'Travertine Arches', url: '/images/canvas-art/travertine-arches-canvas.jpg' },
+  { label: 'Misty Valleys', url: '/images/canvas-art/emerald-mist-valleys-canvas.jpg' },
+  { label: 'Sumi Minimalist', url: '/images/canvas-art/ink-minimalist-canvas.jpg' },
+  { label: 'Bauhaus Study', url: '/images/canvas-art/bauhaus-gallery-canvas.jpg' },
+  { label: 'Wildflower Meadow', url: '/images/canvas-art/wildflower-meadow-canvas.jpg' },
+  { label: 'Seascape Bench', url: '/images/canvas-art/seascape-bench-canvas.jpg' },
+  { label: 'Tuscan Triptych', url: '/images/canvas-art/tuscan-triptych-canvas.jpg' },
+  { label: 'Alpine Sunset 5-Panel', url: '/images/canvas-art/alpine-sunset-five-panel.jpeg' },
+  { label: 'Golden Hour Duo', url: '/images/canvas-art/golden-hour-canvas-duo.jpeg' },
+];
+
+interface EditableVariant {
+  _id?: string;
+  sku: string;
+  label: string;
+  size: string;
+  color: string;
+  material: string;
+  orientation: 'portrait' | 'landscape' | 'square' | 'panoramic';
+  price: number;
+  discountPrice: string;
+  availableStock: number;
+  isActive: boolean;
+}
+
+interface EditableImage {
+  url: string;
+  alt: string;
+  isPrimary: boolean;
+}
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
-  const [editingVariants, setEditingVariants] = useState<Product['variants']>([]);
-  const [editingImages, setEditingImages] = useState<Product['images']>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft' | 'archived'>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [newImageUrl, setNewImageUrl] = useState('');
+  const [galleryPickerOpen, setGalleryPickerOpen] = useState(false);
+
+  const [images, setImages] = useState<EditableImage[]>([
+    { url: '/images/canvas-art/coastal-horizon-canvas.jpg', alt: '', isPrimary: true },
+  ]);
+  const [variants, setVariants] = useState<EditableVariant[]>([]);
 
   const [form, setForm] = useState({
     title: '',
@@ -27,15 +103,12 @@ export default function AdminProductsPage() {
     description: '',
     productType: 'physical' as 'physical' | 'digital' | 'customizable',
     category: '',
+    orientation: 'portrait' as 'portrait' | 'landscape' | 'square' | 'panoramic',
+    deliveryEstimateDays: '4-6 business days',
     basePrice: 4990,
     discountPrice: '',
     sku: '',
-    imageUrl: '/images/canvas-art/abstract-earth.svg',
-    variantLabel: '18×24 in · Gallery Wrap',
-    variantSize: '18x24 in',
-    variantColor: 'Warm Ivory',
-    variantMaterial: 'Gallery-wrapped canvas',
-    variantStock: 15,
+    tagsInput: 'canvas',
     isFeatured: false,
     isBestseller: false,
     isNewArrival: true,
@@ -46,40 +119,65 @@ export default function AdminProductsPage() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const loadData = useCallback(() => {
-    const params = new URLSearchParams({ canvasOnly: 'true', limit: '50' });
+    const params = new URLSearchParams({ canvasOnly: 'true', limit: '50', status: statusFilter });
     if (search) params.set('search', search);
-    apiFetch<Product[]>(`/admin/products?${params.toString()}`).then((res) => setProducts(res.data));
-  }, [search]);
+    apiFetch<Product[]>(`/admin/products?${params.toString()}`)
+      .then((res) => setProducts(res.data))
+      .catch((err) =>
+        pushToast({
+          title: 'Could not load products',
+          description: err instanceof Error ? err.message : undefined,
+          variant: 'error',
+        })
+      );
+  }, [search, statusFilter, pushToast]);
 
   useEffect(() => {
     loadData();
-    apiFetch<Category[]>('/admin/categories?canvasOnly=true').then((res) => {
-      setCategories(res.data);
-      if (res.data[0]) {
-        setForm((f) => (f.category ? f : { ...f, category: res.data[0]._id }));
-      }
-    });
+    apiFetch<Category[]>('/admin/categories?canvasOnly=true')
+      .then((res) => {
+        setCategories(res.data);
+        if (res.data[0]) {
+          setForm((f) => (f.category ? f : { ...f, category: res.data[0]._id }));
+        }
+      })
+      .catch(() => undefined);
   }, [loadData]);
 
+  const buildDefaultVariant = (baseSku: string, basePrice: number, discount: string): EditableVariant => ({
+    sku: `${baseSku}-V1`,
+    label: '18×24 in · Gallery Wrap',
+    size: '18x24 in',
+    color: 'Warm Ivory',
+    material: 'Belgian Linen Canvas',
+    orientation: 'portrait',
+    price: basePrice,
+    discountPrice: discount,
+    availableStock: 15,
+    isActive: true,
+  });
+
   const openCreate = () => {
+    const nextSku = `SA-CAN-${Date.now().toString().slice(-4)}`;
     setEditingId(null);
-    setEditingVariants([]);
-    setEditingImages([]);
+    setImages([
+      { url: '/images/canvas-art/coastal-horizon-canvas.jpg', alt: 'Canvas Artwork', isPrimary: true },
+    ]);
+    setVariants([buildDefaultVariant(nextSku, 4990, '')]);
+    setNewImageUrl('');
+    setGalleryPickerOpen(false);
     setForm({
       title: '',
       shortDescription: '',
       description: '',
       productType: 'physical',
       category: categories[0]?._id || '',
+      orientation: 'portrait',
+      deliveryEstimateDays: '4-6 business days',
       basePrice: 4990,
       discountPrice: '',
-      sku: `SA-${Date.now().toString().slice(-5)}`,
-      imageUrl: '/images/canvas-art/abstract-earth.svg',
-      variantLabel: '18×24 in · Gallery Wrap',
-      variantSize: '18x24 in',
-      variantColor: 'Warm Ivory',
-      variantMaterial: 'Gallery-wrapped canvas',
-      variantStock: 15,
+      sku: nextSku,
+      tagsInput: 'canvas',
       isFeatured: false,
       isBestseller: false,
       isNewArrival: true,
@@ -91,35 +189,51 @@ export default function AdminProductsPage() {
 
   const openEdit = (p: Product) => {
     setEditingId(p._id);
-    setEditingVariants(p.variants);
-    setEditingImages(p.images);
-    const v = p.variants[0];
-    const categorySlug = typeof p.category === 'object' ? p.category.slug : '';
-    const isCanvasProduct =
-      p.materials.some((material) => /canvas/i.test(material)) ||
-      p.tags.some((tag) => /canvas/i.test(tag)) ||
-      categorySlug === 'canvas-art';
+    const mappedImages: EditableImage[] =
+      p.images && p.images.length > 0
+        ? p.images.map((img, idx) => ({
+            url: idx === 0 ? getCanvasArtworkImageUrl(p.slug, img.url) : resolveImageUrl(img.url),
+            alt: img.alt || p.title,
+            isPrimary: Boolean(img.isPrimary ?? idx === 0),
+          }))
+        : [{ url: '/images/canvas-art/coastal-horizon-canvas.jpg', alt: p.title, isPrimary: true }];
+    if (!mappedImages.some((i) => i.isPrimary) && mappedImages[0]) {
+      mappedImages[0].isPrimary = true;
+    }
+    setImages(mappedImages);
+
+    const mappedVariants: EditableVariant[] =
+      p.variants && p.variants.length > 0
+        ? p.variants.map((v) => ({
+            _id: v._id,
+            sku: v.sku,
+            label: v.label,
+            size: v.size || '18x24 in',
+            color: v.color || 'Warm Ivory',
+            material: v.material || 'Belgian Linen Canvas',
+            orientation: v.orientation || p.orientation || 'portrait',
+            price: v.price,
+            discountPrice: v.discountPrice != null ? String(v.discountPrice) : '',
+            availableStock: v.availableStock ?? 10,
+            isActive: v.isActive !== false,
+          }))
+        : [buildDefaultVariant(p.sku, p.basePrice, p.discountPrice ? String(p.discountPrice) : '')];
+    setVariants(mappedVariants);
+    setNewImageUrl('');
+    setGalleryPickerOpen(false);
+
     setForm({
       title: p.title,
       shortDescription: p.shortDescription,
       description: p.description,
       productType: p.productType,
       category: typeof p.category === 'object' ? p.category._id : p.category,
+      orientation: p.orientation || 'portrait',
+      deliveryEstimateDays: p.deliveryEstimateDays || '5-7 business days',
       basePrice: p.basePrice,
       discountPrice: p.discountPrice ? String(p.discountPrice) : '',
       sku: p.sku,
-      imageUrl:
-        getCanvasArtworkImageUrl(p.slug, p.images[0]?.url) ||
-        '/images/canvas-art/abstract-earth.svg',
-      variantLabel:
-        v?.label ||
-        (isCanvasProduct && v?.size ? `${v.size.replace('x', '×')} · Gallery Wrap` : 'Standard'),
-      variantSize: v?.size || '18x24 in',
-      variantColor: isCanvasProduct ? 'Warm Ivory' : v?.color || 'Warm Ivory',
-      variantMaterial: isCanvasProduct
-        ? 'Gallery-wrapped canvas'
-        : v?.material || 'Gallery-wrapped canvas',
-      variantStock: v?.availableStock ?? 10,
+      tagsInput: (p.tags && p.tags.length > 0 ? p.tags : ['canvas']).join(', '),
       isFeatured: p.isFeatured,
       isBestseller: p.isBestseller,
       isNewArrival: p.isNewArrival,
@@ -130,18 +244,35 @@ export default function AdminProductsPage() {
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
     setUploading(true);
     try {
-      const fd = new FormData();
-      fd.append('image', file);
-      const res = await apiFetch<{ url: string }>('/uploads/admin-media', {
-        method: 'POST',
-        body: fd,
+      const uploadedUrls: EditableImage[] = [];
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('image', file);
+        const res = await apiFetch<{ url: string }>('/uploads/admin-media', {
+          method: 'POST',
+          body: fd,
+        });
+        uploadedUrls.push({
+          url: res.data.url,
+          alt: form.title || 'Canvas Artwork',
+          isPrimary: false,
+        });
+      }
+      setImages((prev) => {
+        const combined = [...prev, ...uploadedUrls];
+        if (!combined.some((i) => i.isPrimary) && combined[0]) {
+          combined[0].isPrimary = true;
+        }
+        return combined;
       });
-      setForm((f) => ({ ...f, imageUrl: res.data.url }));
-      pushToast({ title: 'Artwork image uploaded', variant: 'success' });
+      pushToast({
+        title: `${uploadedUrls.length} artwork image${uploadedUrls.length > 1 ? 's' : ''} uploaded`,
+        variant: 'success',
+      });
     } catch (err) {
       pushToast({
         title: 'Image upload failed',
@@ -150,7 +281,80 @@ export default function AdminProductsPage() {
       });
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
+  };
+
+  const handleAddImageUrl = (urlToAdd?: string) => {
+    const trimmed = (urlToAdd ?? newImageUrl).trim();
+    if (!trimmed) return;
+    setImages((prev) => {
+      if (prev.some((img) => img.url === trimmed)) return prev;
+      return [
+        ...prev,
+        { url: trimmed, alt: form.title || 'Canvas Artwork', isPrimary: prev.length === 0 },
+      ];
+    });
+    if (!urlToAdd) setNewImageUrl('');
+  };
+
+  const setPrimaryImage = (idx: number) => {
+    setImages((prev) => prev.map((img, i) => ({ ...img, isPrimary: i === idx })));
+  };
+
+  const removeImage = (idx: number) => {
+    setImages((prev) => {
+      if (prev.length <= 1) {
+        pushToast({ title: 'At least one artwork image is required', variant: 'error' });
+        return prev;
+      }
+      const next = prev.filter((_, i) => i !== idx);
+      if (!next.some((i) => i.isPrimary) && next[0]) {
+        next[0].isPrimary = true;
+      }
+      return next;
+    });
+  };
+
+  const updateVariant = (idx: number, patch: Partial<EditableVariant>) => {
+    setVariants((prev) =>
+      prev.map((v, i) => {
+        if (i !== idx) return v;
+        const merged = { ...v, ...patch };
+        if (patch.size && !patch.label) {
+          merged.label = `${patch.size.replace('x', '×')} · Gallery Wrap`;
+        }
+        return merged;
+      })
+    );
+  };
+
+  const addVariantRow = () => {
+    const nextIdx = variants.length + 1;
+    const nextSize = CANVAS_SIZE_OPTIONS[nextIdx % CANVAS_SIZE_OPTIONS.length] || '24x36 in';
+    setVariants((prev) => [
+      ...prev,
+      {
+        sku: `${form.sku || 'SA-CAN'}-V${nextIdx}`,
+        label: `${nextSize.replace('x', '×')} · Gallery Wrap`,
+        size: nextSize,
+        color: prev[0]?.color || 'Warm Ivory',
+        material: prev[0]?.material || 'Belgian Linen Canvas',
+        orientation: form.orientation,
+        price: Number(form.basePrice) + nextIdx * 1200,
+        discountPrice: '',
+        availableStock: 10,
+        isActive: true,
+      },
+    ]);
+  };
+
+  const removeVariantRow = (idx: number) => {
+    if (variants.length <= 1) {
+      pushToast({ title: 'At least one product variant is required', variant: 'error' });
+      return;
+    }
+    setVariants((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -167,67 +371,75 @@ export default function AdminProductsPage() {
       return;
     }
 
+    if (images.length === 0 || variants.length === 0) {
+      pushToast({
+        title: 'Missing media or variants',
+        description: 'Ensure at least one artwork image and one size variant are configured.',
+        variant: 'error',
+      });
+      return;
+    }
+
     setSaving(true);
     try {
-      const variants = editingId && editingVariants.length > 0
-        ? editingVariants.map((variant, index) =>
-            index === 0
-              ? {
-                  ...variant,
-                  sku: `${form.sku}-V1`,
-                  label: form.variantLabel,
-                  size: form.variantSize,
-                  color: form.variantColor,
-                  material: form.variantMaterial,
-                  price: Number(form.basePrice),
-                  ...(form.discountPrice
-                    ? { discountPrice: Number(form.discountPrice) }
-                    : variant.discountPrice != null
-                      ? { discountPrice: null }
-                      : {}),
-                  image: form.imageUrl,
-                }
-              : variant
-          )
-        : [
-            {
-              sku: `${form.sku}-V1`,
-              label: form.variantLabel,
-              size: form.variantSize,
-              color: form.variantColor,
-              material: form.variantMaterial,
-              price: Number(form.basePrice),
-              ...(form.discountPrice ? { discountPrice: Number(form.discountPrice) } : {}),
-              totalStock: Number(form.variantStock),
-              availableStock: Number(form.variantStock),
-            },
-          ];
+      const primaryUrl = images.find((i) => i.isPrimary)?.url || images[0]?.url;
+      const orderedImages = [
+        ...images.filter((i) => i.url === primaryUrl).map((i) => ({ ...i, alt: i.alt || form.title, isPrimary: true })),
+        ...images.filter((i) => i.url !== primaryUrl).map((i) => ({ ...i, alt: i.alt || form.title, isPrimary: false })),
+      ];
+
+      const serializedVariants = variants.map((v, idx) => ({
+        ...(v._id ? { _id: v._id } : {}),
+        sku: (v.sku || `${form.sku}-V${idx + 1}`).trim(),
+        label: (v.label || `${v.size.replace('x', '×')} · Gallery Wrap`).trim(),
+        size: v.size,
+        color: v.color,
+        material: v.material,
+        orientation: v.orientation || form.orientation,
+        price: Number(v.price),
+        ...(v.discountPrice ? { discountPrice: Number(v.discountPrice) } : v._id ? { discountPrice: null } : {}),
+        availableStock: Math.max(0, Number(v.availableStock)),
+        totalStock: Math.max(0, Number(v.availableStock)),
+        isActive: v.isActive,
+        image: primaryUrl,
+      }));
+
+      const parsedTags = Array.from(
+        new Set([
+          ...form.tagsInput
+            .split(',')
+            .map((t) => t.trim().toLowerCase())
+            .filter(Boolean),
+          'canvas',
+        ])
+      );
+
       const payload = {
         title: form.title,
         shortDescription: form.shortDescription,
         description: form.description,
         productType: form.productType,
         category: form.category,
+        orientation: form.orientation,
+        deliveryEstimateDays: form.deliveryEstimateDays,
+        tags: parsedTags,
         basePrice: Number(form.basePrice),
         ...(form.discountPrice
           ? { discountPrice: Number(form.discountPrice) }
           : editingId
             ? { discountPrice: null }
             : {}),
-        sku: form.sku,
-        images: [
-          { url: form.imageUrl, alt: form.title, isPrimary: true },
-          ...editingImages.slice(1),
-        ],
-        availableSizes: Array.from(new Set(variants.map((variant) => variant.size))),
-        materials: Array.from(new Set(variants.map((variant) => variant.material))),
-        colors: Array.from(new Set(variants.map((variant) => variant.color))),
+        sku: form.sku.trim(),
+        images: orderedImages,
+        availableSizes: Array.from(new Set(serializedVariants.map((variant) => variant.size))),
+        materials: Array.from(new Set(serializedVariants.map((variant) => variant.material))),
+        colors: Array.from(new Set(serializedVariants.map((variant) => variant.color))),
         isFeatured: form.isFeatured,
         isBestseller: form.isBestseller,
         isNewArrival: form.isNewArrival,
         isLimitedEdition: form.isLimitedEdition,
         status: form.status,
-        variants,
+        variants: serializedVariants,
       };
 
       if (editingId) {
@@ -235,13 +447,13 @@ export default function AdminProductsPage() {
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
-        pushToast({ title: 'Product updated', variant: 'success' });
+        pushToast({ title: 'Product updated & synced with storefront', variant: 'success' });
       } else {
         await apiFetch('/admin/products', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        pushToast({ title: 'Product created', variant: 'success' });
+        pushToast({ title: 'Canvas product created & synced with storefront', variant: 'success' });
       }
       setModalOpen(false);
       loadData();
@@ -257,12 +469,11 @@ export default function AdminProductsPage() {
                 return message ? `${path ? `${path}: ` : ''}${message}` : '';
               })
               .filter(Boolean)
-              .join('; ')
-          : undefined;
+              .join(' | ')
+          : '';
       pushToast({
         title: 'Save failed',
-        description:
-          validationDetails || (err instanceof Error ? err.message : undefined),
+        description: validationDetails || (err instanceof Error ? err.message : undefined),
         variant: 'error',
       });
     } finally {
@@ -270,23 +481,85 @@ export default function AdminProductsPage() {
     }
   };
 
+  const handleToggleStatus = async (p: Product) => {
+    const nextStatus = p.status === 'published' ? 'draft' : 'published';
+    try {
+      await apiFetch(`/admin/products/${p._id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      loadData();
+      pushToast({
+        title: nextStatus === 'published' ? 'Product published to storefront' : 'Product moved to draft',
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Status update failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    }
+  };
+
   const handleArchive = async (id: string) => {
-    await apiFetch(`/admin/products/${id}`, { method: 'DELETE' });
-    loadData();
-    pushToast({ title: 'Product archived' });
+    try {
+      await apiFetch(`/admin/products/${id}`, { method: 'DELETE' });
+      loadData();
+      pushToast({ title: 'Product archived' });
+    } catch (err) {
+      pushToast({
+        title: 'Archive failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    }
+  };
+
+  const handlePermanentDelete = async (p: Product) => {
+    if (!window.confirm(`Permanently delete "${p.title}"? This cannot be undone.`)) return;
+    try {
+      await apiFetch(`/admin/products/${p._id}?permanent=true`, { method: 'DELETE' });
+      loadData();
+      pushToast({ title: 'Product permanently deleted', variant: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Permanent delete unavailable',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    }
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brown-muted" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search products by title or SKU..."
-            className="pl-9"
-          />
+        <div className="flex flex-1 flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[220px] max-w-sm">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brown-muted" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search products by title or SKU..."
+              className="pl-9"
+            />
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(['all', 'published', 'draft', 'archived'] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`rounded-[3px] border px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
+                  statusFilter === st
+                    ? 'border-brown bg-brown text-white'
+                    : 'border-border bg-white text-brown-muted hover:bg-ivory'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
         </div>
         <Button onClick={openCreate}>
           <Plus className="h-4 w-4" /> Add Product
@@ -294,10 +567,10 @@ export default function AdminProductsPage() {
       </div>
 
       <div className="rounded-[4px] border border-border bg-white shadow-card text-xs">
-        <div className="hidden grid-cols-[2.2fr_1fr_0.8fr_0.8fr_0.7fr_0.9fr_84px] items-center gap-3 border-b border-border bg-ivory/70 px-4 py-3 font-semibold text-brown-muted md:grid">
+        <div className="hidden grid-cols-[2.2fr_0.9fr_0.7fr_0.8fr_0.7fr_0.9fr_132px] items-center gap-3 border-b border-border bg-ivory/70 px-4 py-3 font-semibold text-brown-muted md:grid">
           <span>Artwork</span>
           <span>SKU</span>
-          <span>Format</span>
+          <span>Sizes</span>
           <span>Price</span>
           <span>Stock</span>
           <span>Status</span>
@@ -310,7 +583,7 @@ export default function AdminProductsPage() {
             return (
               <div
                 key={p._id}
-                className="flex flex-col gap-3 p-4 md:grid md:grid-cols-[2.2fr_1fr_0.8fr_0.8fr_0.7fr_0.9fr_84px] md:items-center md:gap-3 md:py-3"
+                className="flex flex-col gap-3 p-4 md:grid md:grid-cols-[2.2fr_0.9fr_0.7fr_0.8fr_0.7fr_0.9fr_132px] md:items-center md:gap-3 md:py-3"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
@@ -324,7 +597,8 @@ export default function AdminProductsPage() {
                     <div className="min-w-0">
                       <div className="truncate font-semibold text-brown">{p.title}</div>
                       <div className="truncate text-[11px] text-brown-muted">
-                        {typeof p.category === 'object' ? p.category.name : ''}
+                        {typeof p.category === 'object' ? p.category.name : ''} ·{' '}
+                        {p.images?.length || 1} image{(p.images?.length || 1) > 1 ? 's' : ''}
                       </div>
                     </div>
                   </div>
@@ -337,7 +611,7 @@ export default function AdminProductsPage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] text-brown-muted md:contents md:text-xs md:text-brown">
                   <span className="font-mono">{p.sku}</span>
-                  <span>Canvas</span>
+                  <span>{p.variants.length || 1} var</span>
                   <span className="font-semibold tabular-nums text-brown">
                     {formatINR(p.discountPrice ?? p.basePrice)}
                   </span>
@@ -347,7 +621,20 @@ export default function AdminProductsPage() {
                       {p.status}
                     </Badge>
                   </span>
-                  <div className="ml-auto flex gap-2 md:ml-0 md:justify-end">
+                  <div className="ml-auto flex gap-1.5 md:ml-0 md:justify-end">
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleStatus(p)}
+                      className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-border text-brown-muted hover:bg-ivory hover:text-brown md:h-7 md:w-7"
+                      title={p.status === 'published' ? 'Set Draft' : 'Publish'}
+                      aria-label={`Toggle publish for ${p.title}`}
+                    >
+                      {p.status === 'published' ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#5C7A52]" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={() => openEdit(p)}
@@ -360,39 +647,53 @@ export default function AdminProductsPage() {
                     <button
                       type="button"
                       onClick={() => void handleArchive(p._id)}
-                      className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-border text-[#9E4747] hover:bg-[#F8E4E4] md:h-7 md:w-7"
+                      className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-border text-brown-muted hover:bg-champagne/40 hover:text-brown md:h-7 md:w-7"
                       title="Archive"
                       aria-label={`Archive ${p.title}`}
                     >
                       <Archive className="h-3.5 w-3.5" />
                     </button>
-                    {products.length === 0 && (
-                      <p className="px-4 py-8 text-center text-sm text-brown-muted">
-                        No canvas artworks match this search.
-                      </p>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handlePermanentDelete(p)}
+                      className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-border text-[#9E4747] hover:bg-[#F8E4E4] md:h-7 md:w-7"
+                      title="Permanent Delete"
+                      aria-label={`Delete ${p.title}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               </div>
             );
           })}
+          {products.length === 0 && (
+            <p className="px-4 py-10 text-center text-sm text-brown-muted">
+              No canvas artworks match this filter or search query.
+            </p>
+          )}
         </div>
       </div>
 
       {/* Add/Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brown/45 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[4px] border border-border bg-white p-6 shadow-elevated">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brown/45 p-4 backdrop-blur-xs">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-[4px] bg-white p-6 shadow-elevated">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h2 className="font-serif text-2xl font-medium text-brown">
-                {editingId ? 'Edit Product' : 'Create Product'}
+                {editingId ? 'Edit Canvas Artwork' : 'Add Canvas Artwork'}
               </h2>
-              <button type="button" onClick={() => setModalOpen(false)}>
-                <X className="h-5 w-5 text-brown" />
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                aria-label="Close modal"
+                className="text-brown-muted hover:text-brown"
+              >
+                <X className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="mt-5 space-y-4 text-xs">
+            <form onSubmit={handleSave} className="mt-5 space-y-5 text-xs">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block font-medium text-brown">Title *</label>
@@ -412,8 +713,8 @@ export default function AdminProductsPage() {
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div>
+              <div className="grid gap-4 sm:grid-cols-4">
+                <div className="sm:col-span-2">
                   <label className="mb-1 block font-medium text-brown">Category</label>
                   <select
                     value={form.category}
@@ -423,6 +724,25 @@ export default function AdminProductsPage() {
                     {categories.map((c) => (
                       <option key={c._id} value={c._id}>
                         {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-medium text-brown">Orientation</label>
+                  <select
+                    value={form.orientation}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        orientation: e.target.value as 'portrait' | 'landscape' | 'square' | 'panoramic',
+                      })
+                    }
+                    className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm capitalize"
+                  >
+                    {CANVAS_ORIENTATION_OPTIONS.map((o) => (
+                      <option key={o} value={o}>
+                        {o}
                       </option>
                     ))}
                   </select>
@@ -448,61 +768,11 @@ export default function AdminProductsPage() {
 
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block font-medium text-brown">Canvas Size</label>
-                  <select
-                    value={form.variantSize}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        variantSize: e.target.value,
-                        variantLabel: `${e.target.value.replace('x', '×')} · Gallery Wrap`,
-                      })
-                    }
-                    className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm"
-                  >
-                    {!CANVAS_SIZE_OPTIONS.includes(form.variantSize) && (
-                      <option value={form.variantSize}>{form.variantSize}</option>
-                    )}
-                    {CANVAS_SIZE_OPTIONS.map((size) => (
-                      <option key={size} value={size}>
-                        {size}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block font-medium text-brown">Canvas Finish</label>
-                  <Input
-                    value={
-                      /canvas/i.test(form.variantMaterial)
-                        ? 'Gallery-wrapped canvas · no outer frame'
-                        : form.variantMaterial
-                    }
-                    readOnly
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-medium text-brown">Artwork Palette</label>
-                  <select
-                    value={form.variantColor}
-                    onChange={(e) => setForm({ ...form, variantColor: e.target.value })}
-                    className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm"
-                  >
-                    {['Warm Ivory', 'Terracotta', 'Sienna', 'Sage Green', 'Olive', 'Charcoal'].map((color) => (
-                      <option key={color} value={color}>
-                        {color}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div>
                   <label className="mb-1 block font-medium text-brown">Base Price (₹)</label>
                   <Input
                     type="number"
                     required
+                    min={0}
                     value={form.basePrice}
                     onChange={(e) => setForm({ ...form, basePrice: Number(e.target.value) })}
                   />
@@ -511,20 +781,18 @@ export default function AdminProductsPage() {
                   <label className="mb-1 block font-medium text-brown">Sale Price (Optional)</label>
                   <Input
                     type="number"
+                    min={0}
                     value={form.discountPrice}
                     onChange={(e) => setForm({ ...form, discountPrice: e.target.value })}
                   />
                 </div>
-                {!editingId && (
-                  <div>
-                    <label className="mb-1 block font-medium text-brown">Initial Stock</label>
-                    <Input
-                      type="number"
-                      value={form.variantStock}
-                      onChange={(e) => setForm({ ...form, variantStock: Number(e.target.value) })}
-                    />
-                  </div>
-                )}
+                <div>
+                  <label className="mb-1 block font-medium text-brown">Delivery Estimate</label>
+                  <Input
+                    value={form.deliveryEstimateDays}
+                    onChange={(e) => setForm({ ...form, deliveryEstimateDays: e.target.value })}
+                  />
+                </div>
               </div>
 
               <div>
@@ -545,26 +813,274 @@ export default function AdminProductsPage() {
                 />
               </div>
 
-              <div>
-                <label className="mb-1 block font-medium text-brown">Primary Artwork Image</label>
-                <p className="mb-2 text-[11px] text-brown-muted">
-                  Upload the artwork itself, not a framed mockup or room photograph.
-                </p>
-                <div className="flex flex-wrap items-center gap-3">
+              {/* Multi-Image Canvas Gallery Section */}
+              <div className="space-y-3 rounded-[4px] border border-border bg-ivory/40 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold text-brown">
+                      Canvas Artwork Images ({images.length})
+                    </h3>
+                    <p className="text-[11px] text-brown-muted">
+                      Add primary &amp; angle gallery photos, upload files, or select from the Studio
+                      Canvas Library.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setGalleryPickerOpen((v) => !v)}
+                    >
+                      {galleryPickerOpen ? 'Hide Studio Library' : 'Studio Canvas Library'}
+                    </Button>
+                    <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[3px] border border-brown bg-white px-3 text-[11px] font-medium text-brown hover:bg-champagne/40">
+                      <Upload className="h-3.5 w-3.5" />
+                      {uploading ? 'Uploading...' : 'Upload Image(s)'}
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/*"
+                        onChange={handleImageUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {galleryPickerOpen && (
+                  <div className="grid grid-cols-3 gap-2 rounded-[3px] border border-border bg-white p-3 sm:grid-cols-6">
+                    {STUDIO_CANVAS_PRESETS.map((preset) => (
+                      <button
+                        key={preset.url}
+                        type="button"
+                        onClick={() => handleAddImageUrl(preset.url)}
+                        className="group overflow-hidden rounded-[2px] border border-border text-left hover:border-brown"
+                      >
+                        <img
+                          src={preset.url}
+                          alt={preset.label}
+                          className="h-16 w-full object-cover transition-transform group-hover:scale-105"
+                        />
+                        <span className="block truncate px-1.5 py-1 text-[10px] font-medium text-brown">
+                          + {preset.label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex gap-2">
                   <Input
-                    value={form.imageUrl}
-                    onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                    className="flex-1"
+                    value={newImageUrl}
+                    onChange={(e) => setNewImageUrl(e.target.value)}
+                    placeholder="Paste image URL (e.g., /images/canvas-art/coastal-horizon-canvas.jpg)"
+                    className="flex-1 bg-white"
                   />
-                  <label className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-[3px] border border-brown px-4 font-medium text-brown hover:bg-champagne/40">
-                    <Upload className="h-4 w-4" />
-                    {uploading ? 'Uploading...' : 'Upload Image'}
-                    <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
-                  </label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => handleAddImageUrl()}
+                  >
+                    Add URL
+                  </Button>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {images.map((img, idx) => (
+                    <div
+                      key={`${img.url}-${idx}`}
+                      className="flex items-center gap-2.5 rounded-[3px] border border-border bg-white p-2"
+                    >
+                      <img
+                        src={resolveImageUrl(img.url)}
+                        alt={img.alt || form.title}
+                        className="h-14 w-12 shrink-0 rounded-[2px] object-cover"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-mono text-[10px] text-brown-muted">
+                          {img.url}
+                        </div>
+                        <div className="mt-1 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPrimaryImage(idx)}
+                            className={`inline-flex items-center gap-1 rounded-[2px] px-2 py-0.5 text-[10px] font-semibold ${
+                              img.isPrimary
+                                ? 'bg-sage/30 text-brown'
+                                : 'bg-ivory text-brown-muted hover:text-brown'
+                            }`}
+                          >
+                            <Star className="h-3 w-3" />
+                            {img.isPrimary ? 'Primary' : 'Make Primary'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeImage(idx)}
+                            className="text-[10px] font-medium text-[#9E4747] hover:underline"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-4 pt-2">
+              {/* Dynamic Size & Price Variants */}
+              <div className="space-y-3 rounded-[4px] border border-border bg-ivory/40 p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-semibold text-brown">
+                      Sizes, Finishes &amp; Stock ({variants.length})
+                    </h3>
+                    <p className="text-[11px] text-brown-muted">
+                      Each size variant syncs directly to product filters, checkout pricing, and inventory.
+                    </p>
+                  </div>
+                  <Button type="button" size="sm" variant="outline" onClick={addVariantRow}>
+                    <Plus className="h-3.5 w-3.5" /> Add Variant
+                  </Button>
+                </div>
+
+                <div className="space-y-3">
+                  {variants.map((v, idx) => (
+                    <div
+                      key={`${v._id || idx}`}
+                      className="rounded-[3px] border border-border bg-white p-3 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-brown">Variant #{idx + 1}</span>
+                        {variants.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeVariantRow(idx)}
+                            className="text-[11px] font-medium text-[#9E4747] hover:underline"
+                          >
+                            Remove Variant
+                          </button>
+                        )}
+                      </div>
+                      <div className="grid gap-2.5 sm:grid-cols-3">
+                        <div>
+                          <label className="mb-1 block text-[11px] text-brown-muted">Variant SKU</label>
+                          <Input
+                            required
+                            value={v.sku}
+                            onChange={(e) => updateVariant(idx, { sku: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] text-brown-muted">Canvas Size</label>
+                          <select
+                            value={v.size}
+                            onChange={(e) => updateVariant(idx, { size: e.target.value })}
+                            className="h-10 w-full rounded-[3px] border border-border bg-white px-2.5 text-xs"
+                          >
+                            {!CANVAS_SIZE_OPTIONS.includes(v.size) && (
+                              <option value={v.size}>{v.size}</option>
+                            )}
+                            {CANVAS_SIZE_OPTIONS.map((size) => (
+                              <option key={size} value={size}>
+                                {size}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] text-brown-muted">Display Label</label>
+                          <Input
+                            required
+                            value={v.label}
+                            onChange={(e) => updateVariant(idx, { label: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                      <div className="grid gap-2.5 sm:grid-cols-5">
+                        <div>
+                          <label className="mb-1 block text-[11px] text-brown-muted">Material</label>
+                          <select
+                            value={v.material}
+                            onChange={(e) => updateVariant(idx, { material: e.target.value })}
+                            className="h-10 w-full rounded-[3px] border border-border bg-white px-2 text-xs"
+                          >
+                            {!CANVAS_MATERIAL_OPTIONS.includes(v.material) && (
+                              <option value={v.material}>{v.material}</option>
+                            )}
+                            {CANVAS_MATERIAL_OPTIONS.map((m) => (
+                              <option key={m} value={m}>
+                                {m}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] text-brown-muted">Color Palette</label>
+                          <select
+                            value={v.color}
+                            onChange={(e) => updateVariant(idx, { color: e.target.value })}
+                            className="h-10 w-full rounded-[3px] border border-border bg-white px-2 text-xs"
+                          >
+                            {!CANVAS_COLOR_OPTIONS.includes(v.color) && (
+                              <option value={v.color}>{v.color}</option>
+                            )}
+                            {CANVAS_COLOR_OPTIONS.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] text-brown-muted">Price (₹)</label>
+                          <Input
+                            type="number"
+                            required
+                            min={0}
+                            value={v.price}
+                            onChange={(e) => updateVariant(idx, { price: Number(e.target.value) })}
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] text-brown-muted">Sale ₹</label>
+                          <Input
+                            type="number"
+                            min={0}
+                            value={v.discountPrice}
+                            onChange={(e) => updateVariant(idx, { discountPrice: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] text-brown-muted">Stock</label>
+                          <Input
+                            type="number"
+                            required
+                            min={0}
+                            value={v.availableStock}
+                            onChange={(e) =>
+                              updateVariant(idx, { availableStock: Number(e.target.value) })
+                            }
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-medium text-brown">
+                  Search Tags (comma-separated, includes canvas)
+                </label>
+                <Input
+                  value={form.tagsInput}
+                  onChange={(e) => setForm({ ...form, tagsInput: e.target.value })}
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-4 pt-1">
                 <label className="flex items-center gap-2">
                   <input
                     type="checkbox"

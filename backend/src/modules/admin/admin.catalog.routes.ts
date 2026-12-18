@@ -4,10 +4,12 @@ import type { FilterQuery } from 'mongoose';
 import { z } from 'zod';
 import { AuthenticatedRequest, requireAdmin, requirePermission } from '../../middlewares/auth';
 import { validateRequest } from '../../middlewares/validateRequest';
+import { Auction } from '../../models/Auction';
 import { Category } from '../../models/Category';
 import { DigitalAsset } from '../../models/DigitalAsset';
 import { DownloadGrant } from '../../models/DownloadGrant';
 import { InventoryLog } from '../../models/InventoryLog';
+import { Order } from '../../models/Order';
 import { Product } from '../../models/Product';
 import type { IProduct } from '../../models/Product';
 import { recordAuditLog } from '../../services/auditService';
@@ -161,8 +163,59 @@ router.post(
     const existingSlug = await Product.findOne({ slug });
     const finalSlug = existingSlug ? `${slug}-${Date.now().toString().slice(-4)}` : slug;
 
+    const normalizedVariants = (req.body.variants || []).map((variant: Record<string, unknown>) => ({
+      ...variant,
+      discountPrice: variant.discountPrice === null ? undefined : variant.discountPrice,
+    }));
+
+    const tags = Array.isArray(req.body.tags) ? [...req.body.tags] : [];
+    const materials: string[] =
+      Array.isArray(req.body.materials) && req.body.materials.length > 0
+        ? req.body.materials
+        : Array.from(
+            new Set(
+              normalizedVariants
+                .map((v: { material?: string }) => String(v.material || ''))
+                .filter(Boolean)
+            )
+          );
+
+    const isCanvasEntry =
+      req.body.productType === 'physical' &&
+      (tags.some((t) => /canvas/i.test(t)) || materials.some((m) => /canvas/i.test(m)));
+    if (isCanvasEntry && !tags.some((t) => t.toLowerCase() === 'canvas')) {
+      tags.push('canvas');
+    }
+
+    const availableSizes =
+      Array.isArray(req.body.availableSizes) && req.body.availableSizes.length > 0
+        ? req.body.availableSizes
+        : Array.from(
+            new Set(
+              normalizedVariants
+                .map((v: { size?: string }) => String(v.size || ''))
+                .filter(Boolean)
+            )
+          );
+    const colors =
+      Array.isArray(req.body.colors) && req.body.colors.length > 0
+        ? req.body.colors
+        : Array.from(
+            new Set(
+              normalizedVariants
+                .map((v: { color?: string }) => String(v.color || ''))
+                .filter(Boolean)
+            )
+          );
+
     const product = await Product.create({
       ...req.body,
+      discountPrice: req.body.discountPrice === null ? undefined : req.body.discountPrice,
+      tags,
+      materials,
+      availableSizes,
+      colors,
+      variants: normalizedVariants,
       slug: finalSlug,
     });
 
@@ -189,26 +242,87 @@ router.patch(
     if (!product) throw new AppError('Product not found', 404, 'PRODUCT_NOT_FOUND');
 
     const before = { title: product.title, basePrice: product.basePrice, status: product.status };
-    const updates = { ...req.body };
-    if (updates.variants) {
+    const updates: Record<string, unknown> = { ...req.body };
+    if (updates.discountPrice === null) {
+      updates.discountPrice = undefined;
+    }
+
+    if (Array.isArray(updates.variants)) {
       const currentVariants = new Map(
         product.toObject().variants.map((variant) => [String(variant._id), variant])
       );
-      updates.variants = updates.variants.map((variant: Record<string, unknown>) => {
+      const nextVariants = updates.variants.map((variant: Record<string, unknown>) => {
+        const cleanedDiscount =
+          variant.discountPrice === null ? undefined : variant.discountPrice;
         const existing = variant._id
           ? currentVariants.get(String(variant._id))
           : undefined;
-        if (!existing) return variant;
+        if (!existing) {
+          return {
+            ...variant,
+            discountPrice: cleanedDiscount,
+          };
+        }
+
+        const requestedAvailable =
+          typeof variant.availableStock === 'number'
+            ? variant.availableStock
+            : existing.availableStock;
+        const requestedTotal =
+          typeof variant.totalStock === 'number'
+            ? Math.max(
+                variant.totalStock,
+                requestedAvailable + existing.reservedStock + existing.soldStock
+              )
+            : Math.max(
+                existing.totalStock,
+                requestedAvailable + existing.reservedStock + existing.soldStock
+              );
 
         return {
           ...existing,
           ...variant,
+          discountPrice: cleanedDiscount,
+          availableStock: requestedAvailable,
+          totalStock: requestedTotal,
           reservedStock: existing.reservedStock,
           soldStock: existing.soldStock,
         };
       });
+      updates.variants = nextVariants;
+
+      if (!updates.availableSizes) {
+        updates.availableSizes = Array.from(
+          new Set(
+            nextVariants
+              .map((v) => String((v as Record<string, unknown>).size || ''))
+              .filter(Boolean)
+          )
+        );
+      }
+      if (!updates.materials) {
+        updates.materials = Array.from(
+          new Set(
+            nextVariants
+              .map((v) => String((v as Record<string, unknown>).material || ''))
+              .filter(Boolean)
+          )
+        );
+      }
+      if (!updates.colors) {
+        updates.colors = Array.from(
+          new Set(
+            nextVariants
+              .map((v) => String((v as Record<string, unknown>).color || ''))
+              .filter(Boolean)
+          )
+        );
+      }
     }
     Object.assign(product, updates);
+    if (req.body.discountPrice === null) {
+      product.discountPrice = undefined;
+    }
     if (req.body.slug) product.slug = slugify(req.body.slug);
     await product.save();
 
@@ -231,6 +345,39 @@ router.delete(
   '/products/:id',
   requirePermission('products:write'),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const permanent = req.query.permanent === 'true';
+
+    if (permanent) {
+      const existing = await Product.findById(req.params.id);
+      if (!existing) throw new AppError('Product not found', 404, 'PRODUCT_NOT_FOUND');
+
+      const [hasOrder, hasAuction] = await Promise.all([
+        Order.exists({ 'items.product': existing._id }),
+        Auction.exists({ product: existing._id }),
+      ]);
+
+      if (hasOrder || hasAuction) {
+        throw new AppError(
+          'This artwork is linked to existing order or auction records. Archive it instead to preserve history.',
+          400,
+          'PRODUCT_IN_USE'
+        );
+      }
+
+      await Product.deleteOne({ _id: existing._id });
+      await recordAuditLog({
+        actor: req.user!._id,
+        actorRole: req.user!.role,
+        action: 'PRODUCT_DELETED',
+        resourceType: 'Product',
+        resourceId: String(existing._id),
+        beforeSnapshot: { title: existing.title, sku: existing.sku },
+        ipAddress: req.ip,
+      });
+
+      return sendSuccess(res, { _id: existing._id, deleted: true }, 'Product permanently deleted');
+    }
+
     const product = await Product.findByIdAndUpdate(
       req.params.id,
       { $set: { status: 'archived' } },

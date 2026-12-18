@@ -113,9 +113,8 @@ export const integrationStatus = {
   cloudinaryConfigured: Boolean(
     env.cloudinaryCloudName && env.cloudinaryApiKey && env.cloudinaryApiSecret
   ),
-  razorpayConfigured: Boolean(
-    env.razorpayKeyId && env.razorpayKeySecret && env.razorpayWebhookSecret
-  ),
+  razorpayConfigured: Boolean(env.razorpayKeyId && env.razorpayKeySecret),
+  razorpayWebhookConfigured: Boolean(env.razorpayWebhookSecret),
   shiprocketConfigured: Boolean(env.shiprocketEmail && env.shiprocketPassword),
   emailConfigured: Boolean(
     (env.emailProvider === 'resend' && env.resendApiKey) ||

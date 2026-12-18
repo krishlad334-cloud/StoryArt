@@ -62,22 +62,27 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const isLoginPage = pathname === '/admin/login';
 
   useEffect(() => {
-    if (authLoaded && (!user || user.role === 'customer')) {
-      router.push(`/login?redirect=${encodeURIComponent(pathname)}`);
+    if (!isLoginPage && authLoaded && !user) {
+      router.replace(`/admin/login?redirect=${encodeURIComponent(pathname)}`);
     }
-  }, [authLoaded, user, pathname, router]);
+  }, [isLoginPage, authLoaded, user, pathname, router]);
 
   useEffect(() => {
-    if (user && user.role !== 'customer') {
+    if (!isLoginPage && user && user.role !== 'customer') {
       apiFetch<{ items: NotificationItem[] }>('/notifications')
         .then((res) => setNotifications(res.data.items))
         .catch(() => undefined);
     }
-  }, [user]);
+  }, [isLoginPage, user]);
 
-  if (!authLoaded || !user || user.role === 'customer') {
+  if (isLoginPage) {
+    return <>{children}</>;
+  }
+
+  if (!authLoaded) {
     return (
       <div className="min-h-screen bg-ivory p-8">
         <Skeleton className="h-14 w-full" />
@@ -86,6 +91,51 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Skeleton className="h-32" />
           <Skeleton className="h-32" />
           <Skeleton className="h-32" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-ivory p-8 text-sm text-brown-muted">
+        Redirecting to Administrator Sign In...
+      </div>
+    );
+  }
+
+  if (user.role === 'customer') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-ivory px-4 py-12">
+        <div className="w-full max-w-md rounded-[4px] border border-border bg-white p-8 text-center shadow-elevated">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-terracotta">
+            Restricted Studio Access
+          </p>
+          <h1 className="mt-2 font-serif text-3xl font-medium text-brown">
+            Administrator Role Required
+          </h1>
+          <p className="mt-3 text-sm text-brown-muted">
+            You are currently signed in as Collector <strong>{user.email}</strong>. Sign in with an
+            authorized Administrator or Curator account to access the Admin Portal.
+          </p>
+          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+            <Link
+              href="/"
+              className="inline-flex h-10 items-center justify-center rounded-[3px] border border-border px-4 text-xs font-semibold text-brown hover:bg-ivory"
+            >
+              Return to Gallery
+            </Link>
+            <button
+              type="button"
+              onClick={async () => {
+                await logout();
+                router.push(`/admin/login?redirect=${encodeURIComponent(pathname)}`);
+              }}
+              className="inline-flex h-10 items-center justify-center rounded-[3px] bg-brown px-4 text-xs font-semibold text-white hover:bg-brown-deep"
+            >
+              Switch to Admin Account
+            </button>
+          </div>
         </div>
       </div>
     );

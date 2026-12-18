@@ -20,13 +20,23 @@ interface PaymentRow {
 
 export default function AdminPaymentsPage() {
   const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    apiFetch<PaymentRow[]>('/admin/payments').then((res) => setPayments(res.data));
+    apiFetch<PaymentRow[]>('/admin/payments')
+      .then((res) => setPayments(res.data))
+      .catch((err) =>
+        setError(err instanceof Error ? err.message : 'Could not load payment records')
+      );
   }, []);
 
   return (
     <div className="space-y-4">
+      {error && (
+        <div className="rounded-[4px] border border-[#C66B6B]/40 bg-[#F8E4E4] p-4 text-xs text-[#8E3535]">
+          {error}
+        </div>
+      )}
       <div className="rounded-[4px] border border-border bg-white p-4 text-xs text-brown-muted">
         Security Policy: Online Razorpay payments are settled strictly upon server cryptographic
         signature or verified webhook confirmation. Manual confirmation of unverified online payments

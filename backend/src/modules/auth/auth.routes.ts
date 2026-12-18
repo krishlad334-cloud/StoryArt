@@ -110,6 +110,7 @@ router.post(
       {
         user: serializeUser(user),
         accessToken,
+        refreshToken,
       },
       'Account registered successfully',
       201
@@ -163,6 +164,7 @@ router.post(
     return sendSuccess(res, {
       user: serializeUser(user),
       accessToken,
+      refreshToken,
     }, 'Signed in successfully');
   })
 );
@@ -223,6 +225,7 @@ router.post(
     return sendSuccess(res, {
       user: serializeUser(user),
       accessToken: newAccessToken,
+      refreshToken: newRefreshToken,
     }, 'Token refreshed');
   })
 );

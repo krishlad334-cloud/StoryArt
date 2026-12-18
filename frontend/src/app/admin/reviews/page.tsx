@@ -18,9 +18,13 @@ interface ReviewRow {
 
 export default function AdminReviewsPage() {
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
+  const [error, setError] = useState('');
 
   const load = () => {
-    apiFetch<ReviewRow[]>('/admin/reviews').then((res) => setReviews(res.data));
+    setError('');
+    apiFetch<ReviewRow[]>('/admin/reviews')
+      .then((res) => setReviews(res.data))
+      .catch((err) => setError(err instanceof Error ? err.message : 'Could not load reviews'));
   };
 
   useEffect(() => {
@@ -28,15 +32,24 @@ export default function AdminReviewsPage() {
   }, []);
 
   const moderate = async (id: string, moderationStatus: 'approved' | 'hidden') => {
-    await apiFetch(`/admin/reviews/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ moderationStatus }),
-    });
-    load();
+    try {
+      await apiFetch(`/admin/reviews/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ moderationStatus }),
+      });
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not moderate review');
+    }
   };
 
   return (
     <div className="space-y-4">
+      {error && (
+        <div className="rounded-[4px] border border-[#C66B6B]/40 bg-[#F8E4E4] p-4 text-xs text-[#8E3535]">
+          {error}
+        </div>
+      )}
       {reviews.map((r) => (
         <div
           key={r._id}

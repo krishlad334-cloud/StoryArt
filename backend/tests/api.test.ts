@@ -893,4 +893,185 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(storedWebpRes.status).toBe(200);
     expect(storedWebpRes.headers['content-type']).toContain('image/webp');
   });
+
+  it('10. Supports body refresh token rotation, multi-variant canvas CRUD, and payment failure retry', async () => {
+    // 1. Admin login returns refreshToken for cross-origin / refresh persistence
+    const adminLoginRes = await request(app).post('/api/v1/auth/login').send({
+      loginId: 'admin@storyart.gallery',
+      password: 'StoryArtAdmin!2026',
+    });
+    expect(adminLoginRes.status).toBe(200);
+    expect(adminLoginRes.body.data.accessToken).toBeTruthy();
+    expect(adminLoginRes.body.data.refreshToken).toBeTruthy();
+
+    // Refresh via JSON body without cookies
+    const refreshRes = await request(app)
+      .post('/api/v1/auth/refresh')
+      .send({ refreshToken: adminLoginRes.body.data.refreshToken });
+    expect(refreshRes.status).toBe(200);
+    expect(refreshRes.body.data.accessToken).toBeTruthy();
+    expect(refreshRes.body.data.refreshToken).toBeTruthy();
+
+    const adminBearer = refreshRes.body.data.accessToken as string;
+
+    // Customer cannot access Admin portal endpoints
+    const custDenied = await request(app)
+      .get('/api/v1/admin/dashboard')
+      .set('Cookie', customerCookie);
+    expect(custDenied.status).toBe(403);
+
+    // 2. Admin multi-image + multi-variant canvas product creation & storefront sync
+    const catRes = await request(app).get('/api/v1/categories');
+    const firstCat = catRes.body.data[0];
+    expect(firstCat).toBeTruthy();
+
+    const testSku = `SA-TEST-${Date.now().toString().slice(-5)}`;
+    const createProd = await request(app)
+      .post('/api/v1/admin/products')
+      .set('Authorization', `Bearer ${adminBearer}`)
+      .send({
+        title: 'Test Studio Canvas Gallery Edition',
+        shortDescription: 'Architectural gallery-wrapped canvas artwork for integration verification.',
+        description:
+          'A multi-variant test artwork printed on Belgian linen canvas for studio verification.',
+        productType: 'physical',
+        category: firstCat._id,
+        sku: testSku,
+        basePrice: 5200,
+        discountPrice: 4800,
+        orientation: 'portrait',
+        tags: ['canvas'],
+        images: [
+          {
+            url: '/images/canvas-art/coastal-horizon-canvas.jpg',
+            alt: 'Primary Canvas View',
+            isPrimary: true,
+          },
+          {
+            url: '/images/canvas-art/seascape-bench-canvas.jpg',
+            alt: 'Gallery Room View',
+            isPrimary: false,
+          },
+        ],
+        variants: [
+          {
+            sku: `${testSku}-1824`,
+            label: '18×24 in · Gallery Wrap',
+            size: '18x24 in',
+            color: 'Cerulean',
+            material: 'Belgian Linen Canvas',
+            orientation: 'portrait',
+            price: 5200,
+            discountPrice: 4800,
+            availableStock: 10,
+            totalStock: 10,
+            isActive: true,
+          },
+          {
+            sku: `${testSku}-2436`,
+            label: '24×36 in · Gallery Wrap',
+            size: '24x36 in',
+            color: 'Warm Ivory',
+            material: 'Belgian Linen Canvas',
+            orientation: 'portrait',
+            price: 7800,
+            availableStock: 6,
+            totalStock: 6,
+            isActive: true,
+          },
+        ],
+        status: 'published',
+      });
+    expect(createProd.status).toBe(201);
+    const createdProduct = createProd.body.data;
+    expect(createdProduct.images.length).toBe(2);
+    expect(createdProduct.variants.length).toBe(2);
+
+    // Syncs directly to public storefront product endpoint
+    const pubDetail = await request(app).get(`/api/v1/products/${createdProduct.slug}`);
+    expect(pubDetail.status).toBe(200);
+    expect(pubDetail.body.data.product.images.length).toBe(2);
+    expect(pubDetail.body.data.product.variants.length).toBe(2);
+
+    // Admin PATCH clears discountPrice cleanly
+    const patchProd = await request(app)
+      .patch(`/api/v1/admin/products/${createdProduct._id}`)
+      .set('Authorization', `Bearer ${adminBearer}`)
+      .send({ discountPrice: null });
+    expect(patchProd.status).toBe(200);
+    expect(patchProd.body.data.discountPrice).toBeUndefined();
+
+    // Admin permanent delete removes un-ordered product
+    const delProd = await request(app)
+      .delete(`/api/v1/admin/products/${createdProduct._id}?permanent=true`)
+      .set('Authorization', `Bearer ${adminBearer}`);
+    expect(delProd.status).toBe(200);
+    const afterDel = await request(app).get(`/api/v1/products/${createdProduct.slug}`);
+    expect(afterDel.status).toBe(404);
+
+    // 3. Payment failure recording & clean retry with UPI/GPay channel intent
+    const { Order } = await import('../src/models/Order');
+    const { Payment } = await import('../src/models/Payment');
+    const sampleOrder = await Order.create({
+      orderNumber: `SA-RETRY-${Date.now().toString().slice(-5)}`,
+      orderType: 'physical',
+      items: [
+        {
+          title: 'Coastal Horizon Tranquility Canvas',
+          sku: 'SA-CAN-105-1824',
+          productType: 'physical',
+          quantity: 1,
+          unitPrice: 4950,
+          effectiveUnitPrice: 4950,
+          lineTotal: 4950,
+          weightGrams: 1650,
+        },
+      ],
+      pricing: {
+        subtotal: 4950,
+        discountTotal: 0,
+        shippingFee: 0,
+        taxRatePercent: 12,
+        taxTotal: 594,
+        grandTotal: 5544,
+        currency: 'INR',
+      },
+      shippingMethod: 'standard',
+      paymentMethod: 'razorpay',
+      paymentStatus: 'pending',
+      fulfillmentStatus: 'order_placed',
+    });
+
+    await Payment.create({
+      order: sampleOrder._id,
+      amount: 5544,
+      currency: 'INR',
+      paymentMethod: 'upi',
+      gateway: 'razorpay',
+      gatewayOrderId: 'order_failed_attempt_1',
+      idempotencyKey: `pay-${sampleOrder.orderNumber}`,
+      status: 'created',
+    });
+
+    const failRes = await request(app).post('/api/v1/payments/failure').send({
+      orderId: String(sampleOrder._id),
+      gatewayOrderId: 'order_failed_attempt_1',
+      reason: 'UPI collect timed out in Google Pay',
+      code: 'BAD_REQUEST_ERROR',
+    });
+    expect(failRes.status).toBe(200);
+    expect(failRes.body.data.paymentStatus).toBe('failed');
+    expect(failRes.body.data.retryAvailable).toBe(true);
+
+    // Next /payments/create attempt with failed existing payment handles retry cleanly
+    const retryRes = await request(app).post('/api/v1/payments/create').send({
+      orderId: String(sampleOrder._id),
+      preferredChannel: 'upi',
+    });
+    expect(retryRes.status).toBe(200);
+    expect(retryRes.body.data.gatewayStatus).toBe('pending_configuration');
+
+    await Payment.deleteMany({ order: sampleOrder._id });
+    await Order.deleteOne({ _id: sampleOrder._id });
+  });
 });

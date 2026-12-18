@@ -32,7 +32,15 @@ export default function AdminCouponsPage() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const load = () => {
-    apiFetch<CouponRow[]>('/admin/coupons').then((res) => setCoupons(res.data));
+    apiFetch<CouponRow[]>('/admin/coupons')
+      .then((res) => setCoupons(res.data))
+      .catch((err) =>
+        pushToast({
+          title: 'Could not load coupons',
+          description: err instanceof Error ? err.message : undefined,
+          variant: 'error',
+        })
+      );
   };
 
   useEffect(() => {

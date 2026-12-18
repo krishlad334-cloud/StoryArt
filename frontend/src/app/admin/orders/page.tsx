@@ -36,10 +36,16 @@ export default function AdminOrdersPage() {
     const params = new URLSearchParams();
     if (search) params.set('search', search);
     if (statusFilter !== 'all') params.set('fulfillmentStatus', statusFilter);
-    apiFetch<OrderRecord[]>(`/admin/orders?${params.toString()}`).then((res) =>
-      setOrders(res.data)
-    );
-  }, [search, statusFilter]);
+    apiFetch<OrderRecord[]>(`/admin/orders?${params.toString()}`)
+      .then((res) => setOrders(res.data))
+      .catch((err) =>
+        pushToast({
+          title: 'Could not load orders',
+          description: err instanceof Error ? err.message : undefined,
+          variant: 'error',
+        })
+      );
+  }, [search, statusFilter, pushToast]);
 
   useEffect(() => {
     load();

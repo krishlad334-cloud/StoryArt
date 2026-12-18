@@ -15,7 +15,15 @@ export default function AdminCategoriesPage() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const load = () => {
-    apiFetch<Category[]>('/admin/categories?canvasOnly=true').then((res) => setCategories(res.data));
+    apiFetch<Category[]>('/admin/categories?canvasOnly=true')
+      .then((res) => setCategories(res.data))
+      .catch((err) =>
+        pushToast({
+          title: 'Could not load categories',
+          description: err instanceof Error ? err.message : undefined,
+          variant: 'error',
+        })
+      );
   };
 
   useEffect(() => {

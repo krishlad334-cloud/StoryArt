@@ -23,7 +23,15 @@ export default function AdminShippingPage() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const load = () => {
-    apiFetch<ShipmentRow[]>('/admin/shipments').then((res) => setShipments(res.data));
+    apiFetch<ShipmentRow[]>('/admin/shipments')
+      .then((res) => setShipments(res.data))
+      .catch((err) =>
+        pushToast({
+          title: 'Could not load shipments',
+          description: err instanceof Error ? err.message : undefined,
+          variant: 'error',
+        })
+      );
   };
 
   useEffect(() => {

@@ -3,9 +3,10 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { Button, Input } from '@/components/ui/primitives';
-import { apiFetch, setStoredAccessToken } from '@/lib/api';
+import { apiFetch, setStoredAuthTokens } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 import { User } from '@/types';
 
@@ -14,13 +15,17 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const redirect = searchParams.get('redirect') || '';
   const verifyToken = searchParams.get('verify') || '';
+  const isAdminIntent = redirect.startsWith('/admin');
 
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [verifyMsg, setVerifyMsg] = useState('');
 
+  const user = useStoryArtStore((s) => s.user);
+  const authLoaded = useStoryArtStore((s) => s.authLoaded);
   const setUser = useStoryArtStore((s) => s.setUser);
   const mergeGuestCart = useStoryArtStore((s) => s.mergeGuestCart);
   const fetchWishlist = useStoryArtStore((s) => s.fetchWishlist);
@@ -36,25 +41,43 @@ function LoginForm() {
       .catch(() => undefined);
   }, [verifyToken]);
 
+  useEffect(() => {
+    if (authLoaded && user && isAdminIntent && user.role !== 'customer') {
+      router.replace(redirect || '/admin/dashboard');
+    }
+  }, [authLoaded, user, isAdminIntent, redirect, router]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
     try {
-      const res = await apiFetch<{ user: User; accessToken?: string }>('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ loginId, password }),
-      });
+      const normalizedId = loginId.trim();
+      const res = await apiFetch<{ user: User; accessToken?: string; refreshToken?: string }>(
+        '/auth/login',
+        {
+          method: 'POST',
+          body: JSON.stringify({ loginId: normalizedId, password }),
+        }
+      );
 
-      if (res.data.accessToken) {
-        setStoredAccessToken(res.data.accessToken);
+      if (res.data.accessToken || res.data.refreshToken) {
+        setStoredAuthTokens(res.data.accessToken, res.data.refreshToken);
       }
       setUser(res.data.user);
       await mergeGuestCart();
       await fetchWishlist();
+
+      if (isAdminIntent && res.data.user.role === 'customer') {
+        setError(
+          'Signed in with a Collector account. Administrator credentials are required for the Admin Portal.'
+        );
+        return;
+      }
+
       pushToast({ title: `Welcome back, ${res.data.user.name}`, variant: 'success' });
 
-      if (redirect) {
+      if (redirect && (!isAdminIntent || res.data.user.role !== 'customer')) {
         router.push(redirect);
       } else if (res.data.user.role !== 'customer') {
         router.push('/admin/dashboard');
@@ -75,9 +98,19 @@ function LoginForm() {
           <Link href="/" className="inline-block">
             <StoryArtLogo />
           </Link>
-          <h1 className="mt-6 font-serif text-3xl font-medium text-brown">Collector Sign In</h1>
+          {isAdminIntent && (
+            <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-champagne/60 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-brown">
+              <ShieldCheck className="h-3.5 w-3.5 text-terracotta" />
+              Admin Studio Access
+            </div>
+          )}
+          <h1 className="mt-5 font-serif text-3xl font-medium text-brown">
+            {isAdminIntent ? 'Administrator Sign In' : 'Collector Sign In'}
+          </h1>
           <p className="mt-1.5 text-sm text-brown-muted">
-            Access your orders, digital downloads, custom frames, and live auction bids.
+            {isAdminIntent
+              ? 'Sign in with your administrator email or login ID to manage the gallery.'
+              : 'Access your orders, digital downloads, custom frames, and live auction bids.'}
           </p>
         </div>
 
@@ -105,13 +138,25 @@ function LoginForm() {
                 Forgot password?
               </Link>
             </div>
-            <Input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-            />
+            <div className="relative">
+              <Input
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-brown-muted hover:text-brown"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
           {error && (

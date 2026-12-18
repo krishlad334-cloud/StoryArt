@@ -13,7 +13,15 @@ export default function AdminHomepagePage() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const load = () => {
-    apiFetch<HomepageSection[]>('/admin/homepage').then((res) => setSections(res.data));
+    apiFetch<HomepageSection[]>('/admin/homepage')
+      .then((res) => setSections(res.data))
+      .catch((err) =>
+        pushToast({
+          title: 'Could not load homepage sections',
+          description: err instanceof Error ? err.message : undefined,
+          variant: 'error',
+        })
+      );
   };
 
   useEffect(() => {

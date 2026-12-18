@@ -2,9 +2,15 @@
 
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { CheckoutConfirmation } from '@/components/checkout/CheckoutConfirmation';
+import {
+  CheckoutConfirmation,
+  VerifiedPaymentSummary,
+} from '@/components/checkout/CheckoutConfirmation';
 import { CheckoutStepContact } from '@/components/checkout/CheckoutStepContact';
-import { CheckoutStepPayment } from '@/components/checkout/CheckoutStepPayment';
+import {
+  CheckoutStepPayment,
+  PreferredOnlineChannel,
+} from '@/components/checkout/CheckoutStepPayment';
 import { CheckoutStepShipping } from '@/components/checkout/CheckoutStepShipping';
 import { CheckoutSummarySidebar } from '@/components/checkout/CheckoutSummarySidebar';
 import { AddressFormState, EMPTY_ADDRESS } from '@/components/checkout/types';
@@ -56,11 +62,17 @@ function CheckoutContent() {
 
   const [shippingMethod, setShippingMethod] = useState<'standard' | 'express'>('standard');
   const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'cod'>('razorpay');
+  const [preferredChannel, setPreferredChannel] = useState<PreferredOnlineChannel>('all');
 
   const [placingOrder, setPlacingOrder] = useState(false);
+  const [verifyingPayment, setVerifyingPayment] = useState(false);
+  const [paymentFailure, setPaymentFailure] = useState<{ message: string; code?: string } | null>(
+    null
+  );
   const [createdOrder, setCreatedOrder] = useState<OrderRecord | null>(null);
   const [gatewayPendingConfig, setGatewayPendingConfig] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRecord | null>(null);
+  const [paymentDetails, setPaymentDetails] = useState<VerifiedPaymentSummary | null>(null);
   const checkoutIdempotencyKey = useRef<string | null>(null);
 
   const getCheckoutIdempotencyKey = (): string => {
@@ -142,7 +154,84 @@ function CheckoutContent() {
     }
   }, [cart.codEligible, paymentMethod]);
 
+  const buildRazorpayConfig = (channel: PreferredOnlineChannel) => {
+    if (channel === 'all') {
+      return {
+        display: {
+          blocks: {
+            upi_preferred: {
+              name: 'Google Pay (GPay) & UPI',
+              instruments: [{ method: 'upi' }],
+            },
+            cards_and_banks: {
+              name: 'Cards, NetBanking & Wallets',
+              instruments: [{ method: 'card' }, { method: 'netbanking' }, { method: 'wallet' }],
+            },
+          },
+          sequence: ['block.upi_preferred', 'block.cards_and_banks'],
+          preferences: { show_default_blocks: true },
+        },
+      };
+    }
+
+    const blockMap: Record<Exclude<PreferredOnlineChannel, 'all'>, { name: string; method: string }> = {
+      upi: { name: 'Google Pay (GPay) & UPI', method: 'upi' },
+      card: { name: 'Credit & Debit Cards', method: 'card' },
+      netbanking: { name: 'Indian Net Banking', method: 'netbanking' },
+      wallet: { name: 'Wallets', method: 'wallet' },
+    };
+
+    const chosen = blockMap[channel];
+    const remainingMethods = (['upi', 'card', 'netbanking', 'wallet'] as const).filter(
+      (m) => m !== chosen.method
+    );
+
+    return {
+      display: {
+        blocks: {
+          selected_channel: {
+            name: chosen.name,
+            instruments: [{ method: chosen.method }],
+          },
+          other_channels: {
+            name: 'Other Payment Methods',
+            instruments: remainingMethods.map((m) => ({ method: m })),
+          },
+        },
+        sequence: ['block.selected_channel', 'block.other_channels'],
+        preferences: { show_default_blocks: false },
+      },
+    };
+  };
+
+  const formatIndianPhoneForGateway = (rawPhone?: string): string | undefined => {
+    if (!rawPhone) return undefined;
+    const digits = rawPhone.replace(/\D/g, '');
+    if (digits.length >= 10) {
+      return digits.slice(-10);
+    }
+    return digits || undefined;
+  };
+
+  const recordGatewayFailure = async (params: {
+    orderId: string;
+    gatewayOrderId?: string;
+    reason?: string;
+    code?: string;
+    cancelledByCustomer?: boolean;
+  }) => {
+    try {
+      await apiFetch('/payments/failure', {
+        method: 'POST',
+        body: JSON.stringify(params),
+      });
+    } catch {
+      // Do not mask UI error feedback if logging failure hits a transient issue
+    }
+  };
+
   const initiateOnlinePayment = async (order: OrderRecord) => {
+    setPaymentFailure(null);
     const payRes = await apiFetch<{
       gatewayConfigured: boolean;
       gatewayStatus?: string;
@@ -153,7 +242,7 @@ function CheckoutContent() {
       message?: string;
     }>('/payments/create', {
       method: 'POST',
-      body: JSON.stringify({ orderId: order._id }),
+      body: JSON.stringify({ orderId: order._id, preferredChannel }),
     });
 
     if (!payRes.data.gatewayConfigured || !payRes.data.gatewayOrderId) {
@@ -181,42 +270,76 @@ function CheckoutContent() {
       amount: payRes.data.amountPaise,
       currency: payRes.data.currency || 'INR',
       name: 'STORY ART',
-      description: `Order ${order.orderNumber}`,
+      description: `Order ${order.orderNumber} · Every Frame Tells a Story`,
       order_id: payRes.data.gatewayOrderId,
       prefill: {
         name: shippingAddress.fullName || user?.name,
         email: guestEmail || user?.email,
-        contact: shippingAddress.phone || user?.mobile,
+        contact: formatIndianPhoneForGateway(
+          shippingAddress.phone || guestPhone || user?.mobile
+        ),
       },
+      config: buildRazorpayConfig(preferredChannel),
       theme: { color: '#183D34' },
       handler: async (response: {
         razorpay_order_id: string;
         razorpay_payment_id: string;
         razorpay_signature: string;
       }) => {
+        setVerifyingPayment(true);
         try {
-          const verified = await apiFetch<{ order: OrderRecord }>('/payments/verify', {
+          const verified = await apiFetch<{
+            order: OrderRecord;
+            payment?: {
+              gatewayPaymentId?: string;
+              gatewayOrderId?: string;
+              paymentMethod?: string;
+            };
+          }>('/payments/verify', {
             method: 'POST',
             body: JSON.stringify({
               orderId: order._id,
               ...response,
+              preferredChannel,
             }),
           });
           setConfirmedOrder(verified.data.order);
+          setPaymentDetails({
+            gatewayPaymentId: verified.data.payment?.gatewayPaymentId || response.razorpay_payment_id,
+            gatewayOrderId: verified.data.payment?.gatewayOrderId || response.razorpay_order_id,
+            paymentMethod: verified.data.payment?.paymentMethod || preferredChannel,
+          });
+          setPaymentFailure(null);
           clearCheckoutIdempotencyKey();
           setStep(4);
           await fetchCart();
           pushToast({ title: 'Payment verified & order confirmed!', variant: 'success' });
         } catch (err) {
+          const msg =
+            err instanceof Error
+              ? err.message
+              : 'Payment signature could not be verified. Please contact support or retry.';
+          setPaymentFailure({ message: msg });
           pushToast({
             title: 'Payment verification failed',
-            description: err instanceof Error ? err.message : undefined,
+            description: msg,
             variant: 'error',
           });
+        } finally {
+          setVerifyingPayment(false);
         }
       },
       modal: {
         ondismiss: () => {
+          void recordGatewayFailure({
+            orderId: order._id,
+            gatewayOrderId: payRes.data.gatewayOrderId,
+            reason: 'Payment modal closed before completion',
+            cancelledByCustomer: true,
+          });
+          setPaymentFailure({
+            message: `Checkout closed before payment finished for order ${order.orderNumber}.`,
+          });
           pushToast({
             title: 'Payment cancelled',
             description: 'Your order is still pending. You can reopen secure checkout to try again.',
@@ -226,12 +349,19 @@ function CheckoutContent() {
       },
     });
     rzp.on('payment.failed', (response) => {
+      const description =
+        response.error?.description ||
+        response.error?.reason ||
+        'The payment was declined or interrupted. Please try another method (GPay, UPI, Card, or Net Banking).';
+      void recordGatewayFailure({
+        orderId: order._id,
+        gatewayOrderId: payRes.data.gatewayOrderId,
+        reason: description,
+      });
+      setPaymentFailure({ message: description });
       pushToast({
         title: 'Payment failed',
-        description:
-          response.error?.description ||
-          response.error?.reason ||
-          'The payment was not completed. Please try another supported method.',
+        description,
         variant: 'error',
       });
     });
@@ -311,6 +441,7 @@ function CheckoutContent() {
       <CheckoutConfirmation
         order={confirmedOrder || createdOrder!}
         gatewayPendingConfig={gatewayPendingConfig}
+        paymentDetails={paymentDetails}
       />
     );
   }
@@ -380,9 +511,14 @@ function CheckoutContent() {
           {step === 3 && (
             <CheckoutStepPayment
               paymentMethod={paymentMethod}
+              preferredChannel={preferredChannel}
               onPaymentMethodChange={setPaymentMethod}
+              onPreferredChannelChange={setPreferredChannel}
               codEligible={cart.codEligible}
               hasExistingOrder={Boolean(createdOrder)}
+              existingOrderNumber={createdOrder?.orderNumber}
+              paymentFailure={paymentFailure}
+              verifyingPayment={verifyingPayment}
               placingOrder={placingOrder}
               onBack={() => setStep(2)}
               onPlaceOrder={handlePlaceOrder}

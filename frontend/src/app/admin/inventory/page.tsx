@@ -43,11 +43,19 @@ export default function AdminInventoryPage() {
   const load = useCallback(() => {
     apiFetch<{ items: InventoryRow[]; logs: InventoryLogRow[] }>(
       `/admin/inventory?lowStockOnly=${lowOnly}`
-    ).then((res) => {
-      setItems(res.data.items);
-      setLogs(res.data.logs);
-    });
-  }, [lowOnly]);
+    )
+      .then((res) => {
+        setItems(res.data.items);
+        setLogs(res.data.logs);
+      })
+      .catch((err) =>
+        pushToast({
+          title: 'Could not load inventory',
+          description: err instanceof Error ? err.message : undefined,
+          variant: 'error',
+        })
+      );
+  }, [lowOnly, pushToast]);
 
   useEffect(() => {
     load();

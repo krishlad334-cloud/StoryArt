@@ -76,6 +76,31 @@ export const isRazorpayPaymentCaptured = async (params: {
   );
 };
 
+export const getRazorpayPaymentMetadata = async (
+  paymentId: string
+): Promise<{
+  method?: string;
+  vpa?: string;
+  bank?: string;
+  wallet?: string;
+  cardId?: string;
+} | null> => {
+  const client = getRazorpayClient();
+  if (!client) return null;
+  try {
+    const payment = await client.payments.fetch(paymentId);
+    return {
+      method: payment.method ? String(payment.method) : undefined,
+      vpa: payment.vpa ? String(payment.vpa) : undefined,
+      bank: payment.bank ? String(payment.bank) : undefined,
+      wallet: payment.wallet ? String(payment.wallet) : undefined,
+      cardId: payment.card_id ? String(payment.card_id) : undefined,
+    };
+  } catch {
+    return null;
+  }
+};
+
 export const verifyRazorpayPaymentSignature = (
   razorpayOrderId: string,
   razorpayPaymentId: string,

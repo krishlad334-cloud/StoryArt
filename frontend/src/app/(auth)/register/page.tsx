@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { Button, Input } from '@/components/ui/primitives';
-import { apiFetch, setStoredAccessToken } from '@/lib/api';
+import { apiFetch, setStoredAuthTokens } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 import { User } from '@/types';
 
@@ -27,13 +27,13 @@ export default function RegisterPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await apiFetch<{ user: User; accessToken?: string }>('/auth/register', {
+      const res = await apiFetch<{ user: User; accessToken?: string; refreshToken?: string }>('/auth/register', {
         method: 'POST',
         body: JSON.stringify({ name, email, mobile, password }),
       });
 
-      if (res.data.accessToken) {
-        setStoredAccessToken(res.data.accessToken);
+      if (res.data.accessToken || res.data.refreshToken) {
+        setStoredAuthTokens(res.data.accessToken, res.data.refreshToken);
       }
       setUser(res.data.user);
       await mergeGuestCart();

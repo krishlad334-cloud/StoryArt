@@ -7,12 +7,24 @@ import { Badge, Button } from '@/components/ui/primitives';
 import { formatINR } from '@/lib/utils';
 import { OrderRecord } from '@/types';
 
+export interface VerifiedPaymentSummary {
+  gatewayPaymentId?: string;
+  gatewayOrderId?: string;
+  paymentMethod?: string;
+}
+
 interface Props {
   order: OrderRecord;
   gatewayPendingConfig: string | null;
+  paymentDetails?: VerifiedPaymentSummary | null;
 }
 
-export function CheckoutConfirmation({ order, gatewayPendingConfig }: Props) {
+export function CheckoutConfirmation({ order, gatewayPendingConfig, paymentDetails }: Props) {
+  const methodLabel =
+    paymentDetails?.paymentMethod && paymentDetails.paymentMethod !== 'razorpay'
+      ? `${paymentDetails.paymentMethod.toUpperCase()} · RAZORPAY`
+      : order.paymentMethod.toUpperCase();
+
   return (
     <div className="gallery-container py-12 sm:py-16">
       <div className="mx-auto max-w-2xl rounded-[4px] border border-border bg-white p-8 shadow-elevated">
@@ -48,8 +60,24 @@ export function CheckoutConfirmation({ order, gatewayPendingConfig }: Props) {
           </div>
           <div className="flex justify-between">
             <span className="text-brown-muted">Payment Method</span>
-            <span className="uppercase">{order.paymentMethod}</span>
+            <span className="uppercase">{methodLabel}</span>
           </div>
+          {paymentDetails?.gatewayPaymentId && (
+            <div className="flex justify-between">
+              <span className="text-brown-muted">Transaction ID</span>
+              <span className="font-mono text-xs text-brown">
+                {paymentDetails.gatewayPaymentId}
+              </span>
+            </div>
+          )}
+          {paymentDetails?.gatewayOrderId && (
+            <div className="flex justify-between">
+              <span className="text-brown-muted">Gateway Reference</span>
+              <span className="font-mono text-xs text-brown-muted">
+                {paymentDetails.gatewayOrderId}
+              </span>
+            </div>
+          )}
           <div className="flex justify-between">
             <span className="text-brown-muted">Payment Status</span>
             <Badge variant={order.paymentStatus === 'paid' ? 'sage' : 'terracotta'}>

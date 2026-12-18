@@ -16,7 +16,19 @@ const MATERIALS = [
   'Belgian Linen Canvas',
   'Gallery-wrapped canvas',
 ];
-const COLORS = ['Terracotta', 'Sage Green', 'Warm Ivory', 'Sienna', 'Charcoal', 'Olive'];
+const COLORS = [
+  'Terracotta',
+  'Sage Green',
+  'Deep Forest',
+  'Warm Ivory',
+  'Sienna',
+  'Ochre',
+  'Cerulean',
+  'Travertine',
+  'Espresso',
+  'Charcoal',
+  'Olive',
+];
 const ORIENTATIONS = ['portrait', 'landscape', 'square', 'panoramic'];
 
 function ShopContent() {

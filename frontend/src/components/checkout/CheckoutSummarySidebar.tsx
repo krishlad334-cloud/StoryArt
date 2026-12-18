@@ -26,10 +26,7 @@ export function CheckoutSummarySidebar({ createdOrder, cart, shippingMethod }: P
 
   const displayedGrandTotal = createdOrder
     ? createdOrder.pricing.grandTotal
-    : cart.pricing.grandTotal +
-      (shippingMethod === 'express' && cart.hasPhysicalItems
-        ? Math.max(0, 399 - cart.pricing.shippingFee)
-        : 0);
+    : Math.max(0, cart.pricing.grandTotal - pricing.shippingFee + displayedShippingFee);
 
   return (
     <aside className="lg:col-span-5">

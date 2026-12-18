@@ -71,6 +71,10 @@ export default function OrderDetailPage() {
   if (loading) return <Skeleton className="h-80 w-full" />;
   if (!order) return <div className="p-8 text-sm text-brown-muted">Order not found.</div>;
 
+  const canPayNow =
+    order.paymentMethod === 'razorpay' &&
+    (order.paymentStatus === 'pending' || order.paymentStatus === 'failed') &&
+    order.fulfillmentStatus !== 'cancelled';
   const canCancel = ['order_placed', 'payment_confirmed', 'processing'].includes(
     order.fulfillmentStatus
   );
@@ -88,6 +92,11 @@ export default function OrderDetailPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="terracotta">{formatStatusLabel(order.fulfillmentStatus)}</Badge>
+          {canPayNow && (
+            <Link href={`/checkout?orderId=${order._id}`}>
+              <Button size="sm">Complete Payment</Button>
+            </Link>
+          )}
           <Link href={`/orders/${order._id}/track`}>
             <Button variant="outline" size="sm">
               Track Order

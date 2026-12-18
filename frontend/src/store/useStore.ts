@@ -93,15 +93,34 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
       const res = await apiFetch<{ user: User }>('/auth/me', { skipAuthRefresh: false });
       set({ user: res.data.user, authLoaded: true });
       return res.data.user;
-    } catch {
-      set({ user: null, authLoaded: true });
-      return null;
+    } catch (err) {
+      const status =
+        typeof err === 'object' && err !== null && 'status' in err
+          ? Number((err as { status?: number }).status)
+          : undefined;
+      if (status === 401 || status === 403 || !get().user) {
+        if (status === 401 || status === 403) {
+          clearStoredAccessToken();
+        }
+        set({ user: null, authLoaded: true });
+        return null;
+      }
+      set({ authLoaded: true });
+      return get().user;
     }
   },
 
   logout: async () => {
+    const refreshToken =
+      typeof window !== 'undefined'
+        ? window.localStorage.getItem('story_art_refresh_token') ||
+          window.sessionStorage.getItem('story_art_refresh_token')
+        : null;
     try {
-      await apiFetch('/auth/logout', { method: 'POST' });
+      await apiFetch('/auth/logout', {
+        method: 'POST',
+        body: refreshToken ? JSON.stringify({ refreshToken }) : undefined,
+      });
     } catch {
       // Ignore logout network error
     }

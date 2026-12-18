@@ -167,11 +167,14 @@ export default function ProductDetailPage() {
     product.productType === 'digital' ? 999 : activeVariant?.availableStock ?? 0;
 
   const isWishlisted = wishlistIds.includes(product._id);
-  const productImages = product.images.slice(0, 1).map((image) => ({
+  const productImages = (product.images || []).map((image, idx) => ({
     ...image,
-    url: getCanvasArtworkImageUrl(product.slug, image.url),
+    url:
+      idx === 0
+        ? getCanvasArtworkImageUrl(product.slug, image.url)
+        : resolveImageUrl(image.url),
   }));
-  const currentImg = productImages[0]?.url;
+  const currentImg = productImages[activeImageIdx]?.url || productImages[0]?.url;
   const frameDetails = /\b(frames?|framing|framed|walnut|oak|brass|mat)\b/i;
   const displayShortDescription = frameDetails.test(product.shortDescription)
     ? 'Gallery-wrapped canvas artwork, made to add warmth and character to your walls.'

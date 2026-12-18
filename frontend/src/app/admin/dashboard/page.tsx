@@ -62,15 +62,20 @@ export default function AdminDashboardPage() {
   const [endDate, setEndDate] = useState('');
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     setLoading(true);
+    setError('');
     const params = new URLSearchParams({ range });
     if (range === 'custom' && startDate) params.set('startDate', startDate);
     if (range === 'custom' && endDate) params.set('endDate', endDate);
 
     apiFetch<DashboardData>(`/admin/dashboard?${params.toString()}`)
       .then((res) => setData(res.data))
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Unable to load dashboard analytics');
+      })
       .finally(() => setLoading(false));
   }, [range, startDate, endDate]);
 
@@ -80,6 +85,15 @@ export default function AdminDashboardPage() {
         {Array.from({ length: 8 }).map((_, i) => (
           <Skeleton key={i} className="h-28" />
         ))}
+      </div>
+    );
+  }
+
+  if (error && !data) {
+    return (
+      <div className="rounded-[4px] border border-border bg-white p-6 text-sm text-[#8E3535] shadow-card">
+        <p className="font-semibold">Dashboard Data Unavailable</p>
+        <p className="mt-1 text-xs">{error}</p>
       </div>
     );
   }

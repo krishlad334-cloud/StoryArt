@@ -11,6 +11,7 @@ import { env } from '../../config/env';
 import { confirmPaidOrder } from '../../services/orderLifecycleService';
 import {
   createGatewayOrder,
+  getRazorpayPaymentMetadata,
   isRazorpayPaymentCaptured,
   verifyRazorpayPaymentSignature,
   verifyRazorpayWebhookSignature,
@@ -39,6 +40,7 @@ const router = Router();
 const createPaymentSchema = z.object({
   orderId: z.string().min(1),
   idempotencyKey: z.string().min(6).max(120).optional(),
+  preferredChannel: z.enum(['all', 'upi', 'card', 'netbanking', 'wallet']).optional(),
 });
 
 const verifyPaymentSchema = z.object({
@@ -46,6 +48,15 @@ const verifyPaymentSchema = z.object({
   razorpay_order_id: z.string().min(4),
   razorpay_payment_id: z.string().min(4),
   razorpay_signature: z.string().min(8),
+  preferredChannel: z.string().optional(),
+});
+
+const failurePaymentSchema = z.object({
+  orderId: z.string().min(1),
+  gatewayOrderId: z.string().optional(),
+  reason: z.string().max(400).optional(),
+  code: z.string().max(120).optional(),
+  cancelledByCustomer: z.boolean().optional(),
 });
 
 router.post(
@@ -53,7 +64,7 @@ router.post(
   optionalAuth,
   validateRequest({ body: createPaymentSchema }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const { orderId, idempotencyKey } = req.body;
+    const { orderId, idempotencyKey, preferredChannel } = req.body;
     const order = await Order.findById(orderId).select('+guestSessionId');
 
     if (!order) {
@@ -76,8 +87,8 @@ router.post(
       throw new AppError('Cannot pay for a cancelled order', 400, 'ORDER_CANCELLED');
     }
 
-    const key = idempotencyKey || `pay-${order.orderNumber}`;
-    const existingPayment = await Payment.findOne({ idempotencyKey: key });
+    const baseKey = idempotencyKey || `pay-${order.orderNumber}`;
+    const existingPayment = await Payment.findOne({ idempotencyKey: baseKey });
     if (existingPayment && String(existingPayment.order) !== String(order._id)) {
       throw new AppError(
         'Idempotency key is already associated with another order',
@@ -85,7 +96,12 @@ router.post(
         'IDEMPOTENCY_CONFLICT'
       );
     }
-    if (existingPayment && existingPayment.gatewayOrderId) {
+
+    if (
+      existingPayment &&
+      existingPayment.gatewayOrderId &&
+      existingPayment.status !== 'failed'
+    ) {
       return sendSuccess(res, {
         gatewayConfigured: true,
         paymentId: existingPayment._id,
@@ -97,6 +113,28 @@ router.post(
       });
     }
 
+    // Check if there is still an open unpaid Razorpay attempt on a prior retry
+    const activePendingPayment = await Payment.findOne({
+      order: order._id,
+      gateway: 'razorpay',
+      status: { $in: ['created', 'authorized'] },
+      gatewayOrderId: { $exists: true, $ne: null },
+    }).sort({ createdAt: -1 });
+
+    if (activePendingPayment && activePendingPayment.amount === order.pricing.grandTotal) {
+      return sendSuccess(res, {
+        gatewayConfigured: true,
+        paymentId: activePendingPayment._id,
+        gatewayOrderId: activePendingPayment.gatewayOrderId,
+        amountPaise: Math.round(activePendingPayment.amount * 100),
+        currency: activePendingPayment.currency,
+        keyId: env.razorpayKeyId,
+        orderNumber: order.orderNumber,
+      });
+    }
+
+    const effectiveKey = existingPayment ? `${baseKey}-retry-${Date.now()}` : baseKey;
+
     // Backend always calculates authoritative payable amount
     const gatewayOrder = await createGatewayOrder({
       amountInr: order.pricing.grandTotal,
@@ -104,6 +142,7 @@ router.post(
       notes: {
         orderId: String(order._id),
         orderNumber: order.orderNumber,
+        preferredChannel: preferredChannel || 'all',
       },
     });
 
@@ -124,24 +163,25 @@ router.post(
     }
 
     let payment = await Payment.findOneAndUpdate(
-      { idempotencyKey: key },
+      { idempotencyKey: effectiveKey },
       {
         $setOnInsert: {
           order: order._id,
           user: order.user || null,
           amount: order.pricing.grandTotal,
           currency: 'INR',
-          paymentMethod: 'razorpay',
+          paymentMethod:
+            preferredChannel && preferredChannel !== 'all' ? preferredChannel : 'razorpay',
           gateway: 'razorpay',
           gatewayOrderId: gatewayOrder.gatewayOrderId,
-          idempotencyKey: key,
+          idempotencyKey: effectiveKey,
           status: 'created',
         },
       },
       { upsert: true, new: true }
     ).catch(async (error: { code?: number }) => {
       if (error.code !== 11000) throw error;
-      const concurrentPayment = await Payment.findOne({ idempotencyKey: key });
+      const concurrentPayment = await Payment.findOne({ idempotencyKey: effectiveKey });
       if (!concurrentPayment) throw error;
       return concurrentPayment;
     });
@@ -155,6 +195,9 @@ router.post(
     }
 
     order.paymentRef = payment._id as Types.ObjectId;
+    if (order.paymentStatus === 'failed') {
+      order.paymentStatus = 'pending';
+    }
     await order.save();
 
     return sendSuccess(
@@ -229,9 +272,20 @@ router.post(
       );
     }
 
+    const gatewayMeta = await getRazorpayPaymentMetadata(razorpay_payment_id);
     payment.gatewayPaymentId = razorpay_payment_id;
     payment.gatewaySignature = razorpay_signature;
     payment.status = 'captured';
+    if (gatewayMeta?.method) {
+      payment.paymentMethod =
+        gatewayMeta.method === 'upi' && gatewayMeta.vpa
+          ? `upi (${gatewayMeta.vpa})`
+          : gatewayMeta.method;
+      payment.rawGatewayPayload = {
+        ...(payment.rawGatewayPayload || {}),
+        gatewayMeta,
+      };
+    }
     await payment.save();
 
     const confirmedOrder = await confirmPaidOrder({
@@ -252,6 +306,57 @@ router.post(
       { order: confirmedOrder, payment },
       'Payment verified and order confirmed'
     );
+  })
+);
+
+router.post(
+  '/failure',
+  optionalAuth,
+  validateRequest({ body: failurePaymentSchema }),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const { orderId, gatewayOrderId, reason, code, cancelledByCustomer } = req.body;
+    const order = await Order.findById(orderId);
+    if (!order) {
+      throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
+    }
+
+    if (order.user && (!req.user || String(order.user) !== String(req.user._id))) {
+      throw new AppError('Unauthorized payment status update', 403, 'FORBIDDEN');
+    }
+
+    if (order.paymentStatus === 'paid') {
+      return sendSuccess(res, {
+        orderNumber: order.orderNumber,
+        paymentStatus: order.paymentStatus,
+        alreadyPaid: true,
+      });
+    }
+
+    const paymentFilter = gatewayOrderId
+      ? { order: order._id, gatewayOrderId }
+      : { order: order._id, gateway: 'razorpay' };
+    const payment = await Payment.findOne(paymentFilter).sort({ createdAt: -1 });
+
+    if (payment && payment.status !== 'captured') {
+      const failureNote = reason || (cancelledByCustomer ? 'Checkout cancelled by customer' : 'Gateway payment failed');
+      if (!cancelledByCustomer) {
+        payment.status = 'failed';
+      }
+      payment.failureReason = code ? `${code}: ${failureNote}` : failureNote;
+      await payment.save();
+    }
+
+    if (!cancelledByCustomer && order.paymentStatus === 'pending') {
+      order.paymentStatus = 'failed';
+      await order.save();
+    }
+
+    return sendSuccess(res, {
+      orderNumber: order.orderNumber,
+      paymentStatus: order.paymentStatus,
+      retryAvailable: true,
+      reservationExpiresAt: order.reservationExpiresAt,
+    });
   })
 );
 

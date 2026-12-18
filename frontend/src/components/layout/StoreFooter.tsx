@@ -156,7 +156,7 @@ export function StoreFooter() {
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
             <span>Insured Pan-India Delivery · Secure Razorpay Payments</span>
             <Link
-              href={isAdminUser ? '/admin/dashboard' : '/login?redirect=/admin/dashboard'}
+              href={isAdminUser ? '/admin/dashboard' : '/admin/login'}
               className="inline-flex h-9 items-center gap-1.5 rounded-[3px] border border-brown/30 bg-white/80 px-3.5 text-xs font-semibold uppercase tracking-wider text-brown transition-colors hover:border-brown hover:bg-white"
             >
               <ShieldCheck className="h-3.5 w-3.5 text-terracotta" />

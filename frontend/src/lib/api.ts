@@ -16,41 +16,72 @@ export const SOCKET_BASE_URL = (
 ).replace(/\/+$/, '');
 
 const TOKEN_STORAGE_KEY = 'story_art_access_token';
+const REFRESH_TOKEN_STORAGE_KEY = 'story_art_refresh_token';
 let memoryAccessToken: string | null = null;
+let memoryRefreshToken: string | null = null;
+
+function readStorage(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(key) || window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value?: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (value) {
+      window.localStorage.setItem(key, value);
+      window.sessionStorage.setItem(key, value);
+    } else {
+      window.localStorage.removeItem(key);
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
 
 export function getStoredAccessToken(): string | null {
   if (memoryAccessToken) return memoryAccessToken;
-  if (typeof window !== 'undefined') {
-    try {
-      const val = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
-      if (val) {
-        memoryAccessToken = val;
-        return val;
-      }
-    } catch {
-      // Ignore storage access errors in restricted webviews
-    }
+  const val = readStorage(TOKEN_STORAGE_KEY);
+  if (val) {
+    memoryAccessToken = val;
+    return val;
+  }
+  return null;
+}
+
+export function getStoredRefreshToken(): string | null {
+  if (memoryRefreshToken) return memoryRefreshToken;
+  const val = readStorage(REFRESH_TOKEN_STORAGE_KEY);
+  if (val) {
+    memoryRefreshToken = val;
+    return val;
   }
   return null;
 }
 
 export function setStoredAccessToken(token?: string | null): void {
   memoryAccessToken = token || null;
-  if (typeof window !== 'undefined') {
-    try {
-      if (token) {
-        window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
-      } else {
-        window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-      }
-    } catch {
-      // Ignore storage quota / privacy mode errors
-    }
+  writeStorage(TOKEN_STORAGE_KEY, token);
+}
+
+export function setStoredAuthTokens(accessToken?: string | null, refreshToken?: string | null): void {
+  setStoredAccessToken(accessToken);
+  if (refreshToken !== undefined) {
+    memoryRefreshToken = refreshToken || null;
+    writeStorage(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
   }
 }
 
 export function clearStoredAccessToken(): void {
-  setStoredAccessToken(null);
+  memoryAccessToken = null;
+  memoryRefreshToken = null;
+  writeStorage(TOKEN_STORAGE_KEY, null);
+  writeStorage(REFRESH_TOKEN_STORAGE_KEY, null);
 }
 
 export class ApiClientError extends Error {
@@ -70,16 +101,26 @@ let refreshPromise: Promise<boolean> | null = null;
 
 async function tryRefreshSession(): Promise<boolean> {
   if (!refreshPromise) {
+    const storedRefresh = getStoredRefreshToken();
     refreshPromise = fetch(`${API_BASE_URL}/auth/refresh`, {
       method: 'POST',
+      headers: storedRefresh ? { 'Content-Type': 'application/json' } : undefined,
+      body: storedRefresh ? JSON.stringify({ refreshToken: storedRefresh }) : undefined,
       credentials: 'include',
     })
       .then(async (res) => {
-        if (!res.ok) return false;
+        if (!res.ok) {
+          if (res.status === 401 || res.status === 403) {
+            clearStoredAccessToken();
+          }
+          return false;
+        }
         try {
-          const json = (await res.json()) as { data?: { accessToken?: string } };
-          if (json?.data?.accessToken) {
-            setStoredAccessToken(json.data.accessToken);
+          const json = (await res.json()) as {
+            data?: { accessToken?: string; refreshToken?: string };
+          };
+          if (json?.data?.accessToken || json?.data?.refreshToken) {
+            setStoredAuthTokens(json.data.accessToken, json.data.refreshToken);
           }
         } catch {
           // Ignore non-JSON
@@ -133,6 +174,7 @@ export async function apiFetch<T>(
   const doFetch = () =>
     fetch(url, {
       ...options,
+      cache: options.cache ?? 'no-store',
       headers: buildHeaders(),
       credentials: 'include',
     });

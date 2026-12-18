@@ -27,8 +27,16 @@ export default function AdminCustomersPage() {
 
   const load = useCallback(() => {
     const q = search ? `?search=${encodeURIComponent(search)}` : '';
-    apiFetch<CustomerRow[]>(`/admin/customers${q}`).then((res) => setCustomers(res.data));
-  }, [search]);
+    apiFetch<CustomerRow[]>(`/admin/customers${q}`)
+      .then((res) => setCustomers(res.data))
+      .catch((err) =>
+        pushToast({
+          title: 'Could not load customers',
+          description: err instanceof Error ? err.message : undefined,
+          variant: 'error',
+        })
+      );
+  }, [search, pushToast]);
 
   useEffect(() => {
     load();
