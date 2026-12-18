@@ -21,6 +21,26 @@ const parseCsv = (value: string | undefined, fallback: string[]): string[] => {
 
 const isProduction = process.env.NODE_ENV === 'production';
 
+if (isProduction) {
+  const requiredSecrets = [
+    'JWT_ACCESS_SECRET',
+    'JWT_REFRESH_SECRET',
+    'DOWNLOAD_SIGNING_SECRET',
+  ];
+  const missingSecrets = requiredSecrets.filter((key) => {
+    const value = process.env[key];
+    return !value || value.length < 32;
+  });
+  if (!process.env.MONGODB_URI) {
+    missingSecrets.push('MONGODB_URI');
+  }
+  if (missingSecrets.length > 0) {
+    throw new Error(
+      `[Config] Production requires MONGODB_URI and secrets of at least 32 characters: ${missingSecrets.join(', ')}`
+    );
+  }
+}
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProd: isProduction,
@@ -93,7 +113,9 @@ export const integrationStatus = {
   cloudinaryConfigured: Boolean(
     env.cloudinaryCloudName && env.cloudinaryApiKey && env.cloudinaryApiSecret
   ),
-  razorpayConfigured: Boolean(env.razorpayKeyId && env.razorpayKeySecret),
+  razorpayConfigured: Boolean(
+    env.razorpayKeyId && env.razorpayKeySecret && env.razorpayWebhookSecret
+  ),
   shiprocketConfigured: Boolean(env.shiprocketEmail && env.shiprocketPassword),
   emailConfigured: Boolean(
     (env.emailProvider === 'resend' && env.resendApiKey) ||

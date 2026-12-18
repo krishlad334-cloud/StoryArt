@@ -57,7 +57,9 @@ export interface IOrderStatusHistoryEntry {
 
 export interface IOrder extends Document {
   orderNumber: string;
+  idempotencyKey?: string;
   user?: Types.ObjectId | null;
+  guestSessionId?: string;
   guestEmail?: string;
   guestPhone?: string;
   orderType: OrderType;
@@ -137,7 +139,9 @@ const orderItemSchema = new Schema<IOrderItem>(
 const orderSchema = new Schema<IOrder>(
   {
     orderNumber: { type: String, required: true, unique: true, index: true },
+    idempotencyKey: { type: String, unique: true, sparse: true },
     user: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
+    guestSessionId: { type: String, select: false, index: true },
     guestEmail: { type: String, lowercase: true, trim: true },
     guestPhone: { type: String, trim: true },
     orderType: {

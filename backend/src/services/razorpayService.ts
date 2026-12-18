@@ -58,6 +58,24 @@ export const createGatewayOrder = async (params: {
   };
 };
 
+export const isRazorpayPaymentCaptured = async (params: {
+  orderId: string;
+  paymentId: string;
+  amountPaise: number;
+  currency: string;
+}): Promise<boolean> => {
+  const client = getRazorpayClient();
+  if (!client) return false;
+
+  const payment = await client.payments.fetch(params.paymentId);
+  return (
+    payment.order_id === params.orderId &&
+    Number(payment.amount) === params.amountPaise &&
+    payment.currency === params.currency &&
+    payment.status === 'captured'
+  );
+};
+
 export const verifyRazorpayPaymentSignature = (
   razorpayOrderId: string,
   razorpayPaymentId: string,

@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 let mongoServer: MongoMemoryServer;
 let app: ReturnType<typeof import('../src/app').createApp>;
@@ -30,6 +30,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  vi.restoreAllMocks();
   const { disconnectDatabase } = await import('../src/config/database');
   await disconnectDatabase();
   if (mongoServer) {
@@ -82,12 +83,29 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     });
     expect(adminByLoginId.status).toBe(200);
 
+    const adminByUppercaseEmail = await request(app).post('/api/v1/auth/login').send({
+      loginId: 'ADMIN@STORYART.GALLERY',
+      password: 'StoryArtAdmin!2026',
+    });
+    expect(adminByUppercaseEmail.status).toBe(200);
+
     const admin = await request(app).post('/api/v1/auth/login').send({
       email: 'admin@storyart.gallery',
       password: 'StoryArtAdmin!2026',
     });
     expect(admin.status).toBe(200);
     adminCookie = admin.headers['set-cookie'] as unknown as string[];
+
+    const refreshedAdmin = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', adminCookie);
+    expect(refreshedAdmin.status).toBe(200);
+    expect(refreshedAdmin.body.data.user.role).toBe('super_admin');
+    adminCookie = refreshedAdmin.headers['set-cookie'] as unknown as string[];
+    const adminAfterRefresh = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Cookie', adminCookie);
+    expect(adminAfterRefresh.status).toBe(200);
 
     const pm = await request(app).post('/api/v1/auth/login').send({
       email: 'curator@storyart.gallery',
@@ -206,6 +224,140 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       `/api/v1/products/${digitalProduct?.slug}`
     );
     expect(hiddenDigitalProduct.status).toBe(404);
+  });
+
+  it('Keeps edited canvas variant prices in sync with the customer catalog', async () => {
+    const { Category } = await import('../src/models/Category');
+    const canvasCategory = await Category.findOne({ slug: 'canvas-art' });
+    expect(canvasCategory).toBeTruthy();
+
+    const slug = `variant-sync-${Date.now()}`;
+    const created = await request(app)
+      .post('/api/v1/admin/products')
+      .set('Cookie', adminCookie)
+      .send({
+        title: 'Variant Sync Canvas',
+        slug,
+        shortDescription: 'Canvas artwork used to verify variant price synchronization.',
+        description: 'A focused integration test for admin product updates.',
+        productType: 'physical',
+        category: String(canvasCategory!._id),
+        tags: ['canvas'],
+        images: [{ url: '/images/canvas-art/abstract-earth.svg', alt: 'Canvas test artwork' }],
+        basePrice: 4000,
+        sku: `SA-TEST-${Date.now()}`,
+        variants: [
+          {
+            sku: `SA-TEST-${Date.now()}-V1`,
+            label: '18x24 in',
+            size: '18x24 in',
+            color: 'Warm Ivory',
+            material: 'Gallery-wrapped canvas',
+            price: 4000,
+            totalStock: 8,
+            availableStock: 6,
+          },
+          {
+            sku: `SA-TEST-${Date.now()}-V2`,
+            label: '24x36 in',
+            size: '24x36 in',
+            color: 'Warm Ivory',
+            material: 'Gallery-wrapped canvas',
+            price: 6000,
+            totalStock: 5,
+            availableStock: 4,
+          },
+        ],
+        availableSizes: ['18x24 in', '24x36 in'],
+        materials: ['Gallery-wrapped canvas'],
+        colors: ['Warm Ivory'],
+      });
+
+    expect(created.status).toBe(201);
+    const product = created.body.data;
+    const changedVariants = product.variants.map(
+      (variant: { _id: string; price: number }, index: number) => ({
+        ...variant,
+        ...(index === 0 ? { price: 4500 } : {}),
+      })
+    );
+
+    const updated = await request(app)
+      .patch(`/api/v1/admin/products/${product._id}`)
+      .set('Cookie', adminCookie)
+      .send({ basePrice: 4500, variants: changedVariants });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.variants).toHaveLength(2);
+    expect(updated.body.data.variants[0].price).toBe(4500);
+    expect(updated.body.data.variants[0].availableStock).toBe(6);
+
+    const customerCatalog = await request(app).get(`/api/v1/products/${slug}`);
+    expect(customerCatalog.status).toBe(200);
+    expect(customerCatalog.body.data.product.variants[0].price).toBe(4500);
+
+    const archived = await request(app)
+      .delete(`/api/v1/admin/products/${product._id}`)
+      .set('Cookie', adminCookie);
+    expect(archived.status).toBe(200);
+  });
+
+  it('Returns the same order on checkout retry without reserving inventory twice', async () => {
+    const products = await request(app).get('/api/v1/products?limit=48');
+    const product = products.body.data.find(
+      (item: { variants: Array<{ availableStock: number }> }) =>
+        item.variants.some((variant) => variant.availableStock > 1)
+    );
+    expect(product).toBeTruthy();
+
+    const variant = product.variants.find(
+      (item: { availableStock: number }) => item.availableStock > 1
+    );
+    const { Product } = await import('../src/models/Product');
+    const idempotencyKey = crypto.randomUUID();
+    const orderInput = {
+      idempotencyKey,
+      paymentMethod: 'razorpay',
+      shippingMethod: 'standard',
+      shippingAddress: {
+        fullName: 'Riya Sharma',
+        phone: '9810012345',
+        line1: '21 Marine Drive',
+        city: 'Mumbai',
+        state: 'Maharashtra',
+        postalCode: '400020',
+        country: 'India',
+      },
+      directItems: [{ productId: product._id, variantId: variant._id, quantity: 1 }],
+    };
+
+    const first = await request(app)
+      .post('/api/v1/orders')
+      .set('Cookie', customerCookie)
+      .send(orderInput);
+    expect(first.status).toBe(201);
+    const stockAfterFirst = await Product.findById(product._id).lean();
+    const remainingAfterFirst = stockAfterFirst!.variants.find(
+      (item) => String(item._id) === String(variant._id)
+    )!.availableStock;
+
+    const retry = await request(app)
+      .post('/api/v1/orders')
+      .set('Cookie', customerCookie)
+      .send(orderInput);
+    expect(retry.status).toBe(200);
+    expect(retry.body.data._id).toBe(first.body.data._id);
+
+    const stockAfterRetry = await Product.findById(product._id).lean();
+    const remainingAfterRetry = stockAfterRetry!.variants.find(
+      (item) => String(item._id) === String(variant._id)
+    )!.availableStock;
+    expect(remainingAfterRetry).toBe(remainingAfterFirst);
+
+    const cancelled = await request(app)
+      .post(`/api/v1/orders/${first.body.data._id}/cancel`)
+      .set('Cookie', customerCookie)
+      .send({ reason: 'Idempotency integration test cleanup' });
+    expect(cancelled.status).toBe(200);
   });
 
   it('Filters published products accurately from MongoDB', async () => {
@@ -336,6 +488,24 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       .update(`${gwOrderId}|${gwPayId}`)
       .digest('hex');
 
+    const razorpayService = await import('../src/services/razorpayService');
+    const gatewayVerification = vi
+      .spyOn(razorpayService, 'isRazorpayPaymentCaptured')
+      .mockResolvedValue(false);
+
+    const pendingVerify = await request(app)
+      .post('/api/v1/payments/verify')
+      .set('Cookie', customerCookie)
+      .send({
+        orderId: order._id,
+        razorpay_order_id: gwOrderId,
+        razorpay_payment_id: gwPayId,
+        razorpay_signature: validSignature,
+      });
+    expect(pendingVerify.status).toBe(400);
+    expect(pendingVerify.body.code).toBe('PAYMENT_NOT_CAPTURED');
+
+    gatewayVerification.mockResolvedValueOnce(true);
     const goodVerify = await request(app)
       .post('/api/v1/payments/verify')
       .set('Cookie', customerCookie)
@@ -348,6 +518,7 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(goodVerify.status).toBe(200);
     expect(goodVerify.body.data.order.paymentStatus).toBe('paid');
     expect(goodVerify.body.data.order.digitalFulfillmentStatus).toBe('released');
+    gatewayVerification.mockRestore();
 
     // Now download grant exists and streams the protected file securely!
     const downloadsAfter = await request(app)
@@ -363,6 +534,90 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     // Unsigned file request must be rejected
     const unauthFile = await request(app).get(`${secureUrl.pathname}?token=bad&sig=bad`);
     expect(unauthFile.status).toBe(403);
+  });
+
+  it('Clears a guest cart only after captured payment is verified', async () => {
+    const products = await request(app).get('/api/v1/products?limit=48');
+    const product = products.body.data.find(
+      (item: { variants: Array<{ availableStock: number }> }) =>
+        item.variants.some((variant) => variant.availableStock > 0)
+    );
+    expect(product).toBeTruthy();
+    const variant = product.variants.find(
+      (item: { availableStock: number }) => item.availableStock > 0
+    );
+    const guestSessionId = `sa_guest_checkout_${Date.now()}`;
+
+    const cartAdded = await request(app)
+      .post('/api/v1/cart/items')
+      .set('x-guest-session-id', guestSessionId)
+      .send({ productId: product._id, variantId: variant._id, quantity: 1 });
+    expect(cartAdded.status).toBe(201);
+    expect(cartAdded.body.data.items).toHaveLength(1);
+
+    const orderResponse = await request(app)
+      .post('/api/v1/orders')
+      .set('x-guest-session-id', guestSessionId)
+      .send({
+        idempotencyKey: crypto.randomUUID(),
+        guestEmail: 'guest.checkout@storyart.gallery',
+        guestPhone: '9810012345',
+        paymentMethod: 'razorpay',
+        shippingMethod: 'standard',
+        shippingAddress: {
+          fullName: 'Guest Collector',
+          phone: '9810012345',
+          email: 'guest.checkout@storyart.gallery',
+          line1: '21 Marine Drive',
+          city: 'Mumbai',
+          state: 'Maharashtra',
+          postalCode: '400020',
+          country: 'India',
+        },
+      });
+    expect(orderResponse.status).toBe(201);
+    const order = orderResponse.body.data;
+
+    const { Payment } = await import('../src/models/Payment');
+    const gatewayOrderId = `order_guest_${Date.now()}`;
+    const gatewayPaymentId = `pay_guest_${Date.now()}`;
+    await Payment.create({
+      order: order._id,
+      amount: order.pricing.grandTotal,
+      currency: 'INR',
+      gateway: 'razorpay',
+      gatewayOrderId,
+      idempotencyKey: `pay-${order.orderNumber}`,
+      status: 'created',
+    });
+
+    const validSignature = crypto
+      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET!)
+      .update(`${gatewayOrderId}|${gatewayPaymentId}`)
+      .digest('hex');
+    const razorpayService = await import('../src/services/razorpayService');
+    const gatewayVerification = vi
+      .spyOn(razorpayService, 'isRazorpayPaymentCaptured')
+      .mockResolvedValue(true);
+
+    const verified = await request(app)
+      .post('/api/v1/payments/verify')
+      .set('x-guest-session-id', guestSessionId)
+      .send({
+        orderId: order._id,
+        razorpay_order_id: gatewayOrderId,
+        razorpay_payment_id: gatewayPaymentId,
+        razorpay_signature: validSignature,
+      });
+    expect(verified.status).toBe(200);
+    expect(verified.body.data.order.paymentStatus).toBe('paid');
+
+    const cartAfterPayment = await request(app)
+      .get('/api/v1/cart')
+      .set('x-guest-session-id', guestSessionId);
+    expect(cartAfterPayment.status).toBe(200);
+    expect(cartAfterPayment.body.data.items).toHaveLength(0);
+    gatewayVerification.mockRestore();
   });
 
   it('Enforces Seven Days Live Auction bidding rules, anti-sniping, simultaneous race safety, and automatic closure', async () => {

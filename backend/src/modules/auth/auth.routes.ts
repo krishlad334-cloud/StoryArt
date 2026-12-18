@@ -123,7 +123,7 @@ router.post(
   validateRequest({ body: loginSchema }),
   asyncHandler(async (req, res) => {
     const { loginId, email, password } = req.body;
-    const identifier = loginId || email;
+    const identifier = String(loginId || email || '').trim().toLowerCase();
     const user = identifier.includes('@')
       ? await User.findOne({ email: identifier })
       : await User.findOne({ username: identifier });

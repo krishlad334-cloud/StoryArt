@@ -12,6 +12,8 @@ const CANVAS_SIZE_OPTIONS = ['12x16 in', '18x24 in', '24x30 in', '24x36 in', '30
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [editingVariants, setEditingVariants] = useState<Product['variants']>([]);
+  const [editingImages, setEditingImages] = useState<Product['images']>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
@@ -61,6 +63,8 @@ export default function AdminProductsPage() {
 
   const openCreate = () => {
     setEditingId(null);
+    setEditingVariants([]);
+    setEditingImages([]);
     setForm({
       title: '',
       shortDescription: '',
@@ -87,6 +91,8 @@ export default function AdminProductsPage() {
 
   const openEdit = (p: Product) => {
     setEditingId(p._id);
+    setEditingVariants(p.variants);
+    setEditingImages(p.images);
     const v = p.variants[0];
     const categorySlug = typeof p.category === 'object' ? p.category.slug : '';
     const isCanvasProduct =
@@ -151,6 +157,35 @@ export default function AdminProductsPage() {
     e.preventDefault();
     setSaving(true);
     try {
+      const variants = editingId && editingVariants.length > 0
+        ? editingVariants.map((variant, index) =>
+            index === 0
+              ? {
+                  ...variant,
+                  sku: `${form.sku}-V1`,
+                  label: form.variantLabel,
+                  size: form.variantSize,
+                  color: form.variantColor,
+                  material: form.variantMaterial,
+                  price: Number(form.basePrice),
+                  discountPrice: form.discountPrice ? Number(form.discountPrice) : null,
+                  image: form.imageUrl,
+                }
+              : variant
+          )
+        : [
+            {
+              sku: `${form.sku}-V1`,
+              label: form.variantLabel,
+              size: form.variantSize,
+              color: form.variantColor,
+              material: form.variantMaterial,
+              price: Number(form.basePrice),
+              ...(form.discountPrice ? { discountPrice: Number(form.discountPrice) } : {}),
+              totalStock: Number(form.variantStock),
+              availableStock: Number(form.variantStock),
+            },
+          ];
       const payload = {
         title: form.title,
         shortDescription: form.shortDescription,
@@ -158,34 +193,21 @@ export default function AdminProductsPage() {
         productType: form.productType,
         category: form.category,
         basePrice: Number(form.basePrice),
-        ...(form.discountPrice ? { discountPrice: Number(form.discountPrice) } : {}),
+        discountPrice: form.discountPrice ? Number(form.discountPrice) : null,
         sku: form.sku,
-        images: [{ url: form.imageUrl, alt: form.title, isPrimary: true }],
-        availableSizes: [form.variantSize],
-        materials: [form.variantMaterial],
-        colors: [form.variantColor],
+        images: [
+          { url: form.imageUrl, alt: form.title, isPrimary: true },
+          ...editingImages.slice(1),
+        ],
+        availableSizes: Array.from(new Set(variants.map((variant) => variant.size))),
+        materials: Array.from(new Set(variants.map((variant) => variant.material))),
+        colors: Array.from(new Set(variants.map((variant) => variant.color))),
         isFeatured: form.isFeatured,
         isBestseller: form.isBestseller,
         isNewArrival: form.isNewArrival,
         isLimitedEdition: form.isLimitedEdition,
         status: form.status,
-        ...(editingId
-          ? {}
-          : {
-              variants: [
-                {
-                  sku: `${form.sku}-V1`,
-                  label: form.variantLabel,
-                  size: form.variantSize,
-                  color: form.variantColor,
-                  material: form.variantMaterial,
-                  price: Number(form.basePrice),
-                  ...(form.discountPrice ? { discountPrice: Number(form.discountPrice) } : {}),
-                  totalStock: Number(form.variantStock),
-                  availableStock: Number(form.variantStock),
-                },
-              ],
-            }),
+        variants,
       };
 
       if (editingId) {

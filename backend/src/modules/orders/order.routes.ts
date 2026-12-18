@@ -6,7 +6,7 @@ import { authenticate, AuthenticatedRequest, optionalAuth } from '../../middlewa
 import { validateRequest } from '../../middlewares/validateRequest';
 import { Cart } from '../../models/Cart';
 import { Coupon } from '../../models/Coupon';
-import { Order, OrderType } from '../../models/Order';
+import { IOrder, Order, OrderType } from '../../models/Order';
 import { Payment } from '../../models/Payment';
 import { Product } from '../../models/Product';
 import { Shipment } from '../../models/Shipment';
@@ -30,6 +30,26 @@ const generateOrderNumber = (): string => {
   return `SA-${datePart}-${rand}`;
 };
 
+const rollbackStockReservations = async (
+  reservations: Array<{ productId: Types.ObjectId; variantId?: Types.ObjectId; quantity: number }>
+): Promise<void> => {
+  for (const item of reservations) {
+    const product = await Product.findById(item.productId);
+    const variant = product?.variants.find((v) => String(v._id) === String(item.variantId));
+    if (product && variant) {
+      await Product.findOneAndUpdate(
+        { _id: product._id, 'variants._id': variant._id },
+        {
+          $inc: {
+            'variants.$.availableStock': item.quantity,
+            'variants.$.reservedStock': -Math.min(variant.reservedStock, item.quantity),
+          },
+        }
+      );
+    }
+  }
+};
+
 router.post(
   '/',
   optionalAuth,
@@ -45,6 +65,7 @@ router.post(
       couponCode,
       notes,
       directItems,
+      idempotencyKey,
     } = req.body;
 
     if (!req.user && !guestEmail) {
@@ -59,6 +80,26 @@ router.post(
       typeof req.headers['x-guest-session-id'] === 'string'
         ? req.headers['x-guest-session-id']
         : req.cookies?.guestSessionId;
+
+    if (idempotencyKey) {
+      const existingOrder = await Order.findOne({ idempotencyKey }).select('+guestSessionId');
+      if (existingOrder) {
+        const sameOwner = req.user
+          ? String(existingOrder.user) === String(req.user._id)
+          : !existingOrder.user &&
+            Boolean(guestSessionId) &&
+            existingOrder.guestSessionId === guestSessionId;
+        if (!sameOwner) {
+          throw new AppError(
+            'Idempotency key is already associated with another order',
+            409,
+            'IDEMPOTENCY_CONFLICT'
+          );
+        }
+        existingOrder.guestSessionId = undefined;
+        return sendSuccess(res, existingOrder, 'Existing order returned for checkout retry');
+      }
+    }
 
     const userCart = req.user
       ? await Cart.findOne({ user: req.user._id })
@@ -147,22 +188,7 @@ router.post(
         }
       }
     } catch (err) {
-      // Roll back partial stock reservations safely
-      for (const item of reservedSoFar) {
-        const product = await Product.findById(item.productId);
-        const variant = product?.variants.find((v) => String(v._id) === String(item.variantId));
-        if (product && variant) {
-          await Product.findOneAndUpdate(
-            { _id: product._id, 'variants._id': variant._id },
-            {
-              $inc: {
-                'variants.$.availableStock': item.quantity,
-                'variants.$.reservedStock': -Math.min(variant.reservedStock, item.quantity),
-              },
-            }
-          );
-        }
-      }
+      await rollbackStockReservations(reservedSoFar);
       throw err;
     }
 
@@ -171,41 +197,69 @@ router.post(
         ? new Date(Date.now() + env.reservationTimeoutMinutes * 60 * 1000)
         : undefined;
 
-    const order = await Order.create({
-      _id: orderId,
-      orderNumber: generateOrderNumber(),
-      user: req.user?._id || null,
-      guestEmail: guestEmail || req.user?.email,
-      guestPhone: guestPhone || req.user?.mobile,
-      orderType,
-      items: orderItems,
-      pricing: {
-        ...pricing,
-        couponCode: verifiedCouponCode,
-      },
-      shippingAddressSnapshot: shippingAddress,
-      billingAddressSnapshot: billingAddress || shippingAddress,
-      shippingMethod: orderType === 'digital' ? 'digital_instant' : shippingMethod,
-      paymentMethod,
-      paymentStatus: 'pending',
-      fulfillmentStatus: 'order_placed',
-      digitalFulfillmentStatus: hasDigital ? 'pending' : 'not_applicable',
-      reservationExpiresAt,
-      inventoryReserved: hasPhysical,
-      inventoryFinalized: false,
-      statusHistory: [
-        {
-          status: 'order_placed',
-          note:
-            paymentMethod === 'cod'
-              ? 'Cash on Delivery order placed'
-              : 'Order placed awaiting verified payment',
-          updatedBy: req.user?._id,
-          timestamp: new Date(),
+    let order: IOrder;
+    try {
+      order = await Order.create({
+        _id: orderId,
+        orderNumber: generateOrderNumber(),
+        idempotencyKey,
+        user: req.user?._id || null,
+        guestSessionId: req.user ? undefined : guestSessionId,
+        guestEmail: guestEmail || req.user?.email,
+        guestPhone: guestPhone || req.user?.mobile,
+        orderType,
+        items: orderItems,
+        pricing: {
+          ...pricing,
+          couponCode: verifiedCouponCode,
         },
-      ],
-      notes,
-    });
+        shippingAddressSnapshot: shippingAddress,
+        billingAddressSnapshot: billingAddress || shippingAddress,
+        shippingMethod: orderType === 'digital' ? 'digital_instant' : shippingMethod,
+        paymentMethod,
+        paymentStatus: 'pending',
+        fulfillmentStatus: 'order_placed',
+        digitalFulfillmentStatus: hasDigital ? 'pending' : 'not_applicable',
+        reservationExpiresAt,
+        inventoryReserved: hasPhysical,
+        inventoryFinalized: false,
+        statusHistory: [
+          {
+            status: 'order_placed',
+            note:
+              paymentMethod === 'cod'
+                ? 'Cash on Delivery order placed'
+                : 'Order placed awaiting verified payment',
+            updatedBy: req.user?._id,
+            timestamp: new Date(),
+          },
+        ],
+        notes,
+      });
+    } catch (error) {
+      await rollbackStockReservations(reservedSoFar);
+      const mongoError = error as { code?: number; keyPattern?: Record<string, unknown> };
+      if (idempotencyKey && mongoError.code === 11000 && mongoError.keyPattern?.idempotencyKey) {
+        const existingOrder = await Order.findOne({ idempotencyKey }).select('+guestSessionId');
+        const sameOwner = existingOrder && (req.user
+          ? String(existingOrder.user) === String(req.user._id)
+          : !existingOrder.user &&
+            Boolean(guestSessionId) &&
+            existingOrder.guestSessionId === guestSessionId);
+        if (existingOrder && sameOwner) {
+          existingOrder.guestSessionId = undefined;
+          return sendSuccess(res, existingOrder, 'Existing order returned for checkout retry');
+        }
+        if (existingOrder) {
+          throw new AppError(
+            'Idempotency key is already associated with another order',
+            409,
+            'IDEMPOTENCY_CONFLICT'
+          );
+        }
+      }
+      throw error;
+    }
 
     if (appliedCouponId) {
       await Coupon.findByIdAndUpdate(appliedCouponId, { $inc: { usedCount: 1 } });
@@ -256,6 +310,7 @@ router.post(
       }
     }
 
+    if (!req.user) order.guestSessionId = undefined;
     return sendSuccess(res, order, 'Order created successfully', 201);
   })
 );

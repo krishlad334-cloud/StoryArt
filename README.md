@@ -56,9 +56,9 @@ cp frontend/.env.example frontend/.env.local
 ```
 
 ### Third-Party Services Setup
-1. **MongoDB Atlas**: Create a free/dedicated M0+ cluster, allow your server IP / `0.0.0.0/0`, and set `MONGODB_URI` in `backend/.env`.
+1. **MongoDB Atlas**: Create a free/dedicated M0+ cluster, allowlist only your backend server's outbound IP (or use private networking), and set `MONGODB_URI` in `backend/.env`. Avoid opening database access to `0.0.0.0/0`.
 2. **Cloudinary**: Create an API key/secret in Cloudinary Console and set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`. (When unset in local development, image uploads store safely under `backend/uploads/`.)
-3. **Razorpay (India)**: Obtain Test/Live keys (`rzp_test_...`) and webhook secret from Razorpay Dashboard. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` in `backend/.env` and `NEXT_PUBLIC_RAZORPAY_KEY_ID` in `frontend/.env.local`. Configure webhook URL to `https://<your-backend>/api/v1/payments/webhook`.
+3. **Razorpay (India)**: Obtain Test/Live keys and a webhook secret from Razorpay Dashboard. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` only in the backend environment. Configure `payment.captured`, `payment.failed`, and `order.paid` events to `https://<your-backend>/api/v1/payments/webhook`. Razorpay Checkout offers the payment methods enabled for your merchant account; UPI (including GPay) availability depends on Razorpay account and device eligibility.
 4. **Shiprocket**: Configure `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD`, `SHIPROCKET_WEBHOOK_TOKEN`, `SHIPROCKET_PICKUP_LOCATION` for automated pan-India courier creation & tracking webhooks (`POST /api/v1/webhooks/shiprocket`). Manual courier/AWB tracking updates remain available in Admin Shipping when unconfigured.
 5. **Email Provider**: Configure either `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` or `EMAIL_PROVIDER=smtp` + `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`.
 6. **Redis**: Set `REDIS_URL` (e.g., Upstash or Render Redis) for distributed BullMQ scheduled auction & reservation expiration workers.
@@ -73,7 +73,7 @@ npm --prefix backend install
 npm --prefix frontend install
 ```
 
-Seed the database (categories, 12 curated artworks, digital master files, live & upcoming 7-day auctions, coupons, dynamic homepage sections, admin & collector accounts):
+For local development and tests only, seed demo categories, artwork, digital masters, auctions, coupons, homepage sections, and demo accounts:
 ```bash
 npm run seed
 ```
@@ -86,7 +86,7 @@ Set `ADMIN_EMAIL`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD` in the environment bef
 
 Admins can sign in with their username or email address. Collector accounts continue to use email.
 
-### Demo Accounts (from `npm run seed`)
+### Local Demo Accounts (from `npm run seed` — never use in production)
 - **Super Admin**: `admin@storyart.gallery` / `StoryArtAdmin!2026`
 - **Product Manager**: `curator@storyart.gallery` / `StoryArtAdmin!2026`
 - **Collector 1**: `collector@storyart.gallery` / `Collector!2026`
@@ -149,5 +149,5 @@ npm --prefix frontend run test:e2e
 ### Frontend on Vercel
 1. Import the GitHub repository in Vercel and set **Root Directory** to `frontend`.
 2. Build Command: `npm run build`
-3. Set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SOCKET_URL`, `NEXT_PUBLIC_BACKEND_ORIGIN`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_RAZORPAY_KEY_ID`.
+3. Set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SOCKET_URL`, `NEXT_PUBLIC_BACKEND_ORIGIN`, and `NEXT_PUBLIC_SITE_URL`. Keep all Razorpay credentials in the backend environment; the checkout key ID is returned by the backend.
 # StoryArt

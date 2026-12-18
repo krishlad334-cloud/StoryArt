@@ -33,6 +33,12 @@ const createPrintableSvgMaster = (title: string, accentHex: string): Buffer => {
 };
 
 export const seedDatabase = async (skipDisconnect = false) => {
+  if (env.isProd) {
+    throw new Error(
+      'The demo seed is disabled in production. Create an administrator with the create-admin command and manage the catalog from the Admin Panel.'
+    );
+  }
+
   if (!skipDisconnect) {
     await connectDatabase();
   }

@@ -48,6 +48,7 @@ export const addressInputSchema = z.object({
 });
 
 export const createOrderSchema = z.object({
+  idempotencyKey: z.string().uuid().optional(),
   guestEmail: z.string().trim().email().optional(),
   guestPhone: z.string().trim().min(8).max(20).optional(),
   shippingAddress: addressInputSchema.optional(),

@@ -37,7 +37,7 @@ const variantSchema = z.object({
   material: z.string().trim().min(1),
   orientation: z.enum(['portrait', 'landscape', 'square', 'panoramic']).default('portrait'),
   price: z.number().nonnegative(),
-  discountPrice: z.number().nonnegative().optional(),
+  discountPrice: z.number().nonnegative().nullable().optional(),
   weightGrams: z.number().nonnegative().default(900),
   dimensionsCm: z
     .object({
@@ -73,7 +73,7 @@ const productSchema = z.object({
     )
     .default([]),
   basePrice: z.number().nonnegative(),
-  discountPrice: z.number().nonnegative().optional(),
+  discountPrice: z.number().nonnegative().nullable().optional(),
   sku: z.string().trim().min(2),
   variants: z.array(variantSchema).default([]),
   availableSizes: z.array(z.string()).default([]),
@@ -189,7 +189,26 @@ router.patch(
     if (!product) throw new AppError('Product not found', 404, 'PRODUCT_NOT_FOUND');
 
     const before = { title: product.title, basePrice: product.basePrice, status: product.status };
-    Object.assign(product, req.body);
+    const updates = { ...req.body };
+    if (updates.variants) {
+      const currentVariants = new Map(
+        product.toObject().variants.map((variant) => [String(variant._id), variant])
+      );
+      updates.variants = updates.variants.map((variant: Record<string, unknown>) => {
+        const existing = variant._id
+          ? currentVariants.get(String(variant._id))
+          : undefined;
+        if (!existing) return variant;
+
+        return {
+          ...existing,
+          ...variant,
+          reservedStock: existing.reservedStock,
+          soldStock: existing.soldStock,
+        };
+      });
+    }
+    Object.assign(product, updates);
     if (req.body.slug) product.slug = slugify(req.body.slug);
     await product.save();
 

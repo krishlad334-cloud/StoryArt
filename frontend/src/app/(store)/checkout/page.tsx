@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CheckoutConfirmation } from '@/components/checkout/CheckoutConfirmation';
 import { CheckoutStepContact } from '@/components/checkout/CheckoutStepContact';
@@ -16,6 +16,10 @@ declare global {
   interface Window {
     Razorpay?: new (options: Record<string, unknown>) => {
       open: () => void;
+      on: (
+        event: string,
+        handler: (response: { error?: { description?: string; reason?: string } }) => void
+      ) => void;
     };
   }
 }
@@ -57,6 +61,39 @@ function CheckoutContent() {
   const [createdOrder, setCreatedOrder] = useState<OrderRecord | null>(null);
   const [gatewayPendingConfig, setGatewayPendingConfig] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRecord | null>(null);
+  const checkoutIdempotencyKey = useRef<string | null>(null);
+
+  const getCheckoutIdempotencyKey = (): string => {
+    if (checkoutIdempotencyKey.current) return checkoutIdempotencyKey.current;
+
+    let key: string | null = null;
+    try {
+      key = window.sessionStorage.getItem('story_art_checkout_idempotency_key');
+    } catch {
+      key = null;
+    }
+
+    if (!key) {
+      key = window.crypto.randomUUID();
+      try {
+        window.sessionStorage.setItem('story_art_checkout_idempotency_key', key);
+      } catch {
+        // Keep the key in memory when session storage is unavailable.
+      }
+    }
+
+    checkoutIdempotencyKey.current = key;
+    return key;
+  };
+
+  const clearCheckoutIdempotencyKey = (): void => {
+    checkoutIdempotencyKey.current = null;
+    try {
+      window.sessionStorage.removeItem('story_art_checkout_idempotency_key');
+    } catch {
+      // The completed checkout no longer needs a persistent retry key.
+    }
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -166,6 +203,7 @@ function CheckoutContent() {
             }),
           });
           setConfirmedOrder(verified.data.order);
+          clearCheckoutIdempotencyKey();
           setStep(4);
           await fetchCart();
           pushToast({ title: 'Payment verified & order confirmed!', variant: 'success' });
@@ -177,6 +215,25 @@ function CheckoutContent() {
           });
         }
       },
+      modal: {
+        ondismiss: () => {
+          pushToast({
+            title: 'Payment cancelled',
+            description: 'Your order is still pending. You can reopen secure checkout to try again.',
+            variant: 'default',
+          });
+        },
+      },
+    });
+    rzp.on('payment.failed', (response) => {
+      pushToast({
+        title: 'Payment failed',
+        description:
+          response.error?.description ||
+          response.error?.reason ||
+          'The payment was not completed. Please try another supported method.',
+        variant: 'error',
+      });
     });
     rzp.open();
   };
@@ -214,6 +271,7 @@ function CheckoutContent() {
         body: JSON.stringify({
           guestEmail: guestEmail || user?.email,
           guestPhone: guestPhone || shippingAddress.phone || user?.mobile,
+          idempotencyKey: getCheckoutIdempotencyKey(),
           shippingAddress:
             cart.hasPhysicalItems || shippingAddress.line1 ? normalizedShipping : undefined,
           billingAddress:
@@ -229,6 +287,7 @@ function CheckoutContent() {
 
       if (paymentMethod === 'cod') {
         setConfirmedOrder(order);
+        clearCheckoutIdempotencyKey();
         setStep(4);
         await fetchCart();
         pushToast({ title: 'Order placed with Cash on Delivery', variant: 'success' });

@@ -5,17 +5,34 @@ import { z } from 'zod';
 import { authenticate, AuthenticatedRequest, optionalAuth } from '../../middlewares/auth';
 import { validateRequest } from '../../middlewares/validateRequest';
 import { Cart } from '../../models/Cart';
-import { Order } from '../../models/Order';
+import { IOrder, Order } from '../../models/Order';
 import { Payment } from '../../models/Payment';
+import { env } from '../../config/env';
 import { confirmPaidOrder } from '../../services/orderLifecycleService';
 import {
   createGatewayOrder,
+  isRazorpayPaymentCaptured,
   verifyRazorpayPaymentSignature,
   verifyRazorpayWebhookSignature,
 } from '../../services/razorpayService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
+
+const clearOrderCart = async (order: IOrder, guestSessionId?: string): Promise<void> => {
+  const cartFilter = order.user
+    ? { user: order.user }
+    : order.guestSessionId || guestSessionId
+    ? { guestSessionId: order.guestSessionId || guestSessionId }
+    : null;
+
+  if (cartFilter) {
+    await Cart.updateOne(cartFilter, {
+      $set: { items: [] },
+      $unset: { appliedCouponCode: 1 },
+    });
+  }
+};
 
 const router = Router();
 
@@ -37,7 +54,7 @@ router.post(
   validateRequest({ body: createPaymentSchema }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const { orderId, idempotencyKey } = req.body;
-    const order = await Order.findById(orderId);
+    const order = await Order.findById(orderId).select('+guestSessionId');
 
     if (!order) {
       throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
@@ -51,12 +68,23 @@ router.post(
       throw new AppError('This order has already been paid', 409, 'ALREADY_PAID');
     }
 
+    if (order.paymentMethod !== 'razorpay') {
+      throw new AppError('Online payment is not available for this order', 400, 'INVALID_PAYMENT_METHOD');
+    }
+
     if (order.fulfillmentStatus === 'cancelled') {
       throw new AppError('Cannot pay for a cancelled order', 400, 'ORDER_CANCELLED');
     }
 
     const key = idempotencyKey || `pay-${order.orderNumber}`;
     const existingPayment = await Payment.findOne({ idempotencyKey: key });
+    if (existingPayment && String(existingPayment.order) !== String(order._id)) {
+      throw new AppError(
+        'Idempotency key is already associated with another order',
+        409,
+        'IDEMPOTENCY_CONFLICT'
+      );
+    }
     if (existingPayment && existingPayment.gatewayOrderId) {
       return sendSuccess(res, {
         gatewayConfigured: true,
@@ -64,6 +92,8 @@ router.post(
         gatewayOrderId: existingPayment.gatewayOrderId,
         amountPaise: Math.round(existingPayment.amount * 100),
         currency: existingPayment.currency,
+        keyId: env.razorpayKeyId,
+        orderNumber: order.orderNumber,
       });
     }
 
@@ -93,7 +123,7 @@ router.post(
       );
     }
 
-    const payment = await Payment.findOneAndUpdate(
+    let payment = await Payment.findOneAndUpdate(
       { idempotencyKey: key },
       {
         $setOnInsert: {
@@ -109,7 +139,20 @@ router.post(
         },
       },
       { upsert: true, new: true }
-    );
+    ).catch(async (error: { code?: number }) => {
+      if (error.code !== 11000) throw error;
+      const concurrentPayment = await Payment.findOne({ idempotencyKey: key });
+      if (!concurrentPayment) throw error;
+      return concurrentPayment;
+    });
+
+    if (String(payment.order) !== String(order._id)) {
+      throw new AppError(
+        'Idempotency key is already associated with another order',
+        409,
+        'IDEMPOTENCY_CONFLICT'
+      );
+    }
 
     order.paymentRef = payment._id as Types.ObjectId;
     await order.save();
@@ -119,10 +162,10 @@ router.post(
       {
         gatewayConfigured: true,
         paymentId: payment._id,
-        gatewayOrderId: gatewayOrder.gatewayOrderId,
-        amountPaise: gatewayOrder.amountPaise,
-        currency: gatewayOrder.currency,
-        keyId: gatewayOrder.keyId,
+        gatewayOrderId: payment.gatewayOrderId,
+        amountPaise: Math.round(payment.amount * 100),
+        currency: payment.currency,
+        keyId: env.razorpayKeyId,
         orderNumber: order.orderNumber,
       },
       'Razorpay payment order created',
@@ -138,7 +181,7 @@ router.post(
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
 
-    const order = await Order.findById(orderId);
+    const order = await Order.findById(orderId).select('+guestSessionId');
     if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
 
     if (order.user && (!req.user || String(order.user) !== String(req.user._id))) {
@@ -172,6 +215,20 @@ router.post(
       throw new AppError('Payment signature verification failed', 400, 'INVALID_PAYMENT_SIGNATURE');
     }
 
+    const captured = await isRazorpayPaymentCaptured({
+      orderId: razorpay_order_id,
+      paymentId: razorpay_payment_id,
+      amountPaise: Math.round(payment.amount * 100),
+      currency: payment.currency,
+    });
+    if (!captured || payment.amount !== order.pricing.grandTotal) {
+      throw new AppError(
+        'Razorpay has not confirmed a captured payment matching this order',
+        400,
+        'PAYMENT_NOT_CAPTURED'
+      );
+    }
+
     payment.gatewayPaymentId = razorpay_payment_id;
     payment.gatewaySignature = razorpay_signature;
     payment.status = 'captured';
@@ -184,13 +241,11 @@ router.post(
       actorId: req.user?._id,
     });
 
-    // Clear user/guest cart once verified payment succeeds
-    if (order.user) {
-      await Cart.updateOne(
-        { user: order.user },
-        { $set: { items: [] }, $unset: { appliedCouponCode: 1 } }
-      );
-    }
+    const guestSessionId =
+      typeof req.headers['x-guest-session-id'] === 'string'
+        ? req.headers['x-guest-session-id']
+        : undefined;
+    await clearOrderCart(order, guestSessionId);
 
     return sendSuccess(
       res,
@@ -229,6 +284,41 @@ router.post(
       return sendSuccess(res, { received: true, unmatched: true });
     }
 
+    if (eventType === 'payment.captured' || eventType === 'order.paid') {
+      if (
+        !gatewayPaymentId ||
+        Number(paymentEntity?.amount) !== Math.round(payment.amount * 100) ||
+        paymentEntity?.currency !== payment.currency ||
+        paymentEntity?.status !== 'captured'
+      ) {
+        throw new AppError(
+          'Webhook payment does not match the recorded order amount',
+          400,
+          'PAYMENT_MISMATCH'
+        );
+      }
+
+      const duplicate = payment.webhookEventIds.includes(eventId);
+      if (!duplicate) payment.webhookEventIds.push(eventId);
+      payment.rawGatewayPayload = req.body as Record<string, unknown>;
+      payment.status = 'captured';
+      payment.gatewayPaymentId = gatewayPaymentId;
+      payment.paymentMethod = paymentEntity?.method || payment.paymentMethod;
+      await payment.save();
+
+      const order = await Order.findById(payment.order).select('+guestSessionId');
+      if (order && order.paymentStatus !== 'paid') {
+        await confirmPaidOrder({
+          orderId: payment.order,
+          paymentId: payment._id as Types.ObjectId,
+          gatewayPaymentId,
+        });
+      }
+      if (order) await clearOrderCart(order);
+
+      return sendSuccess(res, { received: true, duplicate, event: eventType });
+    }
+
     // Duplicate webhook event protection
     if (payment.webhookEventIds.includes(eventId)) {
       return sendSuccess(res, { received: true, duplicate: true });
@@ -237,18 +327,7 @@ router.post(
     payment.webhookEventIds.push(eventId);
     payment.rawGatewayPayload = req.body as Record<string, unknown>;
 
-    if (eventType === 'payment.captured' || eventType === 'order.paid') {
-      payment.status = 'captured';
-      if (gatewayPaymentId) payment.gatewayPaymentId = gatewayPaymentId;
-      payment.paymentMethod = paymentEntity?.method || payment.paymentMethod;
-      await payment.save();
-
-      await confirmPaidOrder({
-        orderId: payment.order,
-        paymentId: payment._id as Types.ObjectId,
-        gatewayPaymentId,
-      });
-    } else if (eventType === 'payment.failed') {
+    if (eventType === 'payment.failed') {
       if (payment.status !== 'captured') {
         payment.status = 'failed';
         payment.failureReason =

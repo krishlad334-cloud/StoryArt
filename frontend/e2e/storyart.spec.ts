@@ -241,10 +241,10 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.goto('/login');
     await page
       .getByPlaceholder('collector@storyart.gallery or admin ID')
-      .fill(process.env.E2E_ADMIN_LOGIN_ID || 'user');
+      .fill(process.env.E2E_ADMIN_LOGIN_ID || 'admin@storyart.gallery');
     await page
       .getByPlaceholder('••••••••')
-      .fill(process.env.E2E_ADMIN_PASSWORD || 'User@123');
+      .fill(process.env.E2E_ADMIN_PASSWORD || 'StoryArtAdmin!2026');
     await page.getByRole('button', { name: 'Sign In' }).click();
     await page.waitForURL(/\/admin\/dashboard/);
 
