@@ -38,7 +38,15 @@ export default function AdminOrdersPage() {
     if (search) params.set('search', search);
     if (statusFilter !== 'all') params.set('fulfillmentStatus', statusFilter);
     apiFetch<OrderRecord[]>(`/admin/orders?${params.toString()}`)
-      .then((res) => setOrders(res.data))
+      .then((res) => {
+        setOrders(res.data);
+        setSelected((prev) => {
+          if (prev) {
+            return res.data.find((o) => o._id === prev._id) || res.data[0] || null;
+          }
+          return res.data[0] || null;
+        });
+      })
       .catch((err) =>
         pushToast({
           title: 'Could not load orders',
@@ -51,6 +59,12 @@ export default function AdminOrdersPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (selected) {
+      setNextStatus(selected.fulfillmentStatus);
+    }
+  }, [selected]);
 
   const handleUpdateStatus = async () => {
     if (!selected || !nextStatus) return;

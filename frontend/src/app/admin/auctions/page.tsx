@@ -370,7 +370,88 @@ export default function AdminAuctionsPage() {
         </form>
       )}
 
-      <div className="overflow-x-auto rounded-[4px] border border-border bg-white shadow-card">
+      {/* Mobile Stacked Auction Cards */}
+      <div className="space-y-3 md:hidden">
+        {auctions.map((a) => {
+          const product = typeof a.product === 'object' && a.product !== null ? a.product : null;
+          const image =
+            product?.images.find((item) => item.isPrimary)?.url ||
+            product?.images[0]?.url ||
+            a.mainImage;
+
+          return (
+            <div
+              key={a._id}
+              className="rounded-[4px] border border-border bg-white p-4 shadow-card space-y-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Image
+                    src={resolveImageUrl(image)}
+                    alt={product?.title || a.title}
+                    width={52}
+                    height={52}
+                    unoptimized
+                    className="h-13 w-13 shrink-0 rounded-[3px] object-cover"
+                  />
+                  <div className="min-w-0">
+                    <p className="line-clamp-2 text-xs font-semibold text-brown">{a.title}</p>
+                    <p className="mt-0.5 truncate text-[11px] text-brown-muted">
+                      {product?.title || a.artworkDetails.dimensions}
+                      {product?.sku ? ` · ${product.sku}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <Badge variant={a.status === 'live' ? 'terracotta' : 'champagne'}>
+                  {formatStatusLabel(a.status)}
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 rounded-[3px] bg-ivory/70 p-2.5 text-[11px]">
+                <div>
+                  <span className="text-brown-muted">Current / Start</span>
+                  <p className="font-semibold tabular-nums text-brown">
+                    {formatINR(a.currentHighestBid > 0 ? a.currentHighestBid : a.startingBid)}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-brown-muted">Bids · Increment</span>
+                  <p className="font-semibold text-brown">
+                    {a.totalBidsCount} bid(s) · {formatINR(a.minimumIncrement)}
+                  </p>
+                </div>
+                <div className="col-span-2 text-brown-muted">
+                  Ends: {formatDateTime(a.endTime)} · {a.durationDays} day(s)
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {a.status === 'draft' && (
+                  <Button size="sm" variant="outline" className="flex-1" onClick={() => void handlePublish(a._id)}>
+                    <CheckCircle className="h-3.5 w-3.5" /> Publish
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" className="flex-1" onClick={() => void loadParticipants(a)}>
+                  <Users className="h-3.5 w-3.5" /> Bids ({a.totalBidsCount})
+                </Button>
+                {['live', 'scheduled', 'draft'].includes(a.status) && (
+                  <Button size="sm" variant="danger" className="flex-1" onClick={() => void handleCancel(a._id)}>
+                    <XCircle className="h-3.5 w-3.5" /> Cancel
+                  </Button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        {auctions.length === 0 && (
+          <div className="rounded-[4px] border border-border bg-white p-6 text-center text-xs text-brown-muted">
+            No canvas auctions created yet.
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Auction Table */}
+      <div className="hidden overflow-x-auto rounded-[4px] border border-border bg-white shadow-card md:block">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-border bg-ivory/70 text-brown-muted">
             <tr>

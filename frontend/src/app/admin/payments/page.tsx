@@ -43,7 +43,38 @@ export default function AdminPaymentsPage() {
         is disabled.
       </div>
 
-      <div className="overflow-x-auto rounded-[4px] border border-border bg-white shadow-card">
+      {/* Mobile Payment Cards */}
+      <div className="space-y-3 md:hidden">
+        {payments.map((p) => (
+          <div key={p._id} className="rounded-[4px] border border-border bg-white p-4 shadow-card space-y-2 text-xs">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-semibold text-brown">{p.order?.orderNumber || 'Order'}</p>
+                <p className="truncate text-[11px] text-brown-muted">{p.user?.email || 'Guest'}</p>
+              </div>
+              <Badge variant={p.status === 'captured' ? 'sage' : p.status === 'failed' ? 'danger' : 'champagne'}>
+                {p.status}
+              </Badge>
+            </div>
+            <div className="flex items-center justify-between border-t border-border/60 pt-2">
+              <span className="uppercase text-brown-muted">
+                {p.gateway} ({p.paymentMethod})
+              </span>
+              <span className="font-semibold tabular-nums text-brown">{formatINR(p.amount)}</span>
+            </div>
+            <p className="break-all font-mono text-[11px] text-brown-muted">
+              TXN: {p.gatewayPaymentId || p.gatewayOrderId || '—'} · {formatDate(p.createdAt)}
+            </p>
+          </div>
+        ))}
+        {payments.length === 0 && (
+          <div className="rounded-[4px] border border-border bg-white p-6 text-center text-xs text-brown-muted">
+            No payment records recorded yet.
+          </div>
+        )}
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-[4px] border border-border bg-white shadow-card md:block">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-border bg-ivory/70 text-brown-muted">
             <tr>

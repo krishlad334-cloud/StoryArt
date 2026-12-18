@@ -50,6 +50,11 @@ export default function AdminReviewsPage() {
           {error}
         </div>
       )}
+      {reviews.length === 0 && !error && (
+        <div className="rounded-[4px] border border-border bg-white p-8 text-center text-xs text-brown-muted shadow-card">
+          No customer reviews submitted yet.
+        </div>
+      )}
       {reviews.map((r) => (
         <div
           key={r._id}

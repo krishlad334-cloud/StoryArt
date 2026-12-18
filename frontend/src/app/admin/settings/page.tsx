@@ -115,7 +115,7 @@ export default function AdminSettingsPage() {
           <input
             type="file"
             onChange={(e) => setAssetFile(e.target.files?.[0] || null)}
-            className="text-xs"
+            className="w-full max-w-full text-xs text-brown file:mr-3 file:rounded-[3px] file:border file:border-border file:bg-ivory file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-brown sm:w-auto"
           />
           <Button type="submit" size="sm" disabled={!assetFile}>
             <Upload className="h-3.5 w-3.5" /> Upload Private Master

@@ -104,7 +104,43 @@ export default function AdminShippingPage() {
         </form>
       )}
 
-      <div className="overflow-x-auto rounded-[4px] border border-border bg-white shadow-card">
+      {/* Mobile Shipment Cards */}
+      <div className="space-y-3 md:hidden">
+        {shipments.map((s) => (
+          <div key={s._id} className="rounded-[4px] border border-border bg-white p-4 shadow-card space-y-2.5 text-xs">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="font-semibold text-brown">{s.order?.orderNumber || 'Order'}</p>
+                <p className="text-[11px] text-brown-muted">{s.courierName}</p>
+              </div>
+              <Badge variant="champagne">{s.currentStatus}</Badge>
+            </div>
+            <p className="font-mono text-[11px] text-brown">
+              AWB: {s.awbNumber || 'Pending AWB'}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                setEditing(s);
+                setCourier(s.courierName);
+                setAwb(s.awbNumber || '');
+                setStatus(s.currentStatus);
+              }}
+            >
+              Update AWB / Tracking
+            </Button>
+          </div>
+        ))}
+        {shipments.length === 0 && (
+          <div className="rounded-[4px] border border-border bg-white p-6 text-center text-xs text-brown-muted">
+            No active shipments yet. Generate a shipment from Orders.
+          </div>
+        )}
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-[4px] border border-border bg-white shadow-card md:block">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-border bg-ivory/70 text-brown-muted">
             <tr>

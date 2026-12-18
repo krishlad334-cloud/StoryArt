@@ -95,7 +95,42 @@ export default function AdminCategoriesPage() {
         </div>
       </form>
 
-      <div className="overflow-x-auto rounded-[4px] border border-border bg-white shadow-card">
+      {/* Mobile Category Cards */}
+      <div className="space-y-3 md:hidden">
+        {categories.map((cat) => (
+          <div key={cat._id} className="rounded-[4px] border border-border bg-white p-4 shadow-card">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-brown">{cat.name}</p>
+                <p className="mt-0.5 truncate font-mono text-[11px] text-brown-muted">
+                  Order #{cat.displayOrder} · {cat.slug}
+                </p>
+              </div>
+              <button type="button" onClick={() => void toggleActive(cat)}>
+                <Badge variant={cat.isActive ? 'sage' : 'champagne'}>
+                  {cat.isActive ? 'Active' : 'Disabled'}
+                </Badge>
+              </button>
+            </div>
+            <div className="mt-3 flex justify-end border-t border-border/60 pt-2.5">
+              <button
+                type="button"
+                onClick={() => void handleDelete(cat._id)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9E4747]"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete Category
+              </button>
+            </div>
+          </div>
+        ))}
+        {categories.length === 0 && (
+          <div className="rounded-[4px] border border-border bg-white p-6 text-center text-xs text-brown-muted">
+            No canvas categories yet.
+          </div>
+        )}
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-[4px] border border-border bg-white shadow-card md:block">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-border bg-ivory/70 text-brown-muted">
             <tr>

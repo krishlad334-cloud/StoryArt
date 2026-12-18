@@ -70,7 +70,50 @@ export default function AdminCustomersPage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="overflow-x-auto rounded-[4px] border border-border bg-white shadow-card lg:col-span-7">
+        {/* Mobile Customer Cards */}
+        <div className="space-y-3 md:hidden">
+          {customers.map((c) => (
+            <div
+              key={c._id}
+              className="rounded-[4px] border border-border bg-white p-4 shadow-card space-y-3 text-xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold text-brown">{c.name}</p>
+                  <p className="truncate text-brown-muted">{c.email}</p>
+                  <p className="mt-0.5 text-brown-muted">{c.mobile}</p>
+                </div>
+                <Badge variant={c.accountStatus === 'active' ? 'sage' : 'danger'}>
+                  {c.accountStatus}
+                </Badge>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => void inspectCustomer(c._id)}
+                >
+                  Inspect History
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void toggleStatus(c)}
+                >
+                  {c.accountStatus === 'active' ? 'Block' : 'Unblock'}
+                </Button>
+              </div>
+            </div>
+          ))}
+          {customers.length === 0 && (
+            <div className="rounded-[4px] border border-border bg-white p-6 text-center text-xs text-brown-muted">
+              No matching collectors found.
+            </div>
+          )}
+        </div>
+
+        <div className="hidden overflow-x-auto rounded-[4px] border border-border bg-white shadow-card md:block lg:col-span-7">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-border bg-ivory/70 text-brown-muted">
               <tr>

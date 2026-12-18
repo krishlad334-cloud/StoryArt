@@ -463,6 +463,17 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
 
     await page.goto('/admin/orders');
     await expect(page.getByPlaceholder('Search order number or customer email...')).toBeVisible();
+    await expect(page.getByText('Order Status Workflow')).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.goto('/admin/auctions');
+    await expect(page.getByRole('button', { name: /Create Canvas Auction/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Bids/i }).first()).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.goto('/admin/inventory');
+    await expect(page.getByLabel(/Show Low-Stock Alerts Only/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Adjust/i }).first()).toBeVisible();
     await assertNoOverflow(page);
     const openAdminMenu = page.getByRole('button', { name: 'Open admin menu' });
     if (await openAdminMenu.isVisible()) {

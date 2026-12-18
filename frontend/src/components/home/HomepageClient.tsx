@@ -409,15 +409,15 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
       gsap.utils.toArray<HTMLElement>('[data-reveal]').forEach((el) => {
         gsap.fromTo(
           el,
-          { opacity: 0, y: 28 },
+          { y: 18 },
           {
-            opacity: 1,
             y: 0,
-            duration: 0.75,
+            duration: 0.65,
             ease: 'power2.out',
+            immediateRender: false,
             scrollTrigger: {
               trigger: el,
-              start: 'top 92%',
+              start: 'top 95%',
               once: true,
             },
           }

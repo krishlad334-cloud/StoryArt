@@ -495,7 +495,7 @@ export default function ProductDetailPage() {
                       onClick={() => void handleAdd(false)}
                       disabled={adding || availableStock <= 0}
                       size="lg"
-                      className="flex-1"
+                      className="flex-1 whitespace-nowrap px-4 sm:px-6"
                     >
                       <ShoppingBag className="h-4 w-4" />
                       {availableStock <= 0

@@ -79,9 +79,9 @@ export default function AdminCouponsPage() {
     <div className="space-y-6">
       <form
         onSubmit={handleCreate}
-        className="grid gap-3 rounded-[4px] border border-border bg-white p-5 shadow-card sm:grid-cols-12 text-xs"
+        className="grid grid-cols-1 gap-3 rounded-[4px] border border-border bg-white p-5 text-xs shadow-card sm:grid-cols-2 lg:grid-cols-12"
       >
-        <div className="sm:col-span-2">
+        <div className="lg:col-span-2">
           <Input
             required
             placeholder="Code (e.g. ART15)"
@@ -89,7 +89,7 @@ export default function AdminCouponsPage() {
             onChange={(e) => setCode(e.target.value.toUpperCase())}
           />
         </div>
-        <div className="sm:col-span-2">
+        <div className="lg:col-span-3">
           <Input
             required
             placeholder="Description"
@@ -97,7 +97,7 @@ export default function AdminCouponsPage() {
             onChange={(e) => setDescription(e.target.value)}
           />
         </div>
-        <div className="sm:col-span-2">
+        <div className="lg:col-span-2">
           <select
             value={discountType}
             onChange={(e) => setDiscountType(e.target.value as 'percentage' | 'fixed')}
@@ -107,23 +107,26 @@ export default function AdminCouponsPage() {
             <option value="fixed">Fixed ₹</option>
           </select>
         </div>
-        <div className="sm:col-span-1">
+        <div className="lg:col-span-1">
           <Input
             type="number"
             required
+            aria-label="Discount Value"
+            placeholder="Value"
             value={discountValue}
             onChange={(e) => setDiscountValue(Number(e.target.value))}
           />
         </div>
-        <div className="sm:col-span-1">
+        <div className="lg:col-span-1">
           <Input
             type="number"
-            placeholder="Min Cart"
+            aria-label="Minimum Cart"
+            placeholder="Min ₹"
             value={minCartValue}
             onChange={(e) => setMinCartValue(Number(e.target.value))}
           />
         </div>
-        <div className="sm:col-span-2">
+        <div className="lg:col-span-2">
           <Input
             type="date"
             required
@@ -132,14 +135,65 @@ export default function AdminCouponsPage() {
             onChange={(e) => setExpiryDate(e.target.value)}
           />
         </div>
-        <div className="sm:col-span-2">
+        <div className="sm:col-span-2 lg:col-span-1">
           <Button type="submit" className="w-full">
             <Plus className="h-4 w-4" /> Create
           </Button>
         </div>
       </form>
 
-      <div className="overflow-x-auto rounded-[4px] border border-border bg-white shadow-card">
+      {/* Mobile Coupon Cards */}
+      <div className="space-y-3 md:hidden">
+        {coupons.map((c) => (
+          <div key={c._id} className="rounded-[4px] border border-border bg-white p-4 shadow-card space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-sm font-semibold text-brown">{c.code}</span>
+              <Badge variant={c.isActive ? 'sage' : 'champagne'}>
+                {c.isActive ? 'Active' : 'Inactive'}
+              </Badge>
+            </div>
+            <div className="grid grid-cols-2 gap-2 rounded-[3px] bg-ivory/70 p-2.5">
+              <div>
+                <span className="text-brown-muted">Discount</span>
+                <p className="font-semibold text-brown">
+                  {c.discountType === 'percentage' ? `${c.discountValue}%` : formatINR(c.discountValue)}
+                </p>
+              </div>
+              <div>
+                <span className="text-brown-muted">Min Cart</span>
+                <p className="font-semibold text-brown">{formatINR(c.minCartValue)}</p>
+              </div>
+              <div>
+                <span className="text-brown-muted">Used</span>
+                <p className="font-semibold text-brown">{c.usedCount}</p>
+              </div>
+              <div>
+                <span className="text-brown-muted">Expiry</span>
+                <p className="font-semibold text-brown">{formatDate(c.expiryDate)}</p>
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={async () => {
+                  await apiFetch(`/admin/coupons/${c._id}`, { method: 'DELETE' });
+                  load();
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9E4747]"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Remove Coupon
+              </button>
+            </div>
+          </div>
+        ))}
+        {coupons.length === 0 && (
+          <div className="rounded-[4px] border border-border bg-white p-6 text-center text-xs text-brown-muted">
+            No active coupons created yet.
+          </div>
+        )}
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-[4px] border border-border bg-white shadow-card md:block">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-border bg-ivory/70 text-brown-muted">
             <tr>

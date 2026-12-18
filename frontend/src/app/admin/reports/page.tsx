@@ -112,7 +112,26 @@ export default function AdminReportsPage() {
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-[4px] border border-border bg-white shadow-card">
+      {/* Mobile Report Cards */}
+      <div className="space-y-3 md:hidden">
+        {dataset.rows.map((row, idx) => (
+          <div key={idx} className="rounded-[4px] border border-border bg-white p-4 shadow-card space-y-1.5 text-xs">
+            {dataset.columns.map((col) => (
+              <div key={col} className="flex items-start justify-between gap-3 border-b border-border/40 pb-1 last:border-0 last:pb-0">
+                <span className="text-brown-muted">{col}</span>
+                <span className="text-right font-medium text-brown break-all">{String(row[col] ?? '')}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+        {dataset.rows.length === 0 && (
+          <div className="rounded-[4px] border border-border bg-white p-6 text-center text-xs text-brown-muted">
+            No records match this report filter.
+          </div>
+        )}
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-[4px] border border-border bg-white shadow-card md:block">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-border bg-ivory/70 text-brown-muted">
             <tr>

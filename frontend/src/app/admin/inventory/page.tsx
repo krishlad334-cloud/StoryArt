@@ -132,7 +132,50 @@ export default function AdminInventoryPage() {
         </form>
       )}
 
-      <div className="overflow-x-auto rounded-[4px] border border-border bg-white shadow-card">
+      {/* Mobile Inventory Cards */}
+      <div className="space-y-3 md:hidden">
+        {items.map((row) => (
+          <div key={row.variantId} className="rounded-[4px] border border-border bg-white p-4 shadow-card space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-brown">{row.productTitle}</p>
+                <p className="text-[11px] text-brown-muted">
+                  {row.variantLabel} · <span className="font-mono">{row.sku}</span>
+                </p>
+              </div>
+              {row.isLowStock ? (
+                <Badge variant="danger">Low Stock</Badge>
+              ) : (
+                <Badge variant="sage">Healthy</Badge>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-2 rounded-[3px] bg-ivory/70 p-2 text-center text-[11px]">
+              <div>
+                <span className="text-brown-muted">Available</span>
+                <p className="font-semibold text-brown">{row.availableStock}</p>
+              </div>
+              <div>
+                <span className="text-brown-muted">Reserved</span>
+                <p className="font-semibold text-brown">{row.reservedStock}</p>
+              </div>
+              <div>
+                <span className="text-brown-muted">Sold</span>
+                <p className="font-semibold text-brown">{row.soldStock}</p>
+              </div>
+            </div>
+            <Button size="sm" variant="outline" className="w-full" onClick={() => setAdjusting(row)}>
+              Adjust Stock
+            </Button>
+          </div>
+        ))}
+        {items.length === 0 && (
+          <div className="rounded-[4px] border border-border bg-white p-6 text-center text-xs text-brown-muted">
+            No matching inventory variants.
+          </div>
+        )}
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-[4px] border border-border bg-white shadow-card md:block">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-border bg-ivory/70 text-brown-muted">
             <tr>
