@@ -43,7 +43,7 @@ export function ScrollProgressHairline() {
   return (
     <motion.div
       style={{ scaleX }}
-      className="fixed left-0 right-0 top-0 z-[60] h-[2.5px] origin-left bg-brown"
+      className="fixed left-0 right-0 top-0 z-[60] h-[2.5px] origin-left bg-brown print:hidden"
       aria-hidden="true"
     />
   );

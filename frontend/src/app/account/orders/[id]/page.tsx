@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Printer } from 'lucide-react';
+import { OrderTaxInvoice } from '@/components/orders/OrderTaxInvoice';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatDateTime, formatINR, formatStatusLabel, resolveImageUrl } from '@/lib/utils';
@@ -81,32 +82,33 @@ export default function OrderDetailPage() {
   const canReturn = order.fulfillmentStatus === 'delivered' && order.orderType !== 'digital';
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[4px] border border-border bg-white p-6 shadow-card">
-        <div>
-          <h1 className="font-serif text-3xl font-medium text-brown">{order.orderNumber}</h1>
-          <p className="text-xs text-brown-muted">
-            Placed {formatDateTime(order.createdAt)} · Method:{' '}
-            {order.paymentMethod.toUpperCase()}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="terracotta">{formatStatusLabel(order.fulfillmentStatus)}</Badge>
-          {canPayNow && (
-            <Link href={`/checkout?orderId=${order._id}`}>
-              <Button size="sm">Complete Payment</Button>
+    <>
+      <div className="space-y-6 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[4px] border border-border bg-white p-6 shadow-card">
+          <div>
+            <h1 className="font-serif text-3xl font-medium text-brown">{order.orderNumber}</h1>
+            <p className="text-xs text-brown-muted">
+              Placed {formatDateTime(order.createdAt)} · Method:{' '}
+              {order.paymentMethod.toUpperCase()}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="terracotta">{formatStatusLabel(order.fulfillmentStatus)}</Badge>
+            {canPayNow && (
+              <Link href={`/checkout?orderId=${order._id}`}>
+                <Button size="sm">Complete Payment</Button>
+              </Link>
+            )}
+            <Link href={`/orders/${order._id}/track`}>
+              <Button variant="outline" size="sm">
+                Track Order
+              </Button>
             </Link>
-          )}
-          <Link href={`/orders/${order._id}/track`}>
-            <Button variant="outline" size="sm">
-              Track Order
+            <Button variant="secondary" size="sm" onClick={() => window.print()}>
+              <Printer className="h-3.5 w-3.5" /> Print Bill / Invoice
             </Button>
-          </Link>
-          <Button variant="secondary" size="sm" onClick={() => window.print()}>
-            <Printer className="h-3.5 w-3.5" /> Invoice
-          </Button>
+          </div>
         </div>
-      </div>
 
       <div className="rounded-[4px] border border-border bg-white p-6 shadow-card">
         <h2 className="font-serif text-xl font-medium text-brown">Artworks &amp; Items</h2>
@@ -191,7 +193,13 @@ export default function OrderDetailPage() {
             )}
           </div>
         )}
+        </div>
       </div>
-    </div>
+
+      {/* Dedicated Single-Page E-Commerce Tax Invoice Rendered Exclusively on Print */}
+      <div className="hidden print:block">
+        <OrderTaxInvoice order={order} />
+      </div>
+    </>
   );
 }

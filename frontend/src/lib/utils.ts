@@ -178,3 +178,60 @@ export function formatStatusLabel(status: string): string {
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }
+
+const INR_ONES = [
+  '',
+  'One',
+  'Two',
+  'Three',
+  'Four',
+  'Five',
+  'Six',
+  'Seven',
+  'Eight',
+  'Nine',
+  'Ten',
+  'Eleven',
+  'Twelve',
+  'Thirteen',
+  'Fourteen',
+  'Fifteen',
+  'Sixteen',
+  'Seventeen',
+  'Eighteen',
+  'Nineteen',
+];
+
+const INR_TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+function twoDigitsToWords(n: number): string {
+  if (n < 20) return INR_ONES[n];
+  return `${INR_TENS[Math.floor(n / 10)]}${n % 10 ? ` ${INR_ONES[n % 10]}` : ''}`.trim();
+}
+
+function threeDigitsToWords(n: number): string {
+  const hundreds = Math.floor(n / 100);
+  const rem = n % 100;
+  const parts: string[] = [];
+  if (hundreds > 0) parts.push(`${INR_ONES[hundreds]} Hundred`);
+  if (rem > 0) parts.push(twoDigitsToWords(rem));
+  return parts.join(' ');
+}
+
+export function formatInrAmountInWords(amount: number): string {
+  const whole = Math.max(0, Math.round(amount));
+  if (whole === 0) return 'Rupees Zero Only';
+
+  const crore = Math.floor(whole / 10_000_000);
+  const lakh = Math.floor((whole % 10_000_000) / 100_000);
+  const thousand = Math.floor((whole % 100_000) / 1_000);
+  const remainder = whole % 1_000;
+
+  const chunks: string[] = [];
+  if (crore > 0) chunks.push(`${threeDigitsToWords(crore)} Crore`);
+  if (lakh > 0) chunks.push(`${twoDigitsToWords(lakh)} Lakh`);
+  if (thousand > 0) chunks.push(`${twoDigitsToWords(thousand)} Thousand`);
+  if (remainder > 0) chunks.push(threeDigitsToWords(remainder));
+
+  return `Rupees ${chunks.join(' ')} Only`;
+}

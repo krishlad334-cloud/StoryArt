@@ -18,9 +18,9 @@ const assertVisibleImagesLoaded = async (page: import('@playwright/test').Page) 
 
         const failures: string[] = [];
         for (const img of visibleImgs) {
-          img.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
           if (!img.complete || img.naturalWidth === 0) {
-            await new Promise((r) => setTimeout(r, 200));
+            img.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
+            await new Promise((r) => setTimeout(r, 350));
           }
           if (!img.complete || img.naturalWidth === 0) {
             failures.push(img.currentSrc || img.src || 'unknown-src');
@@ -247,6 +247,19 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.getByRole('button', { name: 'Sign In' }).click();
     await page.waitForURL(/\/account/);
     await assertNoOverflow(page);
+
+    await page.goto('/account/orders');
+    const firstOrderLink = page.locator('a[href^="/account/orders/"]').first();
+    if (await firstOrderLink.count()) {
+      await firstOrderLink.click();
+      await page.waitForURL(/\/account\/orders\/.+/);
+      await expect(page.getByRole('button', { name: /Print Bill \/ Invoice/i })).toBeVisible();
+      await page.emulateMedia({ media: 'print' });
+      await expect(page.getByText(/Tax Invoice \/ Retail Bill/i)).toBeVisible();
+      await expect(page.locator('header')).toBeHidden();
+      await expect(page.locator('footer')).toBeHidden();
+      await page.emulateMedia({ media: 'screen' });
+    }
 
     await page.goto('/auction');
     await expect(page.getByRole('heading', { name: /Canvas Live Auction/i })).toBeVisible();

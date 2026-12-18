@@ -4,6 +4,7 @@ import {
   formatDate,
   formatDateTime,
   formatINR,
+  formatInrAmountInWords,
   formatNumber,
   formatStatusLabel,
   getAuctionArtworkImage,
@@ -91,5 +92,13 @@ describe('STORY ART Frontend Utilities', () => {
         'Canvas art finished in a walnut gallery trim.'
       )
     ).toMatch(/unframed/i);
+  });
+
+  it('converts INR bill totals into formal Indian Rupee words cleanly', () => {
+    expect(formatInrAmountInWords(0)).toBe('Rupees Zero Only');
+    expect(formatInrAmountInWords(5600)).toBe('Rupees Five Thousand Six Hundred Only');
+    expect(formatInrAmountInWords(125040)).toBe(
+      'Rupees One Lakh Twenty Five Thousand Forty Only'
+    );
   });
 });

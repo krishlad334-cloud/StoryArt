@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Truck, RefreshCcw } from 'lucide-react';
+import { Printer, Truck, RefreshCcw } from 'lucide-react';
+import { OrderTaxInvoice } from '@/components/orders/OrderTaxInvoice';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatDate, formatINR, formatStatusLabel } from '@/lib/utils';
@@ -107,8 +108,9 @@ export default function AdminOrdersPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap gap-3">
+    <>
+      <div className="space-y-6 print:hidden">
+        <div className="flex flex-wrap gap-3">
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -221,6 +223,13 @@ export default function AdminOrdersPage() {
               </div>
 
               <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => window.print()}
+                >
+                  <Printer className="h-3.5 w-3.5" /> Print Bill / Invoice
+                </Button>
                 {selected.orderType !== 'digital' && (
                   <Button
                     size="sm"
@@ -245,5 +254,12 @@ export default function AdminOrdersPage() {
         </div>
       </div>
     </div>
+
+      {selected && (
+        <div className="hidden print:block">
+          <OrderTaxInvoice order={selected} />
+        </div>
+      )}
+    </>
   );
 }

@@ -219,6 +219,14 @@ export interface OrderRecord {
   _id: string;
   orderNumber: string;
   orderType: 'physical' | 'digital' | 'mixed' | 'auction';
+  guestEmail?: string;
+  guestPhone?: string;
+  user?: {
+    _id?: string;
+    name?: string;
+    email?: string;
+    mobile?: string;
+  } | null;
   items: Array<{
     product?: string;
     title: string;
@@ -253,9 +261,29 @@ export interface OrderRecord {
     postalCode: string;
     country: string;
   };
+  billingAddressSnapshot?: {
+    fullName: string;
+    phone: string;
+    email?: string;
+    line1: string;
+    line2?: string;
+    city: string;
+    state: string;
+    postalCode: string;
+    country: string;
+  };
   shippingMethod: string;
   paymentMethod: 'razorpay' | 'cod';
   paymentStatus: string;
+  paymentRef?: {
+    _id?: string;
+    gateway?: string;
+    gatewayOrderId?: string;
+    gatewayPaymentId?: string;
+    paymentMethod?: string;
+    status?: string;
+    paidAt?: string;
+  } | null;
   fulfillmentStatus: string;
   digitalFulfillmentStatus: string;
   statusHistory: Array<{ status: string; note: string; timestamp: string }>;

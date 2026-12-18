@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, MapPin, Printer } from 'lucide-react';
+import { OrderTaxInvoice } from '@/components/orders/OrderTaxInvoice';
 import { Badge, Button } from '@/components/ui/primitives';
 import { formatINR, getCanvasArtworkImageUrl } from '@/lib/utils';
 import { OrderRecord } from '@/types';
@@ -26,8 +27,9 @@ export function CheckoutConfirmation({ order, gatewayPendingConfig, paymentDetai
       : order.paymentMethod.toUpperCase();
 
   return (
-    <div className="gallery-container py-12 sm:py-16">
-      <div className="mx-auto max-w-3xl rounded-[4px] border border-border bg-white p-6 shadow-elevated sm:p-8">
+    <>
+      <div className="gallery-container py-12 sm:py-16 print:hidden">
+        <div className="mx-auto max-w-3xl rounded-[4px] border border-border bg-white p-6 shadow-elevated sm:p-8">
         {gatewayPendingConfig ? (
           <div className="flex items-start gap-3 rounded-[4px] border border-terracotta/60 bg-ivory p-4 text-sm text-brown">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-terracotta" />
@@ -87,6 +89,28 @@ export function CheckoutConfirmation({ order, gatewayPendingConfig, paymentDetai
               <Badge variant={order.paymentStatus === 'paid' ? 'sage' : 'terracotta'}>
                 {order.paymentStatus}
               </Badge>
+            </div>
+            <div className="space-y-1.5 border-t border-border/70 pt-2.5 text-xs">
+              <div className="flex justify-between text-brown-muted">
+                <span>Subtotal</span>
+                <span className="tabular-nums text-brown">{formatINR(order.pricing.subtotal)}</span>
+              </div>
+              {order.pricing.discountTotal > 0 && (
+                <div className="flex justify-between text-[#5C7A52]">
+                  <span>Discount</span>
+                  <span className="tabular-nums">-{formatINR(order.pricing.discountTotal)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-brown-muted">
+                <span>Tax ({order.pricing.taxRatePercent}%)</span>
+                <span className="tabular-nums text-brown">{formatINR(order.pricing.taxTotal)}</span>
+              </div>
+              <div className="flex justify-between text-brown-muted">
+                <span>Shipping</span>
+                <span className="tabular-nums text-brown">
+                  {order.pricing.shippingFee === 0 ? 'Free' : formatINR(order.pricing.shippingFee)}
+                </span>
+              </div>
             </div>
             <div className="flex justify-between border-t border-border/70 pt-2">
               <span className="font-medium text-brown">Grand Total</span>
@@ -150,7 +174,7 @@ export function CheckoutConfirmation({ order, gatewayPendingConfig, paymentDetai
             <Button>Track Order</Button>
           </Link>
           <Button type="button" variant="secondary" onClick={() => window.print()}>
-            <Printer className="h-4 w-4" /> Print Receipt
+            <Printer className="h-4 w-4" /> Print Tax Invoice / Bill
           </Button>
           {order.digitalFulfillmentStatus === 'released' && (
             <Link href="/account/downloads">
@@ -163,5 +187,11 @@ export function CheckoutConfirmation({ order, gatewayPendingConfig, paymentDetai
         </div>
       </div>
     </div>
+
+      {/* Dedicated Single-Page E-Commerce Tax Invoice Rendered Exclusively on Print */}
+      <div className="hidden print:block">
+        <OrderTaxInvoice order={order} paymentDetails={paymentDetails} />
+      </div>
+    </>
   );
 }

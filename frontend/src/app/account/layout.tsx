@@ -43,15 +43,15 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   return (
     <div className="flex min-h-screen flex-col">
       <StoreHeader />
-      <main className="gallery-container flex-1 py-10 sm:py-14">
+      <main className="gallery-container flex-1 py-10 sm:py-14 print:m-0 print:max-w-none print:p-0">
         {!authLoaded || !user ? (
-          <div className="grid gap-6 lg:grid-cols-12">
+          <div className="grid gap-6 lg:grid-cols-12 print:hidden">
             <Skeleton className="h-64 lg:col-span-3" />
             <Skeleton className="h-96 lg:col-span-9" />
           </div>
         ) : (
-          <div className="grid gap-8 lg:grid-cols-12">
-            <aside className="lg:col-span-3">
+          <div className="grid gap-8 lg:grid-cols-12 print:block">
+            <aside className="lg:col-span-3 print:hidden">
               <div className="rounded-[4px] border border-border bg-white p-5 shadow-card">
                 <div className="border-b border-border pb-4">
                   <p className="text-[11px] uppercase tracking-widest text-terracotta">

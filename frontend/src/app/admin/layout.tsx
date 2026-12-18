@@ -230,11 +230,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   );
 
   return (
-    <div className="flex min-h-screen bg-ivory">
+    <div className="flex min-h-screen bg-ivory print:block print:bg-white">
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'hidden shrink-0 border-r border-border bg-white transition-all duration-200 lg:block',
+          'hidden shrink-0 border-r border-border bg-white transition-all duration-200 lg:block print:hidden',
           collapsed ? 'w-[72px]' : 'w-64'
         )}
       >
@@ -245,7 +245,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-white/95 px-4 backdrop-blur-sm sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-white/95 px-4 backdrop-blur-sm sm:px-6 print:hidden">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -315,7 +315,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8 print:p-0">{children}</main>
       </div>
 
       {/* Mobile Drawer */}
@@ -327,13 +327,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 z-50 bg-brown/40 lg:hidden"
+              className="fixed inset-0 z-50 bg-brown/40 lg:hidden print:hidden"
             />
             <motion.aside
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
-              className="fixed bottom-0 left-0 top-0 z-50 w-72 shadow-elevated lg:hidden"
+              className="fixed bottom-0 left-0 top-0 z-50 w-72 shadow-elevated lg:hidden print:hidden"
             >
               <SidebarContent isMobile />
             </motion.aside>

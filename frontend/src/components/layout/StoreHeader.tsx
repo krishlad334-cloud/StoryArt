@@ -92,7 +92,7 @@ export function StoreHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-border bg-ivory/95 backdrop-blur-md">
+      <header className="sticky top-0 z-50 border-b border-border bg-ivory/95 backdrop-blur-md print:hidden">
         <a
           href="#main-content"
           className="sr-only fixed left-3 top-3 z-[70] rounded-[3px] bg-brown px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white focus:not-sr-only"
@@ -250,7 +250,7 @@ export function StoreHeader() {
               exit={{ opacity: 0 }}
               onClick={() => setMobileMenuOpen(false)}
               aria-hidden="true"
-              className="fixed inset-0 z-[60] bg-brown/35 backdrop-blur-xs lg:hidden"
+              className="fixed inset-0 z-[60] bg-brown/35 backdrop-blur-xs lg:hidden print:hidden"
             />
             <motion.aside
               ref={mobileNavigationRef}
@@ -262,7 +262,7 @@ export function StoreHeader() {
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-              className="fixed inset-y-0 left-0 z-[61] flex w-[85vw] max-w-sm flex-col bg-ivory shadow-elevated lg:hidden"
+              className="fixed inset-y-0 left-0 z-[61] flex w-[85vw] max-w-sm flex-col bg-ivory shadow-elevated lg:hidden print:hidden"
             >
               <div className="flex items-center justify-between border-b border-border px-5 py-4">
                 <Link

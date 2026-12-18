@@ -60,6 +60,7 @@ router.get(
     const [orders, total] = await Promise.all([
       Order.find(filter)
         .populate('user', 'name email mobile')
+        .populate('paymentRef')
         .populate('shipmentRef')
         .sort({ createdAt: -1 })
         .skip((p - 1) * l)
