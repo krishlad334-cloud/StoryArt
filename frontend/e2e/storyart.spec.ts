@@ -256,6 +256,9 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.getByPlaceholder('••••••••').fill('Collector!2026');
     await page.getByRole('button', { name: 'Sign In' }).click();
     await page.waitForURL(/\/account/);
+    const accountNavName =
+      (page.viewportSize()?.width ?? 1440) < 1024 ? 'Account sections' : 'Collector account menu';
+    await expect(page.getByRole('navigation', { name: accountNavName })).toBeVisible();
     await assertNoOverflow(page);
 
     await page.goto('/');
@@ -463,7 +466,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
 
     await page.goto('/admin/orders');
     await expect(page.getByPlaceholder('Search order number or customer email...')).toBeVisible();
-    await expect(page.getByText('Order Status Workflow')).toBeVisible();
+    await expect(page.getByText('Update Fulfillment Status')).toBeVisible();
     await assertNoOverflow(page);
 
     await page.goto('/admin/auctions');
