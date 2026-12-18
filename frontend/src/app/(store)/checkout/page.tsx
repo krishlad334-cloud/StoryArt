@@ -8,13 +8,17 @@ import {
 } from '@/components/checkout/CheckoutConfirmation';
 import { CheckoutStepContact } from '@/components/checkout/CheckoutStepContact';
 import {
+  buildPaymentSubLabel,
   CheckoutStepPayment,
+  INITIAL_PAYMENT_SELECTION,
+  PaymentSelectionState,
   PreferredOnlineChannel,
 } from '@/components/checkout/CheckoutStepPayment';
 import { CheckoutStepShipping } from '@/components/checkout/CheckoutStepShipping';
 import { CheckoutSummarySidebar } from '@/components/checkout/CheckoutSummarySidebar';
 import { AddressFormState, EMPTY_ADDRESS } from '@/components/checkout/types';
 import { apiFetch } from '@/lib/api';
+import { formatINR } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { AddressRecord, OrderRecord } from '@/types';
 
@@ -61,10 +65,10 @@ function CheckoutContent() {
   const [billingAddress, setBillingAddress] = useState<AddressFormState>({ ...EMPTY_ADDRESS });
 
   const [shippingMethod, setShippingMethod] = useState<'standard' | 'express'>('standard');
-  const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'cod'>('razorpay');
-  const [preferredChannel, setPreferredChannel] = useState<PreferredOnlineChannel>('all');
+  const [paymentSel, setPaymentSel] = useState<PaymentSelectionState>(INITIAL_PAYMENT_SELECTION);
 
   const [placingOrder, setPlacingOrder] = useState(false);
+  const [awaitingApprovalMsg, setAwaitingApprovalMsg] = useState<string | null>(null);
   const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [paymentFailure, setPaymentFailure] = useState<{ message: string; code?: string } | null>(
     null
@@ -74,6 +78,10 @@ function CheckoutContent() {
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRecord | null>(null);
   const [paymentDetails, setPaymentDetails] = useState<VerifiedPaymentSummary | null>(null);
   const checkoutIdempotencyKey = useRef<string | null>(null);
+
+  const updatePaymentSelection = (patch: Partial<PaymentSelectionState>) => {
+    setPaymentSel((prev) => ({ ...prev, ...patch }));
+  };
 
   const getCheckoutIdempotencyKey = (): string => {
     if (checkoutIdempotencyKey.current) return checkoutIdempotencyKey.current;
@@ -149,10 +157,10 @@ function CheckoutContent() {
   }, [auctionOrderId]);
 
   useEffect(() => {
-    if (!cart.codEligible && paymentMethod === 'cod') {
-      setPaymentMethod('razorpay');
+    if (!cart.codEligible && paymentSel.paymentMethod === 'cod') {
+      setPaymentSel((prev) => ({ ...prev, paymentMethod: 'razorpay' }));
     }
-  }, [cart.codEligible, paymentMethod]);
+  }, [cart.codEligible, paymentSel.paymentMethod]);
 
   const buildRazorpayConfig = (channel: PreferredOnlineChannel) => {
     if (channel === 'all') {
@@ -174,12 +182,13 @@ function CheckoutContent() {
       };
     }
 
-    const blockMap: Record<Exclude<PreferredOnlineChannel, 'all'>, { name: string; method: string }> = {
-      upi: { name: 'Google Pay (GPay) & UPI', method: 'upi' },
-      card: { name: 'Credit & Debit Cards', method: 'card' },
-      netbanking: { name: 'Indian Net Banking', method: 'netbanking' },
-      wallet: { name: 'Wallets', method: 'wallet' },
-    };
+    const blockMap: Record<Exclude<PreferredOnlineChannel, 'all'>, { name: string; method: string }> =
+      {
+        upi: { name: 'Google Pay (GPay) & UPI', method: 'upi' },
+        card: { name: 'Credit & Debit Cards', method: 'card' },
+        netbanking: { name: 'Indian Net Banking', method: 'netbanking' },
+        wallet: { name: 'Wallets', method: 'wallet' },
+      };
 
     const chosen = blockMap[channel];
     const remainingMethods = (['upi', 'card', 'netbanking', 'wallet'] as const).filter(
@@ -226,12 +235,23 @@ function CheckoutContent() {
         body: JSON.stringify(params),
       });
     } catch {
-      // Do not mask UI error feedback if logging failure hits a transient issue
+      // Preserve UI error feedback cleanly
     }
   };
 
+  const displayedShippingFee =
+    shippingMethod === 'express' && cart.hasPhysicalItems && !createdOrder
+      ? 399
+      : cart.pricing.shippingFee;
+  const totalPayableInr = createdOrder
+    ? createdOrder.pricing.grandTotal
+    : Math.max(0, cart.pricing.grandTotal - cart.pricing.shippingFee + displayedShippingFee);
+
   const initiateOnlinePayment = async (order: OrderRecord) => {
     setPaymentFailure(null);
+    setAwaitingApprovalMsg(null);
+    const paymentSubLabel = buildPaymentSubLabel(paymentSel);
+
     const payRes = await apiFetch<{
       gatewayConfigured: boolean;
       gatewayStatus?: string;
@@ -242,7 +262,11 @@ function CheckoutContent() {
       message?: string;
     }>('/payments/create', {
       method: 'POST',
-      body: JSON.stringify({ orderId: order._id, preferredChannel }),
+      body: JSON.stringify({
+        orderId: order._id,
+        preferredChannel: paymentSel.preferredChannel,
+        paymentSubLabel,
+      }),
     });
 
     if (!payRes.data.gatewayConfigured || !payRes.data.gatewayOrderId) {
@@ -250,6 +274,7 @@ function CheckoutContent() {
         payRes.data.message ||
           'Razorpay credentials are not configured yet on this server. Order is saved as Pending Payment.'
       );
+      setPaymentDetails({ paymentMethod: paymentSubLabel });
       setCreatedOrder(order);
       setStep(4);
       return;
@@ -265,6 +290,38 @@ function CheckoutContent() {
       return;
     }
 
+    if (paymentSel.preferredChannel === 'upi' && !paymentSel.useUpiQr && paymentSel.upiId.trim()) {
+      setAwaitingApprovalMsg(
+        `Approve the collect request for ${formatINR(order.pricing.grandTotal)} in your ${
+          paymentSel.upiApp === 'gpay' ? 'Google Pay (GPay)' : 'UPI'
+        } app (${paymentSel.upiId.trim()}) inside the Razorpay window.`
+      );
+    }
+
+    const prefillPayload: Record<string, unknown> = {
+      name:
+        paymentSel.preferredChannel === 'card' && paymentSel.cardName.trim()
+          ? paymentSel.cardName.trim()
+          : shippingAddress.fullName || user?.name,
+      email: guestEmail || user?.email,
+      contact: formatIndianPhoneForGateway(shippingAddress.phone || guestPhone || user?.mobile),
+    };
+
+    if (paymentSel.preferredChannel === 'upi') {
+      prefillPayload.method = 'upi';
+      if (!paymentSel.useUpiQr && paymentSel.upiId.trim()) {
+        prefillPayload.vpa = paymentSel.upiId.trim().toLowerCase();
+      }
+    } else if (paymentSel.preferredChannel === 'card') {
+      prefillPayload.method = 'card';
+    } else if (paymentSel.preferredChannel === 'netbanking') {
+      prefillPayload.method = 'netbanking';
+      prefillPayload.bank = paymentSel.bankCode;
+    } else if (paymentSel.preferredChannel === 'wallet') {
+      prefillPayload.method = 'wallet';
+      prefillPayload.wallet = paymentSel.walletCode;
+    }
+
     const rzp = new window.Razorpay({
       key: payRes.data.keyId,
       amount: payRes.data.amountPaise,
@@ -272,20 +329,15 @@ function CheckoutContent() {
       name: 'STORY ART',
       description: `Order ${order.orderNumber} · Every Frame Tells a Story`,
       order_id: payRes.data.gatewayOrderId,
-      prefill: {
-        name: shippingAddress.fullName || user?.name,
-        email: guestEmail || user?.email,
-        contact: formatIndianPhoneForGateway(
-          shippingAddress.phone || guestPhone || user?.mobile
-        ),
-      },
-      config: buildRazorpayConfig(preferredChannel),
+      prefill: prefillPayload,
+      config: buildRazorpayConfig(paymentSel.preferredChannel),
       theme: { color: '#183D34' },
       handler: async (response: {
         razorpay_order_id: string;
         razorpay_payment_id: string;
         razorpay_signature: string;
       }) => {
+        setAwaitingApprovalMsg(null);
         setVerifyingPayment(true);
         try {
           const verified = await apiFetch<{
@@ -300,14 +352,16 @@ function CheckoutContent() {
             body: JSON.stringify({
               orderId: order._id,
               ...response,
-              preferredChannel,
+              preferredChannel: paymentSel.preferredChannel,
+              paymentSubLabel,
             }),
           });
           setConfirmedOrder(verified.data.order);
           setPaymentDetails({
-            gatewayPaymentId: verified.data.payment?.gatewayPaymentId || response.razorpay_payment_id,
+            gatewayPaymentId:
+              verified.data.payment?.gatewayPaymentId || response.razorpay_payment_id,
             gatewayOrderId: verified.data.payment?.gatewayOrderId || response.razorpay_order_id,
-            paymentMethod: verified.data.payment?.paymentMethod || preferredChannel,
+            paymentMethod: verified.data.payment?.paymentMethod || paymentSubLabel,
           });
           setPaymentFailure(null);
           clearCheckoutIdempotencyKey();
@@ -331,10 +385,11 @@ function CheckoutContent() {
       },
       modal: {
         ondismiss: () => {
+          setAwaitingApprovalMsg(null);
           void recordGatewayFailure({
             orderId: order._id,
             gatewayOrderId: payRes.data.gatewayOrderId,
-            reason: 'Payment modal closed before completion',
+            reason: 'Payment window closed before completion',
             cancelledByCustomer: true,
           });
           setPaymentFailure({
@@ -349,10 +404,11 @@ function CheckoutContent() {
       },
     });
     rzp.on('payment.failed', (response) => {
+      setAwaitingApprovalMsg(null);
       const description =
         response.error?.description ||
         response.error?.reason ||
-        'The payment was declined or interrupted. Please try another method (GPay, UPI, Card, or Net Banking).';
+        'The payment was declined or timed out. Try approving in Google Pay / UPI or choose another method.';
       void recordGatewayFailure({
         orderId: order._id,
         gatewayOrderId: payRes.data.gatewayOrderId,
@@ -407,7 +463,7 @@ function CheckoutContent() {
           billingAddress:
             cart.hasPhysicalItems || shippingAddress.line1 ? normalizedBilling : undefined,
           shippingMethod: cart.hasPhysicalItems ? shippingMethod : 'digital_instant',
-          paymentMethod,
+          paymentMethod: paymentSel.paymentMethod,
           couponCode: cart.appliedCouponCode || undefined,
         }),
       });
@@ -415,8 +471,9 @@ function CheckoutContent() {
       const order = orderRes.data;
       setCreatedOrder(order);
 
-      if (paymentMethod === 'cod') {
+      if (paymentSel.paymentMethod === 'cod') {
         setConfirmedOrder(order);
+        setPaymentDetails({ paymentMethod: 'Cash on Delivery (COD)' });
         clearCheckoutIdempotencyKey();
         setStep(4);
         await fetchCart();
@@ -510,14 +567,24 @@ function CheckoutContent() {
 
           {step === 3 && (
             <CheckoutStepPayment
-              paymentMethod={paymentMethod}
-              preferredChannel={preferredChannel}
-              onPaymentMethodChange={setPaymentMethod}
-              onPreferredChannelChange={setPreferredChannel}
+              selection={paymentSel}
+              onSelectionChange={updatePaymentSelection}
+              totalPayableInr={totalPayableInr}
+              shippingSummary={
+                createdOrder?.shippingAddressSnapshot || {
+                  fullName: shippingAddress.fullName,
+                  line1: shippingAddress.line1,
+                  city: shippingAddress.city,
+                  postalCode: shippingAddress.postalCode,
+                  phone: shippingAddress.phone,
+                }
+              }
+              hasPhysicalItems={cart.hasPhysicalItems}
               codEligible={cart.codEligible}
               hasExistingOrder={Boolean(createdOrder)}
               existingOrderNumber={createdOrder?.orderNumber}
               paymentFailure={paymentFailure}
+              awaitingApprovalMsg={awaitingApprovalMsg}
               verifyingPayment={verifyingPayment}
               placingOrder={placingOrder}
               onBack={() => setStep(2)}

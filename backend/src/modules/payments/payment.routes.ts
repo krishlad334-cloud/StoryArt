@@ -41,6 +41,7 @@ const createPaymentSchema = z.object({
   orderId: z.string().min(1),
   idempotencyKey: z.string().min(6).max(120).optional(),
   preferredChannel: z.enum(['all', 'upi', 'card', 'netbanking', 'wallet']).optional(),
+  paymentSubLabel: z.string().trim().max(80).optional(),
 });
 
 const verifyPaymentSchema = z.object({
@@ -49,6 +50,7 @@ const verifyPaymentSchema = z.object({
   razorpay_payment_id: z.string().min(4),
   razorpay_signature: z.string().min(8),
   preferredChannel: z.string().optional(),
+  paymentSubLabel: z.string().trim().max(80).optional(),
 });
 
 const failurePaymentSchema = z.object({
@@ -64,7 +66,7 @@ router.post(
   optionalAuth,
   validateRequest({ body: createPaymentSchema }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const { orderId, idempotencyKey, preferredChannel } = req.body;
+    const { orderId, idempotencyKey, preferredChannel, paymentSubLabel } = req.body;
     const order = await Order.findById(orderId).select('+guestSessionId');
 
     if (!order) {
@@ -170,8 +172,9 @@ router.post(
           user: order.user || null,
           amount: order.pricing.grandTotal,
           currency: 'INR',
-          paymentMethod:
-            preferredChannel && preferredChannel !== 'all' ? preferredChannel : 'razorpay',
+      paymentMethod:
+        paymentSubLabel ||
+        (preferredChannel && preferredChannel !== 'all' ? preferredChannel : 'razorpay'),
           gateway: 'razorpay',
           gatewayOrderId: gatewayOrder.gatewayOrderId,
           idempotencyKey: effectiveKey,
@@ -285,6 +288,8 @@ router.post(
         ...(payment.rawGatewayPayload || {}),
         gatewayMeta,
       };
+    } else if (req.body.paymentSubLabel) {
+      payment.paymentMethod = req.body.paymentSubLabel;
     }
     await payment.save();
 

@@ -2,9 +2,9 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, MapPin, Printer } from 'lucide-react';
 import { Badge, Button } from '@/components/ui/primitives';
-import { formatINR } from '@/lib/utils';
+import { formatINR, getCanvasArtworkImageUrl } from '@/lib/utils';
 import { OrderRecord } from '@/types';
 
 export interface VerifiedPaymentSummary {
@@ -22,12 +22,12 @@ interface Props {
 export function CheckoutConfirmation({ order, gatewayPendingConfig, paymentDetails }: Props) {
   const methodLabel =
     paymentDetails?.paymentMethod && paymentDetails.paymentMethod !== 'razorpay'
-      ? `${paymentDetails.paymentMethod.toUpperCase()} · RAZORPAY`
+      ? paymentDetails.paymentMethod
       : order.paymentMethod.toUpperCase();
 
   return (
     <div className="gallery-container py-12 sm:py-16">
-      <div className="mx-auto max-w-2xl rounded-[4px] border border-border bg-white p-8 shadow-elevated">
+      <div className="mx-auto max-w-3xl rounded-[4px] border border-border bg-white p-6 shadow-elevated sm:p-8">
         {gatewayPendingConfig ? (
           <div className="flex items-start gap-3 rounded-[4px] border border-terracotta/60 bg-ivory p-4 text-sm text-brown">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-terracotta" />
@@ -53,42 +53,95 @@ export function CheckoutConfirmation({ order, gatewayPendingConfig, paymentDetai
           </div>
         )}
 
-        <div className="mt-8 space-y-3 border-t border-border pt-6 text-sm">
-          <div className="flex justify-between">
-            <span className="text-brown-muted">Order Number</span>
-            <span className="font-semibold text-brown">{order.orderNumber}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-brown-muted">Payment Method</span>
-            <span className="uppercase">{methodLabel}</span>
-          </div>
-          {paymentDetails?.gatewayPaymentId && (
+        <div className="mt-8 grid gap-6 border-t border-border pt-6 sm:grid-cols-2">
+          <div className="space-y-2.5 text-sm">
+            <p className="text-xs font-semibold uppercase tracking-wider text-brown-muted">
+              Payment &amp; Order Details
+            </p>
             <div className="flex justify-between">
-              <span className="text-brown-muted">Transaction ID</span>
-              <span className="font-mono text-xs text-brown">
-                {paymentDetails.gatewayPaymentId}
+              <span className="text-brown-muted">Order Number</span>
+              <span className="font-semibold text-brown">{order.orderNumber}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-brown-muted">Payment Method</span>
+              <span className="font-medium text-brown">{methodLabel}</span>
+            </div>
+            {paymentDetails?.gatewayPaymentId && (
+              <div className="flex justify-between">
+                <span className="text-brown-muted">Transaction ID</span>
+                <span className="font-mono text-xs text-brown">
+                  {paymentDetails.gatewayPaymentId}
+                </span>
+              </div>
+            )}
+            {paymentDetails?.gatewayOrderId && (
+              <div className="flex justify-between">
+                <span className="text-brown-muted">Gateway Reference</span>
+                <span className="font-mono text-xs text-brown-muted">
+                  {paymentDetails.gatewayOrderId}
+                </span>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span className="text-brown-muted">Payment Status</span>
+              <Badge variant={order.paymentStatus === 'paid' ? 'sage' : 'terracotta'}>
+                {order.paymentStatus}
+              </Badge>
+            </div>
+            <div className="flex justify-between border-t border-border/70 pt-2">
+              <span className="font-medium text-brown">Grand Total</span>
+              <span className="font-semibold tabular-nums text-brown">
+                {formatINR(order.pricing.grandTotal)}
               </span>
             </div>
-          )}
-          {paymentDetails?.gatewayOrderId && (
-            <div className="flex justify-between">
-              <span className="text-brown-muted">Gateway Reference</span>
-              <span className="font-mono text-xs text-brown-muted">
-                {paymentDetails.gatewayOrderId}
-              </span>
+          </div>
+
+          {order.shippingAddressSnapshot && (
+            <div className="rounded-[3px] border border-border bg-ivory/40 p-4 text-xs">
+              <p className="flex items-center gap-1.5 font-semibold uppercase tracking-wider text-brown">
+                <MapPin className="h-3.5 w-3.5 text-terracotta" />
+                Shipping Destination
+              </p>
+              <p className="mt-2 font-semibold text-brown">
+                {order.shippingAddressSnapshot.fullName}
+              </p>
+              <p className="mt-0.5 text-brown-muted">{order.shippingAddressSnapshot.line1}</p>
+              {order.shippingAddressSnapshot.line2 && (
+                <p className="text-brown-muted">{order.shippingAddressSnapshot.line2}</p>
+              )}
+              <p className="text-brown-muted">
+                {order.shippingAddressSnapshot.city}, {order.shippingAddressSnapshot.state}{' '}
+                {order.shippingAddressSnapshot.postalCode}
+              </p>
+              <p className="mt-1 text-brown-muted">{order.shippingAddressSnapshot.phone}</p>
             </div>
           )}
-          <div className="flex justify-between">
-            <span className="text-brown-muted">Payment Status</span>
-            <Badge variant={order.paymentStatus === 'paid' ? 'sage' : 'terracotta'}>
-              {order.paymentStatus}
-            </Badge>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-brown-muted">Grand Total</span>
-            <span className="font-semibold tabular-nums text-brown">
-              {formatINR(order.pricing.grandTotal)}
-            </span>
+        </div>
+
+        {/* Ordered Artworks Breakdown */}
+        <div className="mt-6 border-t border-border pt-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-brown-muted">
+            Artworks in This Order ({order.items.length})
+          </p>
+          <div className="mt-3 divide-y divide-border/70">
+            {order.items.map((item, idx) => (
+              <div key={idx} className="flex items-center gap-3 py-2.5 text-xs">
+                <img
+                  src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
+                  alt={item.title}
+                  className="h-12 w-10 shrink-0 rounded-[2px] border border-border object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-brown">{item.title}</p>
+                  <p className="text-brown-muted">
+                    {item.variantLabel || item.sku} · Qty {item.quantity}
+                  </p>
+                </div>
+                <span className="font-semibold tabular-nums text-brown">
+                  {formatINR(item.lineTotal)}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -96,6 +149,9 @@ export function CheckoutConfirmation({ order, gatewayPendingConfig, paymentDetai
           <Link href={`/orders/${order._id}/track`}>
             <Button>Track Order</Button>
           </Link>
+          <Button type="button" variant="secondary" onClick={() => window.print()}>
+            <Printer className="h-4 w-4" /> Print Receipt
+          </Button>
           {order.digitalFulfillmentStatus === 'released' && (
             <Link href="/account/downloads">
               <Button variant="terracotta">Access Digital Downloads</Button>

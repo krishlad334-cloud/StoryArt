@@ -3,7 +3,10 @@ import { env } from '../config/env';
 
 export const generalApiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: env.isTest ? 5000 : 600,
+  max:
+    env.isTest || (!env.isProd && process.env.E2E_HIGH_RATE_LIMIT === 'true')
+      ? 5000
+      : 600,
   standardHeaders: true,
   legacyHeaders: false,
   message: {

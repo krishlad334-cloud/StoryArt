@@ -223,7 +223,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.getByPlaceholder('PIN Code *').fill('400001');
     await page.getByRole('button', { name: /Continue to Payment/i }).click();
 
-    await page.getByRole('button', { name: /Cash on Delivery/i }).click();
+    await page.getByRole('tab', { name: /Cash on Delivery/i }).click();
     await page.getByRole('button', { name: /Confirm COD Order/i }).click();
     await expect(page.getByText(/Thank You for Collecting With Us/i)).toBeVisible();
   });
@@ -240,10 +240,10 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
 
     await page.goto('/auction');
     await expect(page.getByRole('heading', { name: /Canvas Live Auction/i })).toBeVisible();
-    await assertNoOverflow(page);
-    await assertVisibleImagesLoaded(page);
     const viewAuctionBtn = page.getByRole('link', { name: /View Auction/i }).first();
     await expect(viewAuctionBtn).toBeVisible();
+    await assertNoOverflow(page);
+    await assertVisibleImagesLoaded(page);
     await viewAuctionBtn.click();
     await page.waitForURL(/\/auction\/.+/);
     await expect(page.getByText(/Verified Bid History/i)).toBeVisible();
@@ -306,11 +306,23 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.getByPlaceholder('PIN Code *').fill('400050');
     await page.getByRole('button', { name: /Continue to Payment/i }).click();
 
-    await expect(page.getByRole('button', { name: /Google Pay \(GPay\) & UPI GPay/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Credit \/ Debit Cards Visa/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Net Banking HDFC/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Wallets & Pay Later Amazon/i })).toBeVisible();
-    await page.getByRole('button', { name: /Google Pay \(GPay\) & UPI GPay/i }).click();
+    await expect(page.getByRole('tab', { name: /Google Pay \(GPay\) \/ UPI/i })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Credit \/ Debit Cards/i })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Net Banking/i })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Wallets & Pay Later/i })).toBeVisible();
+
+    // Test Google Pay UPI ID flow + quick handle
+    await page.getByRole('tab', { name: /Google Pay \(GPay\) \/ UPI/i }).click();
+    await page.getByLabel('Enter UPI ID').fill('meera');
+    await page.getByRole('button', { name: '@okaxis', exact: true }).click();
+    await expect(page.getByLabel('Enter UPI ID')).toHaveValue('meera@okaxis');
+
+    // Test Credit/Debit Card inputs render cleanly when Card tab is chosen
+    await page.getByRole('tab', { name: /Credit \/ Debit Cards/i }).click();
+    await expect(page.getByLabel('Card Number')).toBeVisible();
+    await expect(page.getByLabel('Name on Card')).toBeVisible();
+    await expect(page.getByLabel('Card Expiry')).toBeVisible();
+    await expect(page.getByLabel('Card CVV')).toBeVisible();
     await assertNoOverflow(page);
   });
 
