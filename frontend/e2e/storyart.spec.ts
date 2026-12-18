@@ -8,19 +8,29 @@ const assertNoOverflow = async (page: import('@playwright/test').Page) => {
 };
 
 const assertVisibleImagesLoaded = async (page: import('@playwright/test').Page) => {
-  const images = page.locator('main img:visible');
-  const imageCount = await images.count();
-  expect(imageCount).toBeGreaterThan(0);
+  await page.waitForLoadState('domcontentloaded');
+  await expect
+    .poll(async () => {
+      const broken = await page.evaluate(async () => {
+        const imgs = Array.from(document.querySelectorAll('main img')) as HTMLImageElement[];
+        const visibleImgs = imgs.filter((img) => img.offsetParent !== null);
+        if (visibleImgs.length === 0) return ['NO_VISIBLE_IMAGES'];
 
-  for (let index = 0; index < imageCount; index += 1) {
-    const image = images.nth(index);
-    await image.scrollIntoViewIfNeeded();
-    await expect
-      .poll(() =>
-        image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)
-      )
-      .toBe(true);
-  }
+        const failures: string[] = [];
+        for (const img of visibleImgs) {
+          img.scrollIntoView({ behavior: 'instant', block: 'center' });
+          if (!img.complete || img.naturalWidth === 0) {
+            await new Promise((r) => setTimeout(r, 150));
+          }
+          if (!img.complete || img.naturalWidth === 0) {
+            failures.push(img.currentSrc || img.src || 'unknown-src');
+          }
+        }
+        return failures;
+      });
+      return broken;
+    }, { timeout: 15000 })
+    .toEqual([]);
 };
 
 const assertCanvasCropAssetsAreSelfContained = async (
