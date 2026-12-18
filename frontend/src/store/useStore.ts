@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import { apiFetch, clearStoredAccessToken } from '@/lib/api';
 import { getOrCreateGuestSessionId } from '@/lib/utils';
-import { CartSummary, CustomFrameConfig, Product, User } from '@/types';
+import { CartSummary, CustomFrameConfig, NotificationItem, Product, User } from '@/types';
 
 export interface ToastMessage {
   id: string;
@@ -41,6 +41,10 @@ interface StoryArtState {
   quickViewProduct: Product | null;
   toasts: ToastMessage[];
   recentlyViewed: Product[];
+  notifications: NotificationItem[];
+  unreadNotificationsCount: number;
+  notificationsLoading: boolean;
+  notificationsError: string | null;
 
   setUser: (user: User | null) => void;
   setAuthLoaded: (loaded: boolean) => void;
@@ -71,6 +75,11 @@ interface StoryArtState {
 
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
+
+  fetchNotifications: () => Promise<void>;
+  markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
+  prependNotification: (item: NotificationItem) => void;
 }
 
 export const useStoryArtStore = create<StoryArtState>((set, get) => ({
@@ -84,6 +93,10 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
   quickViewProduct: null,
   toasts: [],
   recentlyViewed: [],
+  notifications: [],
+  unreadNotificationsCount: 0,
+  notificationsLoading: false,
+  notificationsError: null,
 
   setUser: (user) => set({ user }),
   setAuthLoaded: (authLoaded) => set({ authLoaded }),
@@ -102,7 +115,13 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
         if (status === 401 || status === 403) {
           clearStoredAccessToken();
         }
-        set({ user: null, authLoaded: true });
+        set({
+          user: null,
+          authLoaded: true,
+          notifications: [],
+          unreadNotificationsCount: 0,
+          notificationsError: null,
+        });
         return null;
       }
       set({ authLoaded: true });
@@ -125,7 +144,14 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
       // Ignore logout network error
     }
     clearStoredAccessToken();
-    set({ user: null, wishlistIds: [], cart: emptyCart });
+    set({
+      user: null,
+      wishlistIds: [],
+      cart: emptyCart,
+      notifications: [],
+      unreadNotificationsCount: 0,
+      notificationsError: null,
+    });
     await get().fetchCart();
     get().pushToast({ title: 'Signed out', variant: 'default' });
   },
@@ -300,5 +326,88 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
 
   dismissToast: (id) => {
     set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }));
+  },
+
+  fetchNotifications: async () => {
+    if (!get().user) {
+      set({
+        notifications: [],
+        unreadNotificationsCount: 0,
+        notificationsLoading: false,
+        notificationsError: null,
+      });
+      return;
+    }
+
+    set({ notificationsLoading: true, notificationsError: null });
+    try {
+      const res = await apiFetch<{ items: NotificationItem[]; unreadCount?: number }>('/notifications');
+      const items = Array.isArray(res.data?.items) ? res.data.items : [];
+      const unreadCount =
+        typeof res.data?.unreadCount === 'number'
+          ? res.data.unreadCount
+          : items.filter((n) => !n.isRead).length;
+      set({
+        notifications: items,
+        unreadNotificationsCount: unreadCount,
+        notificationsLoading: false,
+        notificationsError: null,
+      });
+    } catch (err) {
+      set({
+        notificationsLoading: false,
+        notificationsError: err instanceof Error ? err.message : 'Unable to load notifications',
+      });
+    }
+  },
+
+  markNotificationRead: async (id) => {
+    const target = get().notifications.find((n) => n._id === id);
+    if (!target || target.isRead) return;
+
+    set((state) => ({
+      notifications: state.notifications.map((n) => (n._id === id ? { ...n, isRead: true } : n)),
+      unreadNotificationsCount: Math.max(0, state.unreadNotificationsCount - 1),
+    }));
+
+    try {
+      await apiFetch(`/notifications/${id}/read`, { method: 'PATCH' });
+    } catch {
+      await get().fetchNotifications();
+    }
+  },
+
+  markAllNotificationsRead: async () => {
+    if (get().unreadNotificationsCount === 0 && !get().notifications.some((n) => !n.isRead)) {
+      return;
+    }
+    try {
+      await apiFetch('/notifications/read-all', { method: 'PATCH' });
+      set((state) => ({
+        notifications: state.notifications.map((n) => ({ ...n, isRead: true })),
+        unreadNotificationsCount: 0,
+      }));
+    } catch (err) {
+      get().pushToast({
+        title: 'Could not mark notifications as read',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    }
+  },
+
+  prependNotification: (item) => {
+    if (!item?._id) return;
+    set((state) => {
+      if (state.notifications.some((n) => n._id === item._id)) {
+        return state;
+      }
+      return {
+        notifications: [item, ...state.notifications].slice(0, 40),
+        unreadNotificationsCount: item.isRead
+          ? state.unreadNotificationsCount
+          : state.unreadNotificationsCount + 1,
+      };
+    });
   },
 }));

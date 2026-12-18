@@ -84,6 +84,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   // Real-time Socket.IO notification stream for authenticated collectors
   useEffect(() => {
     if (!user) return;
+    void useStoryArtStore.getState().fetchNotifications();
+
     const token = getStoredAccessToken();
     const socket = io(SOCKET_BASE_URL, {
       withCredentials: true,
@@ -91,13 +93,17 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       transports: ['websocket', 'polling'],
     });
 
-    socket.on('notification:new', (notif: { title?: string; message?: string }) => {
-      pushToast({
-        title: notif.title || 'New Gallery Notification',
-        description: notif.message,
-        variant: 'default',
-      });
-    });
+    socket.on(
+      'notification:new',
+      (notif: Parameters<ReturnType<typeof useStoryArtStore.getState>['prependNotification']>[0]) => {
+        useStoryArtStore.getState().prependNotification(notif);
+        pushToast({
+          title: notif.title || 'New Gallery Notification',
+          description: notif.message,
+          variant: 'default',
+        });
+      }
+    );
 
     return () => {
       socket.disconnect();

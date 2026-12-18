@@ -40,7 +40,7 @@ export function StoreFooter() {
   };
 
   return (
-    <footer className="border-t border-border bg-champagne/80 text-brown print:hidden">
+    <footer className="border-t border-border bg-champagne/80 pb-20 text-brown md:pb-0 print:hidden">
       <div className="gallery-container py-14 sm:py-16">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Brand Column */}

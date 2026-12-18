@@ -7,7 +7,6 @@ import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatDate, formatINR } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
-import { NotificationItem } from '@/types';
 
 export default function AccountProfilePage() {
   const user = useStoryArtStore((s) => s.user);
@@ -22,7 +21,9 @@ export default function AccountProfilePage() {
   const [newPassword, setNewPassword] = useState('');
   const [changingPass, setChangingPass] = useState(false);
 
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const notifications = useStoryArtStore((s) => s.notifications);
+  const fetchNotifications = useStoryArtStore((s) => s.fetchNotifications);
+  const markAllNotificationsRead = useStoryArtStore((s) => s.markAllNotificationsRead);
   const [payments, setPayments] = useState<
     Array<{
       _id: string;
@@ -49,17 +50,15 @@ export default function AccountProfilePage() {
     if (user) {
       setName(user.name);
       setMobile(user.mobile);
+      void fetchNotifications();
     }
-    apiFetch<{ items: NotificationItem[] }>('/notifications')
-      .then((res) => setNotifications(res.data.items))
-      .catch(() => undefined);
     apiFetch<typeof payments>('/payments/my-history')
       .then((res) => setPayments(res.data))
       .catch(() => undefined);
     apiFetch<typeof myReviews>('/reviews/my-reviews')
       .then((res) => setMyReviews(res.data))
       .catch(() => undefined);
-  }, [user]);
+  }, [user, fetchNotifications]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,8 +104,7 @@ export default function AccountProfilePage() {
   };
 
   const handleMarkAllRead = async () => {
-    await apiFetch('/notifications/read-all', { method: 'PATCH' });
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    await markAllNotificationsRead();
   };
 
   return (

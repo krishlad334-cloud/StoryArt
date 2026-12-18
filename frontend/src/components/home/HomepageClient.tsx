@@ -538,9 +538,14 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                 }
               />
               {data.bestsellers.length > 0 ? (
-                <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible lg:grid-cols-4">
                   {data.bestsellers.slice(0, 4).map((product) => (
-                    <ProductCard key={product._id} product={product} />
+                    <div
+                      key={product._id}
+                      className="w-[min(84vw,324px)] shrink-0 snap-start sm:w-auto"
+                    >
+                      <ProductCard product={product} />
+                    </div>
                   ))}
                 </div>
               ) : (
@@ -576,9 +581,14 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   }
                 />
                 {data.newArrivals.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                  <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible lg:grid-cols-4">
                     {data.newArrivals.slice(0, 4).map((product) => (
-                      <ProductCard key={product._id} product={product} />
+                      <div
+                        key={product._id}
+                        className="w-[min(84vw,324px)] shrink-0 snap-start sm:w-auto"
+                      >
+                        <ProductCard product={product} />
+                      </div>
                     ))}
                   </div>
                 ) : (
@@ -612,9 +622,14 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   }
                 />
                 {data.rollerBlinds && data.rollerBlinds.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                  <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible lg:grid-cols-4">
                     {data.rollerBlinds.slice(0, 4).map((blind) => (
-                      <ProductCard key={blind._id} product={blind} />
+                      <div
+                        key={blind._id}
+                        className="w-[min(84vw,324px)] shrink-0 snap-start sm:w-auto"
+                      >
+                        <ProductCard product={blind} />
+                      </div>
                     ))}
                   </div>
                 ) : (

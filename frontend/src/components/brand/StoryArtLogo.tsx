@@ -25,7 +25,7 @@ export function StoryArtLogo({
         height={290}
         className={cn(
           'shrink-0 object-contain',
-          compact ? 'h-8 w-auto min-[375px]:h-9' : 'h-10 w-auto sm:h-12'
+          compact ? 'h-7 w-auto min-[360px]:h-8' : 'h-10 w-auto sm:h-12'
         )}
       />
       {!iconOnly && (
@@ -33,7 +33,7 @@ export function StoryArtLogo({
           className={cn(
             'whitespace-nowrap font-sans font-bold uppercase text-[#132950]',
             compact
-              ? 'text-[12px] tracking-[0.1em] min-[375px]:text-[13px]'
+              ? 'text-[11px] tracking-[0.08em] min-[360px]:text-xs min-[360px]:tracking-[0.1em]'
               : 'text-base tracking-[0.12em] sm:text-lg'
           )}
         >

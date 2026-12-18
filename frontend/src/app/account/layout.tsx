@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { StoreFooter } from '@/components/layout/StoreFooter';
 import { StoreHeader } from '@/components/layout/StoreHeader';
+import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { Skeleton } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
@@ -102,6 +103,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
         )}
       </main>
       <StoreFooter />
+      <MobileBottomNav />
     </div>
   );
 }

@@ -292,7 +292,7 @@ export default function AuctionDetailPage() {
   const isUserWinner = Boolean(user && winnerId && String(winnerId) === user._id);
 
   return (
-    <div className="gallery-container py-10 sm:py-14">
+    <div className={auction.status === 'live' ? 'gallery-container py-10 pb-24 sm:py-14 md:pb-14' : 'gallery-container py-10 sm:py-14'}>
       <nav className="mb-6 flex items-center gap-2 text-xs text-brown-muted">
         <Link href="/auction" className="hover:text-brown">
           Canvas Live Auction
@@ -379,7 +379,7 @@ export default function AuctionDetailPage() {
         </div>
 
         {/* Right: Live Bidding Console */}
-        <div className="space-y-6 lg:col-span-6">
+        <div id="bid-console" className="space-y-6 lg:col-span-6">
           <div className="rounded-[4px] border border-border bg-white p-6 shadow-elevated sm:p-8">
             <h1 className="font-serif text-3xl font-medium text-brown sm:text-4xl">
               {auction.title}
@@ -636,6 +636,27 @@ export default function AuctionDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Mobile Sticky Live Bid Action Bar */}
+      {auction.status === 'live' && (
+        <div className="safe-pb fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-border bg-white/95 px-4 pt-3 backdrop-blur-md shadow-[0_-4px_20px_rgba(24,61,52,0.08)] md:hidden">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[10px] font-semibold uppercase tracking-wider text-terracotta">
+              {auction.totalBidsCount > 0 ? 'Current Highest Bid' : 'Starting Bid'}
+            </div>
+            <div className="font-serif text-lg font-semibold tabular-nums text-brown">
+              {formatINR(
+                auction.currentHighestBid > 0 ? auction.currentHighestBid : auction.startingBid
+              )}
+            </div>
+          </div>
+          <a href="#bid-console" className="shrink-0">
+            <Button size="md">
+              <Gavel className="h-4 w-4" /> Bid {formatINR(auction.minimumNextBid)}
+            </Button>
+          </a>
+        </div>
+      )}
     </div>
   );
 }

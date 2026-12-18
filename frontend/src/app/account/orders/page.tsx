@@ -63,25 +63,29 @@ export default function AccountOrdersPage() {
                 </div>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-4 text-sm">
+              <div className="mt-3 flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-brown-muted">
                   {order.items.length} item(s):{' '}
                   <span className="text-brown">
                     {order.items.map((i) => i.title).join(', ')}
                   </span>
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="font-semibold tabular-nums text-brown">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
+                  <span className="text-base font-semibold tabular-nums text-brown">
                     {formatINR(order.pricing.grandTotal)}
                   </span>
-                  <Link href={`/orders/${order._id}/track`}>
-                    <Button variant="outline" size="sm">
-                      Track
-                    </Button>
-                  </Link>
-                  <Link href={`/account/orders/${order._id}`}>
-                    <Button size="sm">Details</Button>
-                  </Link>
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2">
+                    <Link href={`/orders/${order._id}/track`}>
+                      <Button variant="outline" size="sm" className="w-full sm:w-auto">
+                        Track
+                      </Button>
+                    </Link>
+                    <Link href={`/account/orders/${order._id}`}>
+                      <Button size="sm" className="w-full sm:w-auto">
+                        Details
+                      </Button>
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>

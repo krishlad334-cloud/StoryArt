@@ -504,32 +504,50 @@ function CheckoutContent() {
   }
 
   return (
-    <div className="gallery-container py-10 sm:py-14">
-      <div className="border-b border-border pb-6">
+    <div className="gallery-container py-8 sm:py-14">
+      <div className="border-b border-border pb-5 sm:pb-6">
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-terracotta">
           Secure Checkout
         </p>
-        <h1 className="mt-1 font-serif text-4xl font-medium text-brown">Complete Your Order</h1>
+        <h1 className="mt-1 font-serif text-3xl font-medium text-brown sm:text-4xl">
+          Complete Your Order
+        </h1>
 
-        <div className="mt-5 flex flex-wrap gap-3 text-xs">
+        <div className="mt-4 grid grid-cols-3 gap-1.5 text-[11px] sm:mt-5 sm:flex sm:flex-wrap sm:gap-3 sm:text-xs">
           {[
-            { num: 1, label: '1. Collector Info' },
-            { num: 2, label: '2. Delivery & Shipping' },
-            { num: 3, label: '3. Payment & Review' },
+            { num: 1, label: '1. Collector Info', shortLabel: '1. Info' },
+            { num: 2, label: '2. Delivery & Shipping', shortLabel: '2. Delivery' },
+            { num: 3, label: '3. Payment & Review', shortLabel: '3. Payment' },
           ].map((s) => (
             <button
               key={s.num}
               type="button"
               onClick={() => !createdOrder && setStep(s.num as 1 | 2 | 3)}
-              className={`rounded-[3px] border px-3.5 py-2 font-medium ${
+              className={`rounded-[3px] border px-2 py-2.5 text-center font-medium sm:px-3.5 sm:py-2 sm:text-left ${
                 step === s.num
                   ? 'border-brown bg-brown text-white'
                   : 'border-border bg-white text-brown-muted'
               }`}
             >
-              {s.label}
+              <span className="sm:hidden">{s.shortLabel}</span>
+              <span className="hidden sm:inline">{s.label}</span>
             </button>
           ))}
+        </div>
+
+        {/* Upfront Mobile Bag Summary Strip */}
+        <div className="mt-4 flex items-center justify-between rounded-[3px] border border-border bg-champagne/40 px-3.5 py-2.5 text-xs lg:hidden">
+          <span className="text-brown-muted">
+            Bag Total ({(createdOrder?.items || cart.items).reduce((sum, i) => sum + i.quantity, 0)}{' '}
+            item
+            {(createdOrder?.items || cart.items).reduce((sum, i) => sum + i.quantity, 0) === 1
+              ? ''
+              : 's'}
+            )
+          </span>
+          <span className="font-serif text-base font-semibold tabular-nums text-brown">
+            {formatINR(totalPayableInr)}
+          </span>
         </div>
       </div>
 

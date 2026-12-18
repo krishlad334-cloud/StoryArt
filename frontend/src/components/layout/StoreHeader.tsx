@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
+import { NotificationBellMenu } from './NotificationBellMenu';
 import { cn } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 
@@ -30,6 +31,7 @@ export function StoreHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileMenuCloseButtonRef = useRef<HTMLButtonElement>(null);
@@ -88,6 +90,7 @@ export function StoreHeader() {
     e.preventDefault();
     const q = searchQuery.trim();
     setSearchOpen(false);
+    setNotificationsOpen(false);
     router.push(q ? `/shop?search=${encodeURIComponent(q)}` : '/shop');
   };
 
@@ -101,23 +104,27 @@ export function StoreHeader() {
           Skip to content
         </a>
         {/* Main Navigation */}
-        <div className="gallery-container flex h-16 items-center justify-between gap-1.5 sm:h-20 sm:gap-4">
+        <div className="gallery-container flex h-16 items-center justify-between gap-1 min-[360px]:gap-1.5 sm:h-20 sm:gap-4">
           {/* Left: Mobile Menu Button + Calligraphic Brush Logo */}
           <div className="flex shrink-0 items-center gap-1 min-[360px]:gap-2 sm:gap-3">
             <button
               ref={mobileMenuButtonRef}
               type="button"
-              onClick={() => setMobileMenuOpen(true)}
+              onClick={() => {
+                setNotificationsOpen(false);
+                setMobileMenuOpen(true);
+              }}
               aria-expanded={isMobileMenuOpen}
               aria-controls="mobile-navigation"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/70 min-[360px]:h-10 min-[360px]:w-10 lg:hidden"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/70 min-[360px]:h-9 min-[360px]:w-9 lg:hidden"
               aria-label="Open navigation menu"
             >
               <Menu className="h-5 w-5" />
             </button>
 
-            <Link href="/" aria-label="STORY ART Home" className="hidden sm:inline-flex">
-              <StoryArtLogo />
+            <Link href="/" aria-label="STORY ART Home" className="inline-flex items-center">
+              <StoryArtLogo compact className="sm:hidden" />
+              <StoryArtLogo className="hidden sm:inline-flex" />
             </Link>
           </div>
 
@@ -149,11 +156,14 @@ export function StoreHeader() {
           </nav>
 
           {/* Right: Utility Icons + Canvas CTA */}
-          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+          <div className="flex shrink-0 items-center gap-0 min-[360px]:gap-0.5 sm:gap-1.5">
             <button
               type="button"
-              onClick={() => setSearchOpen((v) => !v)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/60 sm:h-10 sm:w-10"
+              onClick={() => {
+                setNotificationsOpen(false);
+                setSearchOpen((v) => !v);
+              }}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/60 min-[360px]:h-9 min-[360px]:w-9 sm:h-10 sm:w-10"
               aria-label="Search artworks"
             >
               <Search className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
@@ -172,9 +182,17 @@ export function StoreHeader() {
               )}
             </Link>
 
+            <NotificationBellMenu
+              isOpen={notificationsOpen}
+              onOpenChange={(open) => {
+                if (open) setSearchOpen(false);
+                setNotificationsOpen(open);
+              }}
+            />
+
             <Link
               href={user ? '/account/profile' : '/login'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/60 sm:h-10 sm:w-10"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/60 min-[360px]:h-9 min-[360px]:w-9 sm:h-10 sm:w-10"
               aria-label={user ? 'My Account' : 'Sign In'}
             >
               <UserIcon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
@@ -182,8 +200,11 @@ export function StoreHeader() {
 
             <button
               type="button"
-              onClick={() => setCartDrawerOpen(true)}
-              className="relative inline-flex h-9 items-center gap-1 rounded-[3px] px-1.5 text-brown hover:bg-champagne/60 sm:h-10 sm:gap-1.5 sm:px-2.5"
+              onClick={() => {
+                setNotificationsOpen(false);
+                setCartDrawerOpen(true);
+              }}
+              className="relative inline-flex h-8 items-center gap-0.5 rounded-[3px] px-1 text-brown hover:bg-champagne/60 min-[360px]:h-9 min-[360px]:gap-1 min-[360px]:px-1.5 sm:h-10 sm:gap-1.5 sm:px-2.5"
               aria-label="Shopping Bag"
             >
               <ShoppingBag className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />

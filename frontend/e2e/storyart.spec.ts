@@ -112,8 +112,15 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
 
   test('Mobile navigation, category cards, and newsletter controls fit a phone viewport', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/');
+    await expect(page.getByRole('banner').getByRole('link', { name: /STORY ART/i }).first()).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Mobile app navigation' })).toBeVisible();
+    await assertNoOverflow(page);
+
     await page.goto('/shop');
-    await expect(page.locator('header a[aria-label="STORY ART Home"]')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Roller Blinds', exact: true })).toBeVisible();
+    await assertNoOverflow(page);
+    await expect(page.locator('header a[aria-label="STORY ART Home"]')).toBeVisible();
     await expect(page.locator('header a[aria-label="Wishlist"]')).toBeHidden();
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
 
@@ -257,6 +264,17 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.getByRole('button', { name: 'Sign In' }).click();
     await page.waitForURL(/\/account/);
     await assertNoOverflow(page);
+
+    await page.goto('/');
+    const collectorBell = page.locator('header').getByRole('button', { name: /^Notifications/i });
+    await expect(collectorBell).toBeVisible();
+    await collectorBell.click();
+    const collectorDialog = page.getByRole('dialog', { name: 'Collector notifications' });
+    await expect(collectorDialog).toBeVisible();
+    await expect(collectorDialog.getByRole('link', { name: /View all activity/i })).toBeVisible();
+    await assertNoOverflow(page);
+    await page.keyboard.press('Escape');
+    await expect(collectorDialog).toBeHidden();
 
     await page.goto('/account/orders');
     const firstOrderLink = page.locator('a[href^="/account/orders/"]').first();
@@ -459,5 +477,39 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     }
     await page.getByRole('button', { name: 'Sign Out' }).click();
     await page.waitForURL(/\/login/);
+  });
+
+  test('Navbar notification button works properly across desktop and mobile', async ({ page }) => {
+    await page.goto('/');
+    const header = page.locator('header');
+    const bellButton = header.getByRole('button', { name: /^Notifications/i });
+    await expect(bellButton).toBeVisible();
+    await assertNoOverflow(page);
+
+    await bellButton.click();
+    const dialog = page.getByRole('dialog', { name: 'Collector notifications' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(/Collector Alerts/i)).toBeVisible();
+    await expect(dialog.getByRole('link', { name: 'Sign In' })).toBeVisible();
+
+    const viewportWidth = page.viewportSize()?.width ?? 1440;
+    const box = await dialog.boundingBox();
+    expect(box).toBeTruthy();
+    if (box) {
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
+    }
+    await assertNoOverflow(page);
+
+    // Opening Search closes the notifications popover cleanly
+    await header.getByRole('button', { name: 'Search artworks' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(header.getByPlaceholder(/Search canvas art, abstract prints/i)).toBeVisible();
+
+    // Re-open and dismiss with Escape
+    await bellButton.click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
   });
 });

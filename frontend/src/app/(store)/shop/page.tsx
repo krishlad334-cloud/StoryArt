@@ -413,6 +413,41 @@ function ShopContent() {
         </div>
       </div>
 
+      {/* Mobile & Tablet Native App Quick Category Pill Strip */}
+      <div className="mb-5 -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 no-scrollbar lg:hidden">
+        <button
+          type="button"
+          onClick={() => {
+            setCategory('');
+            setPage(1);
+          }}
+          className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
+            category === ''
+              ? 'border-brown bg-brown text-white'
+              : 'border-border bg-white text-brown hover:bg-champagne/40'
+          }`}
+        >
+          All Works
+        </button>
+        {categories.map((cat) => (
+          <button
+            key={cat._id}
+            type="button"
+            onClick={() => {
+              setCategory(cat.slug);
+              setPage(1);
+            }}
+            className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
+              category === cat.slug
+                ? 'border-brown bg-brown text-white'
+                : 'border-border bg-white text-brown hover:bg-champagne/40'
+            }`}
+          >
+            {getCanvasCategoryLabel(cat.slug, cat.name)}
+          </button>
+        ))}
+      </div>
+
       {/* Main Split */}
       <div className="grid gap-8 lg:grid-cols-12">
         <aside className="hidden lg:col-span-3 lg:block 2xl:col-span-2">

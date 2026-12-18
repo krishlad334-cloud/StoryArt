@@ -41,7 +41,7 @@ export default function CartPage() {
   };
 
   return (
-    <div className="gallery-container py-10 sm:py-16">
+    <div className={cart.items.length > 0 ? 'gallery-container py-8 pb-28 sm:py-16 md:pb-16' : 'gallery-container py-10 sm:py-16'}>
       <h1 className="font-serif text-4xl font-medium text-brown sm:text-5xl">Shopping Bag</h1>
       <p className="mt-2 text-sm text-brown-muted">
         Your selected canvas artworks, ready for checkout.
@@ -66,12 +66,12 @@ export default function CartPage() {
             {cart.items.map((item) => (
               <div
                 key={item._id}
-                className="flex flex-col gap-4 rounded-[4px] border border-border bg-white p-4 shadow-card sm:flex-row sm:items-center sm:p-5"
+                className="flex flex-row items-start gap-3.5 rounded-[4px] border border-border bg-white p-3.5 shadow-card sm:items-center sm:gap-4 sm:p-5"
               >
                 <img
                   src={getCanvasArtworkImageUrl(item.slug, item.image)}
                   alt={item.title}
-                  className="h-28 w-24 shrink-0 rounded-[2px] border border-border object-cover"
+                  className="h-24 w-20 shrink-0 rounded-[2px] border border-border object-cover sm:h-28 sm:w-24"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-3">
@@ -226,6 +226,26 @@ export default function CartPage() {
               </Link>
             </div>
           </aside>
+        </div>
+      )}
+
+      {/* Mobile Sticky Cart Checkout Bar */}
+      {cart.items.length > 0 && (
+        <div className="safe-pb fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-border bg-white/95 px-4 pt-3 backdrop-blur-md shadow-[0_-4px_20px_rgba(24,61,52,0.08)] md:hidden">
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] uppercase tracking-wider text-brown-muted">
+              Total ({cart.items.reduce((s, i) => s + i.quantity, 0)} item
+              {cart.items.reduce((s, i) => s + i.quantity, 0) > 1 ? 's' : ''})
+            </div>
+            <div className="text-lg font-semibold tabular-nums text-brown">
+              {formatINR(cart.pricing.grandTotal)}
+            </div>
+          </div>
+          <Link href="/checkout" className="shrink-0">
+            <Button size="md">
+              Checkout <ArrowRight className="h-4 w-4" />
+            </Button>
+          </Link>
         </div>
       )}
     </div>
