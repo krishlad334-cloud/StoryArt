@@ -1685,6 +1685,48 @@ export const seedDatabase = async (skipDisconnect = false) => {
     });
   }
 
+  const canvasPosterProduct = productMap.get('sumi-espresso-minimalist-canvas');
+  if (canvasPosterProduct) {
+    const posterNow = Date.now();
+    await Auction.findOneAndUpdate(
+      { slug: 'sumi-espresso-canvas-poster-auction' },
+      {
+        $setOnInsert: {
+          product: canvasPosterProduct._id,
+          title: 'Sumi Espresso Collector Canvas Poster — 7-Day Live Auction (Edition #01/75)',
+          slug: 'sumi-espresso-canvas-poster-auction',
+          description:
+            'Signed and hand-numbered flagship canvas poster edition on 380 GSM Belgian linen with archival mineral pigments, open for live 7-day collector bidding.',
+          artworkDetails: {
+            artist: 'Story Art Atelier',
+            medium: 'Archival Pigment on Belgian Linen Canvas',
+            dimensions: '24 × 36 in (Gallery Wrap Canvas Poster)',
+            yearCreated: '2026',
+            editionInfo: 'Artist Proof #01 of 75 Collector Canvas Poster Series',
+            frameIncluded: 'Gallery-wrapped deep timber stretcher ready to hang',
+          },
+          mainImage: '/images/canvas-art/ink-minimalist-canvas.jpg',
+          galleryImages: [
+            '/images/canvas-art/ink-minimalist-canvas.jpg',
+            '/images/canvas-art/bauhaus-gallery-canvas.jpg',
+          ],
+          startingBid: 6500,
+          currentHighestBid: 0,
+          minimumIncrement: 500,
+          startTime: new Date(posterNow - 1 * 24 * 60 * 60 * 1000),
+          endTime: new Date(posterNow + 6 * 24 * 60 * 60 * 1000),
+          durationDays: 7,
+          antiSnipingEnabled: true,
+          antiSnipingExtensionSeconds: 120,
+          status: 'live',
+          totalBidsCount: 0,
+          createdBy: superAdmin._id,
+        },
+      },
+      { upsert: true, new: true }
+    );
+  }
+
   // Coupons
   await Coupon.findOneAndUpdate(
     { code: 'STORY10' },

@@ -50,6 +50,7 @@ const DEFAULT_FALLBACK_SECTIONS = [
   { sectionKey: 'bestsellers', sectionType: 'bestsellers', title: 'Canvas favourites', subtitle: 'The artworks our community comes back to.', content: {} },
   { sectionKey: 'new_arrivals', sectionType: 'new_arrivals', title: 'Fresh on canvas', subtitle: 'New artwork for a new point of view.', content: {} },
   { sectionKey: 'wall_art', sectionType: 'wall_art', title: 'A little more life on your walls', subtitle: 'Art that brings texture, warmth, and a point of view to everyday spaces.', content: {} },
+  { sectionKey: 'auction_highlight', sectionType: 'auction_highlight', title: 'Seven Days Live Auction', subtitle: 'Collector canvas posters and gallery originals open for real-time bidding.', content: {} },
   { sectionKey: 'why_choose_us', sectionType: 'why_choose_us', title: 'Made for everyday living', subtitle: 'Thoughtful materials, rich colour, and a finish made to enjoy for years.', content: {} },
   { sectionKey: 'newsletter', sectionType: 'newsletter', title: 'A little art in your inbox', subtitle: 'New canvas releases, styling ideas, and studio notes.', content: {} },
 ] as HomepageSection[];

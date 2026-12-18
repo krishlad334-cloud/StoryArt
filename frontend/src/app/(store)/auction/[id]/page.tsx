@@ -404,7 +404,7 @@ export default function AuctionDetailPage() {
               </div>
 
               {auction.status === 'live' || auction.status === 'scheduled' ? (
-                <div className="mt-3 grid grid-cols-4 gap-2.5">
+                <div className="mt-3 grid grid-cols-4 gap-1.5 sm:gap-2.5">
                   {[
                     { l: 'Days', v: countdown.d },
                     { l: 'Hours', v: countdown.h },
@@ -413,9 +413,9 @@ export default function AuctionDetailPage() {
                   ].map((b) => (
                     <div
                       key={b.l}
-                      className="rounded-[3px] border border-border bg-white py-2.5 text-center"
+                      className="rounded-[3px] border border-border bg-white py-2 text-center sm:py-2.5"
                     >
-                      <div className="font-serif text-2xl font-semibold tabular-nums text-brown">
+                      <div className="font-serif text-xl font-semibold tabular-nums text-brown sm:text-2xl">
                         {String(b.v).padStart(2, '0')}
                       </div>
                       <div className="text-[10px] uppercase tracking-widest text-brown-muted">

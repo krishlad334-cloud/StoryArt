@@ -239,8 +239,14 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await assertNoOverflow(page);
 
     await page.goto('/auction');
-    await expect(page).toHaveURL(/\/shop$/);
-    await expect(page.getByRole('heading', { name: /Canvas Art for Every Room/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Canvas Live Auction/i })).toBeVisible();
+    await assertNoOverflow(page);
+    await assertVisibleImagesLoaded(page);
+    const viewAuctionBtn = page.getByRole('link', { name: /View Auction/i }).first();
+    await expect(viewAuctionBtn).toBeVisible();
+    await viewAuctionBtn.click();
+    await page.waitForURL(/\/auction\/.+/);
+    await expect(page.getByText(/Verified Bid History/i)).toBeVisible();
     await assertNoOverflow(page);
 
     // Collector must not gain access to Admin Portal
@@ -383,6 +389,10 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.goto('/admin/orders');
     await expect(page.getByPlaceholder('Search order number or customer email...')).toBeVisible();
     await assertNoOverflow(page);
+    const openAdminMenu = page.getByRole('button', { name: 'Open admin menu' });
+    if (await openAdminMenu.isVisible()) {
+      await openAdminMenu.click();
+    }
     await page.getByRole('button', { name: 'Sign Out' }).click();
     await page.waitForURL(/\/login/);
   });

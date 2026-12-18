@@ -76,6 +76,11 @@ export function StoreFooter() {
                   Abstract Canvas
                 </Link>
               </li>
+              <li>
+                <Link href="/auction" className="hover:text-brown">
+                  Live Canvas Auctions
+                </Link>
+              </li>
             </ul>
           </div>
 

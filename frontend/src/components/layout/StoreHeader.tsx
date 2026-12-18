@@ -20,6 +20,7 @@ import { useStoryArtStore } from '@/store/useStore';
 const NAV_LINKS = [
   { href: '/shop', label: 'Shop' },
   { href: '/collections', label: 'Canvas Collections' },
+  { href: '/auction', label: 'Live Auction' },
   { href: '/about', label: 'Our Story' },
   { href: '/contact', label: 'Contact' },
 ];

@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import React from 'react';
 
-export default function AuctionLayout() {
-  redirect('/shop');
+export default function AuctionLayout({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
 }
