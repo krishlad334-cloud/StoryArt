@@ -190,7 +190,9 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     );
 
     const productsResponse = await page.request.get(
-      'http://localhost:5000/api/v1/products?limit=1'
+      process.env.E2E_API_URL
+        ? `${process.env.E2E_API_URL}/products?limit=1`
+        : 'http://localhost:5000/api/v1/products?limit=1'
     );
     expect(productsResponse.ok()).toBe(true);
     const productsPayload = (await productsResponse.json()) as {
@@ -279,6 +281,30 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
       await thumbButtons.nth(1).click();
       await assertVisibleImagesLoaded(page);
     }
+    await assertNoOverflow(page);
+
+    // Add coastal canvas product to bag and verify Razorpay GPay/UPI/Card/NetBanking/Wallet options on Checkout Step 3
+    await page.getByRole('button', { name: /Add to Bag/i }).first().click();
+    await expect(page.getByRole('heading', { name: /Your Gallery Bag/i })).toBeVisible();
+    await page
+      .getByRole('complementary', { name: 'Shopping Bag' })
+      .getByRole('link', { name: /Checkout/i })
+      .click();
+    await page.waitForURL(/\/checkout/);
+    await page.getByRole('button', { name: /Continue to Delivery/i }).click();
+    await page.getByPlaceholder('Full Name *').fill('Ananya Deshmukh');
+    await page.getByPlaceholder('Phone Number *').fill('9820011223');
+    await page.getByPlaceholder('Street / House / Gallery Address Line 1 *').fill('42 Carter Road');
+    await page.getByPlaceholder('City *').fill('Mumbai');
+    await page.getByPlaceholder('State *').fill('Maharashtra');
+    await page.getByPlaceholder('PIN Code *').fill('400050');
+    await page.getByRole('button', { name: /Continue to Payment/i }).click();
+
+    await expect(page.getByRole('button', { name: /Google Pay \(GPay\) & UPI/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Credit \/ Debit Cards/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Net Banking/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Wallets & Pay Later/i })).toBeVisible();
+    await page.getByRole('button', { name: /Google Pay \(GPay\) & UPI/i }).click();
     await assertNoOverflow(page);
   });
 
