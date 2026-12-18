@@ -122,20 +122,13 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await assertNoOverflow(page);
     await expect(page.locator('header a[aria-label="STORY ART Home"]')).toBeVisible();
     await expect(page.locator('header a[aria-label="Wishlist"]')).toBeHidden();
-    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    await expect(page.locator('header').getByRole('button', { name: /^Notifications/i })).toBeVisible();
 
-    const mobileNavigation = page.getByRole('dialog', { name: 'Mobile navigation' });
-    await expect(mobileNavigation).toBeVisible();
-    await expect(mobileNavigation.getByRole('link', { name: 'STORY ART Home' })).toBeVisible();
-    await expect(mobileNavigation.getByRole('link', { name: /Wishlist/ })).toBeVisible();
-    const drawer = await mobileNavigation.boundingBox();
-    expect(drawer?.height).toBeGreaterThanOrEqual(812);
-    await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
-
-    await page.keyboard.press('Escape');
-    await expect(mobileNavigation).toBeHidden();
-    await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
-    await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeFocused();
+    const mobileBottomNav = page.getByRole('navigation', { name: 'Mobile app navigation' });
+    await expect(mobileBottomNav).toBeVisible();
+    for (const label of ['Home', 'Shop', 'Blinds', 'Auction', 'Sign In']) {
+      await expect(mobileBottomNav.getByRole('link', { name: label })).toBeVisible();
+    }
 
     await page.locator('footer').scrollIntoViewIfNeeded();
     const emailInput = page.locator('footer input[placeholder="Your email address"]');
@@ -511,5 +504,30 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+  });
+
+  test('Fresh on canvas section displays canvas paintings, interactive tabs, and panoramic showcase', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const freshSection = page.locator('#fresh-on-canvas');
+    await freshSection.scrollIntoViewIfNeeded();
+
+    const tabs = freshSection.getByRole('tablist', { name: 'Filter fresh studio releases' });
+    await expect(tabs).toBeVisible();
+    await expect(freshSection.getByRole('tab', { name: /All Releases/i })).toBeVisible();
+    await expect(freshSection.getByRole('tab', { name: /Canvas Artworks/i })).toBeVisible();
+    await expect(freshSection.getByRole('tab', { name: /Roller Blinds/i })).toBeVisible();
+
+    // Switch to Canvas Artworks tab and verify multiple unframed canvas paintings show cleanly
+    await freshSection.getByRole('tab', { name: /Canvas Artworks/i }).click();
+    await expect(
+      freshSection.getByRole('link', { name: /Wildflower Meadow Impasto Canvas/i }).first()
+    ).toBeVisible();
+    await expect(
+      freshSection.getByRole('link', { name: /Tuscan Sunlit Cypress Triptych Canvas/i }).first()
+    ).toBeVisible();
+    await assertNoOverflow(page);
+    await assertVisibleImagesLoaded(page);
   });
 });

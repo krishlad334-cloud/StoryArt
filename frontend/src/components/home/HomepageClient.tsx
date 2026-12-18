@@ -23,9 +23,11 @@ import { ProductCard } from '@/components/shop/ProductCard';
 import { Button, SectionHeading } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import {
+  cn,
   formatINR,
   getCanvasCategoryImageUrl,
   getCanvasCategoryLabel,
+  isRollerBlindProduct,
   resolveImageUrl,
 } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
@@ -163,14 +165,14 @@ const FALLBACK_BESTSELLER_ARTWORKS: FallbackArtwork[] = [
 
 const FALLBACK_NEW_ARRIVAL_ARTWORKS: FallbackArtwork[] = [
   {
-    title: 'Raw Linen & Sienna Earth Gallery Canvas',
-    slug: 'raw-linen-sienna-earth-canvas',
-    category: 'Canvas Art',
-    description: 'Minimal raw-linen texture and warm sienna relief on unframed canvas.',
-    image: '/images/canvas-art/abstract-earth.svg',
-    price: 6490,
-    compareAtPrice: 7490,
-    badge: 'New arrival',
+    title: 'Wildflower Meadow Impasto Canvas',
+    slug: 'wildflower-meadow-impasto-canvas',
+    category: 'Nature Art',
+    description: 'Layered golden meadow daisies and sage stems in tactile impasto on stretched canvas.',
+    image: '/images/canvas-art/wildflower-meadow-canvas.jpg',
+    price: 5290,
+    compareAtPrice: 6200,
+    badge: 'New Canvas',
   },
   {
     title: 'Sienna Palm & Sunburst Roller Blind',
@@ -181,6 +183,56 @@ const FALLBACK_NEW_ARRIVAL_ARTWORKS: FallbackArtwork[] = [
     price: 3190,
     compareAtPrice: 3690,
     badge: 'New Blind',
+  },
+  {
+    title: 'Geometric Terracotta & Sage Canvas',
+    slug: 'geometric-terracotta-sage-canvas',
+    category: 'Modern Art',
+    description: 'Architectural geometric curves in clay terracotta and deep pine on deep-edge canvas.',
+    image: '/images/canvas-art/bauhaus-gallery-canvas.jpg',
+    price: 4890,
+    compareAtPrice: 5800,
+    badge: 'New Canvas',
+  },
+  {
+    title: 'Terracotta Bauhaus Archway Roller Blind',
+    slug: 'terracotta-bauhaus-archway-roller-blind',
+    category: 'Roller Blinds',
+    description: 'Warm terracotta and pine modernist arch print on thermal blackout canvas cloth.',
+    image: '/images/roller-blinds/terracotta-arch-bauhaus-blind.jpg',
+    price: 3390,
+    compareAtPrice: 3890,
+    badge: 'Signature',
+  },
+  {
+    title: 'Silver Eucalyptus Brushwork Canvas',
+    slug: 'silver-eucalyptus-brushwork-canvas',
+    category: 'Nature Art',
+    description: 'Airy silver-dollar eucalyptus leaves painted on raw gallery-wrapped Belgian linen.',
+    image: '/images/canvas-art/eucalyptus-detail-canvas.jpg',
+    price: 4490,
+    compareAtPrice: 5200,
+    badge: 'New Canvas',
+  },
+  {
+    title: 'Kyoto Sage Ginkgo Fan Roller Blind',
+    slug: 'kyoto-sage-ginkgo-fan-roller-blind',
+    category: 'Roller Blinds',
+    description: 'Soft sage Japanese ginkgo leaf print on light-filtering linen canvas.',
+    image: '/images/roller-blinds/sage-ginkgo-fan-blind.jpg',
+    price: 3190,
+    compareAtPrice: 3690,
+    badge: 'New Blind',
+  },
+  {
+    title: 'Raw Linen & Sienna Earth Gallery Canvas',
+    slug: 'raw-linen-sienna-earth-canvas',
+    category: 'Canvas Art',
+    description: 'Minimal raw-linen texture and warm sienna relief on unframed canvas.',
+    image: '/images/canvas-art/abstract-earth.svg',
+    price: 6490,
+    compareAtPrice: 7490,
+    badge: 'New Canvas',
   },
   {
     title: 'Alpine Sunset Five-Panel Canvas Set',
@@ -194,16 +246,6 @@ const FALLBACK_NEW_ARRIVAL_ARTWORKS: FallbackArtwork[] = [
     imageFit: 'contain',
   },
   {
-    title: 'Terracotta Bauhaus Archway Roller Blind',
-    slug: 'terracotta-bauhaus-archway-roller-blind',
-    category: 'Roller Blinds',
-    description: 'Warm terracotta and pine modernist arch print on thermal blackout canvas cloth.',
-    image: '/images/roller-blinds/terracotta-arch-bauhaus-blind.jpg',
-    price: 3390,
-    compareAtPrice: 3890,
-    badge: 'Signature',
-  },
-  {
     title: 'Together at Golden Hour Canvas Duo',
     slug: 'together-golden-hour-canvas-duo',
     category: 'Canvas Art',
@@ -213,16 +255,6 @@ const FALLBACK_NEW_ARRIVAL_ARTWORKS: FallbackArtwork[] = [
     compareAtPrice: 9990,
     badge: 'New arrival',
     imageFit: 'contain',
-  },
-  {
-    title: 'Kyoto Sage Ginkgo Fan Roller Blind',
-    slug: 'kyoto-sage-ginkgo-fan-roller-blind',
-    category: 'Roller Blinds',
-    description: 'Soft sage Japanese ginkgo leaf print on light-filtering linen canvas.',
-    image: '/images/roller-blinds/sage-ginkgo-fan-blind.jpg',
-    price: 3190,
-    compareAtPrice: 3690,
-    badge: 'New Blind',
   },
   {
     title: 'Soft Petal Abstract Canvas',
@@ -298,7 +330,43 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   );
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterBusy, setNewsletterBusy] = useState(false);
+  const [freshFilter, setFreshFilter] = useState<'all' | 'canvas' | 'blinds'>('all');
   const pushToast = useStoryArtStore((s) => s.pushToast);
+
+  const orderedFreshNewArrivals = useMemo(() => {
+    const portraitOrSquareCanvases = data.newArrivals.filter(
+      (p) => !isRollerBlindProduct(p) && p.orientation !== 'landscape'
+    );
+    const landscapeCanvases = data.newArrivals.filter(
+      (p) => !isRollerBlindProduct(p) && p.orientation === 'landscape'
+    );
+    const canvases = [...portraitOrSquareCanvases, ...landscapeCanvases];
+    const blinds = data.newArrivals.filter((p) => isRollerBlindProduct(p));
+    const merged: Product[] = [];
+    const maxLen = Math.max(canvases.length, blinds.length);
+    for (let i = 0; i < maxLen; i += 1) {
+      if (i < canvases.length) merged.push(canvases[i]);
+      if (i < blinds.length) merged.push(blinds[i]);
+    }
+    return merged;
+  }, [data.newArrivals]);
+
+  const freshCanvasReleases = useMemo(
+    () => orderedFreshNewArrivals.filter((p) => !isRollerBlindProduct(p)),
+    [orderedFreshNewArrivals]
+  );
+  const freshBlindReleases = useMemo(
+    () =>
+      orderedFreshNewArrivals.some((p) => isRollerBlindProduct(p))
+        ? orderedFreshNewArrivals.filter((p) => isRollerBlindProduct(p))
+        : data.rollerBlinds || [],
+    [orderedFreshNewArrivals, data.rollerBlinds]
+  );
+  const visibleFreshProducts = useMemo(() => {
+    if (freshFilter === 'canvas') return freshCanvasReleases.slice(0, 8);
+    if (freshFilter === 'blinds') return freshBlindReleases.slice(0, 8);
+    return orderedFreshNewArrivals.slice(0, 8);
+  }, [orderedFreshNewArrivals, freshBlindReleases, freshCanvasReleases, freshFilter]);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const heroParallaxRef = useRef<HTMLDivElement>(null);
@@ -563,6 +631,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
         return (
           <React.Fragment key={section.sectionKey}>
             <section
+              id="fresh-on-canvas"
               data-reveal
               className="border-t border-border bg-white/70 py-16 sm:py-20"
             >
@@ -580,12 +649,73 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                     </Link>
                   }
                 />
-                {data.newArrivals.length > 0 ? (
+
+                {/* Studio Medium Filter Strip */}
+                {data.newArrivals.length > 0 && (
+                  <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
+                    <div
+                      role="tablist"
+                      aria-label="Filter fresh studio releases"
+                      className="flex flex-wrap items-center gap-2"
+                    >
+                      {[
+                        {
+                          key: 'all' as const,
+                          label: 'All Releases',
+                          count: Math.min(data.newArrivals.length, 8),
+                        },
+                        {
+                          key: 'canvas' as const,
+                          label: 'Canvas Artworks',
+                          count: Math.min(freshCanvasReleases.length, 8),
+                        },
+                        {
+                          key: 'blinds' as const,
+                          label: 'Roller Blinds',
+                          count: Math.min(freshBlindReleases.length, 8),
+                        },
+                      ].map((tab) => {
+                        const active = freshFilter === tab.key;
+                        return (
+                          <button
+                            key={tab.key}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setFreshFilter(tab.key)}
+                            className={cn(
+                              'inline-flex h-9 items-center gap-1.5 rounded-[3px] border px-3.5 text-xs font-medium transition-colors',
+                              active
+                                ? 'border-brown bg-brown text-ivory'
+                                : 'border-border bg-ivory/80 text-brown hover:border-brown/50 hover:bg-champagne/60'
+                            )}
+                          >
+                            <span>{tab.label}</span>
+                            <span
+                              className={cn(
+                                'rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+                                active ? 'bg-white/20 text-ivory' : 'bg-champagne text-brown'
+                              )}
+                            >
+                              {tab.count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <p className="text-xs text-brown-muted">
+                      Unframed 380 GSM cotton-linen canvases &amp; tailored window blinds
+                    </p>
+                  </div>
+                )}
+
+                {visibleFreshProducts.length > 0 ? (
                   <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible lg:grid-cols-4">
-                    {data.newArrivals.slice(0, 4).map((product) => (
+                    {visibleFreshProducts.map((product) => (
                       <div
                         key={product._id}
-                        className="w-full shrink-0 snap-start sm:w-auto"
+                        className="w-[min(82vw,320px)] shrink-0 snap-start sm:w-auto"
                       >
                         <ProductCard product={product} />
                       </div>
@@ -596,6 +726,87 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                     {FALLBACK_NEW_ARRIVAL_ARTWORKS.map((artwork) => (
                       <FallbackArtworkCard key={artwork.slug} artwork={artwork} />
                     ))}
+                  </div>
+                )}
+
+                {/* Wide-Format Canvas Room Pairing Highlights */}
+                {freshFilter !== 'blinds' && (
+                  <div className="mt-10 grid gap-5 lg:grid-cols-2">
+                    <Link
+                      href="/product/tuscan-sunlit-cypress-triptych-canvas"
+                      className="group relative flex flex-col overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card transition-shadow hover:shadow-elevated sm:flex-row"
+                    >
+                      <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-ivory sm:aspect-auto sm:w-[54%]">
+                        <img
+                          src="/images/canvas-art/tuscan-triptych-canvas.jpg"
+                          alt="Tuscan Sunlit Cypress Three-Panel Canvas Set"
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        />
+                        <span className="absolute left-3 top-3 rounded-[2px] bg-ivory/95 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-brown">
+                          3-Panel Canvas Set
+                        </span>
+                      </div>
+                      <div className="flex flex-1 flex-col justify-between p-5">
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
+                            Panoramic Linen Canvas
+                          </p>
+                          <h3 className="mt-1.5 font-serif text-lg font-medium text-brown group-hover:text-terracotta">
+                            Tuscan Sunlit Cypress Triptych Canvas
+                          </h3>
+                          <p className="mt-1.5 text-xs leading-relaxed text-brown-muted">
+                            Three stretched unframed canvas panels capturing golden hillside brushwork.
+                          </p>
+                        </div>
+                        <div className="mt-4 flex items-center justify-between border-t border-border/70 pt-3">
+                          <span className="text-sm font-semibold tabular-nums text-brown">
+                            From {formatINR(9490)}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-brown transition-transform group-hover:translate-x-0.5">
+                            Explore Set <ArrowRight className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+
+                    <Link
+                      href="/product/coastal-horizon-tranquility-canvas"
+                      className="group relative flex flex-col overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card transition-shadow hover:shadow-elevated sm:flex-row"
+                    >
+                      <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-ivory sm:aspect-auto sm:w-[54%]">
+                        <img
+                          src="/images/canvas-art/seascape-bench-canvas.jpg"
+                          alt="Coastal Horizon Panoramic Statement Canvas in Sunlit Room"
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        />
+                        <span className="absolute left-3 top-3 rounded-[2px] bg-ivory/95 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-brown">
+                          Gallery Wrap Canvas
+                        </span>
+                      </div>
+                      <div className="flex flex-1 flex-col justify-between p-5">
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
+                            Studio Bestseller
+                          </p>
+                          <h3 className="mt-1.5 font-serif text-lg font-medium text-brown group-hover:text-terracotta">
+                            Coastal Horizon Tranquility Canvas
+                          </h3>
+                          <p className="mt-1.5 text-xs leading-relaxed text-brown-muted">
+                            Serene coastal sea mist and impasto surf over Belgian linen canvas.
+                          </p>
+                        </div>
+                        <div className="mt-4 flex items-center justify-between border-t border-border/70 pt-3">
+                          <span className="text-sm font-semibold tabular-nums text-brown">
+                            From {formatINR(4950)}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-brown transition-transform group-hover:translate-x-0.5">
+                            View Canvas <ArrowRight className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
                   </div>
                 )}
               </div>

@@ -202,7 +202,11 @@ export default function AccountProfilePage() {
                   <p className="mt-0.5 break-words text-xs text-brown-muted">{n.message}</p>
                 </div>
                 {n.link && (
-                  <Link href={n.link} className="shrink-0 text-xs font-semibold text-brown underline">
+                  <Link
+                    href={n.link}
+                    prefetch={false}
+                    className="shrink-0 text-xs font-semibold text-brown underline"
+                  >
                     Open
                   </Link>
                 )}

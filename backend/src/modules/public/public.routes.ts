@@ -69,7 +69,7 @@ router.get(
         )
           .populate('category', 'name slug')
           .sort({ createdAt: -1 })
-          .limit(16)
+          .limit(24)
           .lean(),
         Product.find(
           canvasProductFilter({ status: 'published', isLimitedEdition: true }, canvasCategoryIds)
@@ -119,7 +119,7 @@ router.get(
       categories,
       featured: interleaveCanvasAndRollerBlinds(featured).slice(0, 8),
       bestsellers: interleaveCanvasAndRollerBlinds(bestsellers).slice(0, 8),
-      newArrivals: interleaveCanvasAndRollerBlinds(newArrivals).slice(0, 8),
+      newArrivals: interleaveCanvasAndRollerBlinds(newArrivals).slice(0, 12),
       limitedEdition,
       rollerBlinds,
       liveAuctions,

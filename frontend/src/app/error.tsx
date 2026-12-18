@@ -1,9 +1,21 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { Button } from '@/components/ui/primitives';
+
+const CHUNK_RELOAD_STORAGE_KEY = 'storyart_chunk_reload_at';
+const CHUNK_RELOAD_COOLDOWN_MS = 15000;
+
+function isChunkLoadFailure(error: Error): boolean {
+  const message = error?.message || '';
+  return (
+    error?.name === 'ChunkLoadError' ||
+    /Loading chunk .* failed/i.test(message) ||
+    /Failed to fetch dynamically imported module/i.test(message)
+  );
+}
 
 export default function AppErrorBoundary({
   error,
@@ -12,25 +24,60 @@ export default function AppErrorBoundary({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const chunkFailure = isChunkLoadFailure(error);
+  const [reloading, setReloading] = useState(false);
+
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    if (chunkFailure) {
+      try {
+        const lastAttempt = Number(window.sessionStorage.getItem(CHUNK_RELOAD_STORAGE_KEY) || '0');
+        const now = Date.now();
+        if (!lastAttempt || now - lastAttempt > CHUNK_RELOAD_COOLDOWN_MS) {
+          window.sessionStorage.setItem(CHUNK_RELOAD_STORAGE_KEY, String(now));
+          setReloading(true);
+          window.location.reload();
+          return;
+        }
+      } catch {
+        // Ignore sessionStorage restrictions and show manual recovery
+      }
+    }
+
     console.error('[StoryArt ErrorBoundary]', error);
-  }, [error]);
+  }, [error, chunkFailure]);
+
+  const handleRecover = () => {
+    if (typeof window !== 'undefined' && chunkFailure) {
+      window.location.reload();
+      return;
+    }
+    reset();
+  };
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-ivory px-4 text-center">
       <StoryArtLogo />
       <p className="mt-8 text-xs font-semibold uppercase tracking-[0.26em] text-terracotta">
-        Temporary Exhibition Hiccup
+        {chunkFailure ? 'Updating Gallery Assets' : 'Temporary Exhibition Hiccup'}
       </p>
       <h1 className="mt-2 font-serif text-4xl font-medium text-brown sm:text-5xl">
-        Something Interrupted This View
+        {reloading
+          ? 'Refreshing Latest Studio Build...'
+          : chunkFailure
+            ? 'New Studio Assets Ready'
+            : 'Something Interrupted This View'}
       </h1>
       <p className="mt-3 max-w-md text-sm text-brown-muted">
-        Please retry loading this page. If the local dev server was recently rebuilt, restarting
-        your dev process restores fresh assets cleanly.
+        {chunkFailure
+          ? 'This page referenced an earlier build chunk. Reload the page to fetch the latest bundle cleanly.'
+          : 'Please retry loading this page. If the local dev server was recently rebuilt, reloading restores fresh assets cleanly.'}
       </p>
       <div className="mt-7 flex flex-wrap justify-center gap-3">
-        <Button onClick={() => reset()}>Try Again</Button>
+        <Button onClick={handleRecover} disabled={reloading}>
+          {chunkFailure ? 'Refresh Page' : 'Try Again'}
+        </Button>
         <Link href="/">
           <Button variant="outline">Return to Gallery</Button>
         </Link>

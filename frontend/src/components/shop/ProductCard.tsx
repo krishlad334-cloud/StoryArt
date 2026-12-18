@@ -24,6 +24,9 @@ export function ProductCard({ product }: { product: Product }) {
 
   const isWishlisted = wishlistIds.includes(product._id);
   const primaryImage = getCanvasArtworkImageUrl(product.slug, product.images[0]?.url);
+  const secondaryImageUrl = product.images[1]?.url
+    ? getCanvasArtworkImageUrl(product.slug, product.images[1].url)
+    : null;
   const activePrice = product.discountPrice ?? product.basePrice;
   const hasDiscount = Boolean(product.discountPrice && product.discountPrice < product.basePrice);
   const cardBadgeClass =
@@ -54,17 +57,35 @@ export function ProductCard({ product }: { product: Product }) {
       transition={{ duration: 0.25 }}
       className="group flex flex-col overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card transition-shadow hover:shadow-elevated"
     >
-      <div className="relative aspect-[4/5] overflow-hidden bg-ivory">
-        <Link href={`/product/${product.slug}`} className="block h-full w-full">
+      <div
+        className={cn(
+          'relative aspect-[4/5] overflow-hidden',
+          product.orientation === 'landscape' ? 'bg-[#EFE9DC]' : 'bg-ivory'
+        )}
+      >
+        <Link href={`/product/${product.slug}`} className="relative block h-full w-full">
           <img
             src={primaryImage}
             alt={product.title}
             loading="lazy"
             className={cn(
-              'h-full w-full transition-transform duration-700 ease-out group-hover:scale-105',
-              product.orientation === 'landscape' ? 'object-contain' : 'object-cover'
+              'h-full w-full transition-all duration-700 ease-out group-hover:scale-105',
+              secondaryImageUrl && 'group-hover:opacity-0',
+              product.orientation === 'landscape' ? 'object-contain p-2' : 'object-cover'
             )}
           />
+          {secondaryImageUrl && (
+            <img
+              src={secondaryImageUrl}
+              alt={`${product.title} studio angle`}
+              loading="lazy"
+              aria-hidden="true"
+              className={cn(
+                'absolute inset-0 h-full w-full opacity-0 transition-all duration-700 ease-out group-hover:scale-105 group-hover:opacity-100',
+                product.orientation === 'landscape' ? 'object-contain p-2' : 'object-cover'
+              )}
+            />
+          )}
         </Link>
 
         {/* Badges */}
