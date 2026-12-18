@@ -300,11 +300,11 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.getByPlaceholder('PIN Code *').fill('400050');
     await page.getByRole('button', { name: /Continue to Payment/i }).click();
 
-    await expect(page.getByRole('button', { name: /Google Pay \(GPay\) & UPI/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Credit \/ Debit Cards/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Net Banking/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Wallets & Pay Later/i })).toBeVisible();
-    await page.getByRole('button', { name: /Google Pay \(GPay\) & UPI/i }).click();
+    await expect(page.getByRole('button', { name: /Google Pay \(GPay\) & UPI GPay/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Credit \/ Debit Cards Visa/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Net Banking HDFC/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Wallets & Pay Later Amazon/i })).toBeVisible();
+    await page.getByRole('button', { name: /Google Pay \(GPay\) & UPI GPay/i }).click();
     await assertNoOverflow(page);
   });
 

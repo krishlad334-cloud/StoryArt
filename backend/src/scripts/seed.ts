@@ -573,10 +573,10 @@ export const seedDatabase = async (skipDisconnect = false) => {
       orientation: 'square',
       deliveryEstimateDays: '6-8 business days',
       isFeatured: true,
-      isBestseller: false,
+      isBestseller: true,
       isNewArrival: true,
       isLimitedEdition: false,
-      soldCount: 16,
+      soldCount: 41,
       variants: [
         {
           sku: 'SA-CAN-007-2430-WAL',

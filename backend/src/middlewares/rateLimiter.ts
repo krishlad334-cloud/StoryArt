@@ -15,7 +15,10 @@ export const generalApiLimiter = rateLimit({
 
 export const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: env.isTest ? 1000 : 40,
+  max:
+    env.isTest || (!env.isProd && process.env.E2E_HIGH_RATE_LIMIT === 'true')
+      ? 1000
+      : 40,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
