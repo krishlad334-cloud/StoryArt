@@ -15,7 +15,11 @@ import { processAuctionLifecycle } from '../../services/auctionService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
-import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCatalog';
+import {
+  canvasProductFilter,
+  getCanvasCategoryIds,
+  interleaveCanvasAndRollerBlinds,
+} from '../../utils/canvasCatalog';
 
 const router = Router();
 
@@ -51,21 +55,21 @@ router.get(
           canvasProductFilter({ status: 'published', isFeatured: true }, canvasCategoryIds)
         )
           .populate('category', 'name slug')
-          .limit(8)
+          .limit(16)
           .lean(),
         Product.find(
           canvasProductFilter({ status: 'published', isBestseller: true }, canvasCategoryIds)
         )
           .populate('category', 'name slug')
           .sort({ soldCount: -1 })
-          .limit(8)
+          .limit(16)
           .lean(),
         Product.find(
           canvasProductFilter({ status: 'published', isNewArrival: true }, canvasCategoryIds)
         )
           .populate('category', 'name slug')
           .sort({ createdAt: -1 })
-          .limit(8)
+          .limit(16)
           .lean(),
         Product.find(
           canvasProductFilter({ status: 'published', isLimitedEdition: true }, canvasCategoryIds)
@@ -80,6 +84,23 @@ router.get(
           .limit(3)
           .lean(),
       ]);
+    const rollerBlindsCat = allCategories.find((c) => c.slug === 'roller-blinds');
+    const rollerBlinds = rollerBlindsCat
+      ? await Product.find(
+          canvasProductFilter(
+            {
+              status: 'published',
+              $or: [{ category: rollerBlindsCat._id }, { subcategory: rollerBlindsCat._id }],
+            },
+            canvasCategoryIds
+          )
+        )
+          .populate('category', 'name slug')
+          .sort({ isFeatured: -1, soldCount: -1 })
+          .limit(4)
+          .lean()
+      : [];
+
     const [productCategoryIds, productSubcategoryIds] = await Promise.all([
       Product.distinct('category', canvasProductFilter({ status: 'published' }, canvasCategoryIds)),
       Product.distinct('subcategory', canvasProductFilter({ status: 'published' }, canvasCategoryIds)),
@@ -96,10 +117,11 @@ router.get(
     return sendSuccess(res, {
       sections,
       categories,
-      featured,
-      bestsellers,
-      newArrivals,
+      featured: interleaveCanvasAndRollerBlinds(featured).slice(0, 8),
+      bestsellers: interleaveCanvasAndRollerBlinds(bestsellers).slice(0, 8),
+      newArrivals: interleaveCanvasAndRollerBlinds(newArrivals).slice(0, 8),
       limitedEdition,
+      rollerBlinds,
       liveAuctions,
     });
   })

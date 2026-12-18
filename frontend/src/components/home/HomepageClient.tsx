@@ -40,6 +40,7 @@ export interface HomepagePayload {
   bestsellers: Product[];
   newArrivals: Product[];
   limitedEdition: Product[];
+  rollerBlinds?: Product[];
   liveAuctions: Auction[];
 }
 
@@ -65,21 +66,22 @@ const FALLBACK_COLLECTION_ITEMS = [
     image: '/images/canvas-art/terracotta-horizon.svg',
   },
   {
-    title: 'Linen, sienna & quiet neutrals',
-    description: 'Natural colour and tactile canvas for calmer corners.',
-    href: '/shop?category=canvas-art',
-    image: '/images/canvas-art/abstract-earth.svg',
+    title: 'Designer printed roller blinds',
+    description: 'Botanical and architectural motifs printed on blackout & linen canvas blinds.',
+    href: '/shop?category=roller-blinds',
+    image: '/images/roller-blinds/emerald-leaf-trellis-blind.jpg',
   },
   {
-    title: 'Canvas made for your space',
-    description: 'Discover art-only canvas pieces in sizes that suit your walls.',
-    href: '/shop',
-    image: '/images/canvas-art/hero-room.svg',
+    title: 'Linen, sienna & quiet neutrals',
+    description: 'Natural colour and tactile canvas artwork for calmer corners.',
+    href: '/shop?category=canvas-art',
+    image: '/images/canvas-art/abstract-earth.svg',
   },
 ];
 
 const FALLBACK_CATEGORIES: Category[] = [
   ['canvas-art', 'Canvas Art', '/images/canvas-art/abstract-earth.svg'],
+  ['roller-blinds', 'Roller Blinds', '/images/roller-blinds/emerald-leaf-trellis-blind.jpg'],
   ['abstract-art', 'Abstract Canvas', '/images/canvas-art/terracotta-horizon.svg'],
   ['wall-art', 'Wall Canvas', '/images/canvas-art/hero-room.svg'],
 ].map(([slug, name, image], index) => ({
@@ -90,6 +92,49 @@ const FALLBACK_CATEGORIES: Category[] = [
   displayOrder: index + 1,
   isActive: true,
 }));
+
+const FALLBACK_ROLLER_BLINDS: FallbackArtwork[] = [
+  {
+    title: 'Emerald Botanical Leaf Trellis Roller Blind',
+    slug: 'emerald-leaf-trellis-roller-blind',
+    category: 'Roller Blinds',
+    description: 'Symmetrical emerald leaf pattern on blackout coated canvas blind fabric.',
+    image: '/images/roller-blinds/emerald-leaf-trellis-blind.jpg',
+    price: 2990,
+    compareAtPrice: 3490,
+    badge: 'Bestseller',
+  },
+  {
+    title: 'Kyoto Sage Ginkgo Fan Roller Blind',
+    slug: 'kyoto-sage-ginkgo-fan-roller-blind',
+    category: 'Roller Blinds',
+    description: 'Soft sage Japanese ginkgo leaf print on light-filtering linen canvas.',
+    image: '/images/roller-blinds/sage-ginkgo-fan-blind.jpg',
+    price: 3190,
+    compareAtPrice: 3690,
+    badge: 'New Blind',
+  },
+  {
+    title: 'Terracotta Bauhaus Archway Roller Blind',
+    slug: 'terracotta-bauhaus-archway-roller-blind',
+    category: 'Roller Blinds',
+    description: 'Warm terracotta and pine modernist arch print on blackout window cloth.',
+    image: '/images/roller-blinds/terracotta-arch-bauhaus-blind.jpg',
+    price: 3390,
+    compareAtPrice: 3890,
+    badge: 'Signature',
+  },
+  {
+    title: 'Indigo Shibori Leaf Trellis Roller Blind',
+    slug: 'indigo-shibori-leaf-roller-blind',
+    category: 'Roller Blinds',
+    description: 'Indigo botanical ogee repeat fitted with anodized rail and chain clutch.',
+    image: '/images/roller-blinds/indigo-shibori-leaf-blind.jpg',
+    price: 3090,
+    compareAtPrice: 3590,
+    badge: 'Atelier Pick',
+  },
+];
 
 interface FallbackArtwork {
   title: string;
@@ -128,6 +173,16 @@ const FALLBACK_NEW_ARRIVAL_ARTWORKS: FallbackArtwork[] = [
     badge: 'New arrival',
   },
   {
+    title: 'Sienna Palm & Sunburst Roller Blind',
+    slug: 'sienna-palm-sunburst-roller-blind',
+    category: 'Roller Blinds',
+    description: 'Stylized botanical palm silhouettes over muted terracotta solar medallions.',
+    image: '/images/roller-blinds/botanical-palm-terracotta-blind.jpg',
+    price: 3190,
+    compareAtPrice: 3690,
+    badge: 'New Blind',
+  },
+  {
     title: 'Alpine Sunset Five-Panel Canvas Set',
     slug: 'alpine-sunset-five-panel-canvas',
     category: 'Canvas Art',
@@ -139,6 +194,16 @@ const FALLBACK_NEW_ARRIVAL_ARTWORKS: FallbackArtwork[] = [
     imageFit: 'contain',
   },
   {
+    title: 'Terracotta Bauhaus Archway Roller Blind',
+    slug: 'terracotta-bauhaus-archway-roller-blind',
+    category: 'Roller Blinds',
+    description: 'Warm terracotta and pine modernist arch print on thermal blackout canvas cloth.',
+    image: '/images/roller-blinds/terracotta-arch-bauhaus-blind.jpg',
+    price: 3390,
+    compareAtPrice: 3890,
+    badge: 'Signature',
+  },
+  {
     title: 'Together at Golden Hour Canvas Duo',
     slug: 'together-golden-hour-canvas-duo',
     category: 'Canvas Art',
@@ -148,6 +213,16 @@ const FALLBACK_NEW_ARRIVAL_ARTWORKS: FallbackArtwork[] = [
     compareAtPrice: 9990,
     badge: 'New arrival',
     imageFit: 'contain',
+  },
+  {
+    title: 'Kyoto Sage Ginkgo Fan Roller Blind',
+    slug: 'kyoto-sage-ginkgo-fan-roller-blind',
+    category: 'Roller Blinds',
+    description: 'Soft sage Japanese ginkgo leaf print on light-filtering linen canvas.',
+    image: '/images/roller-blinds/sage-ginkgo-fan-blind.jpg',
+    price: 3190,
+    compareAtPrice: 3690,
+    badge: 'New Blind',
   },
   {
     title: 'Soft Petal Abstract Canvas',
@@ -481,40 +556,77 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
 
       case 'new_arrivals':
         return (
-          <section
-            key={section.sectionKey}
-            data-reveal
-            className="border-t border-border bg-white/70 py-16 sm:py-20"
-          >
-            <div className="gallery-container">
-              <SectionHeading
-                eyebrow="Fresh From Studio"
-                title={section.title}
-                subtitle={section.subtitle}
-                align="left"
-                action={
-                  <Link href="/shop?sort=newest">
-                    <Button variant="outline" size="sm">
-                      Shop New Arrivals
-                    </Button>
-                  </Link>
-                }
-              />
-              {data.newArrivals.length > 0 ? (
-                <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-                  {data.newArrivals.slice(0, 4).map((product) => (
-                    <ProductCard key={product._id} product={product} />
-                  ))}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-                  {FALLBACK_NEW_ARRIVAL_ARTWORKS.map((artwork) => (
-                    <FallbackArtworkCard key={artwork.slug} artwork={artwork} />
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
+          <React.Fragment key={section.sectionKey}>
+            <section
+              data-reveal
+              className="border-t border-border bg-white/70 py-16 sm:py-20"
+            >
+              <div className="gallery-container">
+                <SectionHeading
+                  eyebrow="Fresh From Studio"
+                  title={section.title}
+                  subtitle={section.subtitle}
+                  align="left"
+                  action={
+                    <Link href="/shop?sort=newest">
+                      <Button variant="outline" size="sm">
+                        Shop New Arrivals
+                      </Button>
+                    </Link>
+                  }
+                />
+                {data.newArrivals.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                    {data.newArrivals.slice(0, 4).map((product) => (
+                      <ProductCard key={product._id} product={product} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                    {FALLBACK_NEW_ARRIVAL_ARTWORKS.map((artwork) => (
+                      <FallbackArtworkCard key={artwork.slug} artwork={artwork} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* Printed Architectural Window Collection: Designer Roller Blinds */}
+            <section
+              id="roller-blinds"
+              data-reveal
+              className="border-t border-border bg-ivory py-16 sm:py-20"
+            >
+              <div className="gallery-container">
+                <SectionHeading
+                  eyebrow="Window Architecture"
+                  title="Designer Printed Roller Blinds"
+                  subtitle="Blackout and light-filtering window blinds printed in original botanical and geometric designs."
+                  align="left"
+                  action={
+                    <Link href="/shop?category=roller-blinds">
+                      <Button variant="outline" size="sm">
+                        Shop Roller Blinds <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </Link>
+                  }
+                />
+                {data.rollerBlinds && data.rollerBlinds.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                    {data.rollerBlinds.slice(0, 4).map((blind) => (
+                      <ProductCard key={blind._id} product={blind} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                    {FALLBACK_ROLLER_BLINDS.map((blind) => (
+                      <FallbackArtworkCard key={blind.slug} artwork={blind} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+          </React.Fragment>
         );
 
       case 'wall_art':

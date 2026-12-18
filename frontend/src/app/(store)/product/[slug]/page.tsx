@@ -24,6 +24,7 @@ import {
   formatDate,
   formatINR,
   getCanvasArtworkImageUrl,
+  isRollerBlindProduct,
   resolveImageUrl,
 } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
@@ -175,16 +176,19 @@ export default function ProductDetailPage() {
         : resolveImageUrl(image.url),
   }));
   const currentImg = productImages[activeImageIdx]?.url || productImages[0]?.url;
+  const isRollerBlind = isRollerBlindProduct(product);
   const frameDetails = /\b(frames?|framing|framed|walnut|oak|brass|mat)\b/i;
-  const displayShortDescription = frameDetails.test(product.shortDescription)
-    ? 'Gallery-wrapped canvas artwork, made to add warmth and character to your walls.'
-    : product.shortDescription;
-  const displayDescription = frameDetails.test(product.description)
-    ? `${product.title} is presented as an unframed canvas artwork with clean, gallery-wrapped edges.`
-    : product.description;
-  const canvasMaterials = product.materials.filter((material) =>
-    /canvas|linen|stretcher|pigment/i.test(material)
-  );
+  const displayShortDescription =
+    !isRollerBlind && frameDetails.test(product.shortDescription)
+      ? 'Gallery-wrapped canvas artwork, made to add warmth and character to your walls.'
+      : product.shortDescription;
+  const displayDescription =
+    !isRollerBlind && frameDetails.test(product.description)
+      ? `${product.title} is presented as an unframed canvas artwork with clean, gallery-wrapped edges.`
+      : product.description;
+  const canvasMaterials = isRollerBlind
+    ? product.materials
+    : product.materials.filter((material) => /canvas|linen|stretcher|pigment/i.test(material));
 
   const handleMouseMoveZoom = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!zoomed) return;
@@ -366,7 +370,11 @@ export default function ProductDetailPage() {
                   {formatINR(originalPrice)}
                 </span>
               )}
-              <span className="text-xs text-brown-muted">Unframed canvas artwork</span>
+              <span className="text-xs text-brown-muted">
+                {isRollerBlind
+                  ? 'Printed canvas roller blind · Chain hardware included'
+                  : 'Unframed canvas artwork'}
+              </span>
             </div>
 
             {/* Variants */}
@@ -374,7 +382,7 @@ export default function ProductDetailPage() {
               <div className="mt-6 border-t border-border pt-5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold uppercase tracking-wider text-brown">
-                    Select Canvas Size
+                    {isRollerBlind ? 'Select Window Width × Drop' : 'Select Canvas Size'}
                   </span>
                   <span className="text-brown-muted">SKU: {activeVariant?.sku || product.sku}</span>
                 </div>

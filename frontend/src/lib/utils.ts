@@ -113,6 +113,7 @@ const CANVAS_CATEGORY_IMAGES: Record<string, string> = {
   'modern-art': '/images/canvas-art/abstract-earth.svg',
   'nature-art': '/images/canvas-art/meadow.svg',
   'premium-collection': '/images/canvas-art/terracotta-horizon.svg',
+  'roller-blinds': '/images/roller-blinds/emerald-leaf-trellis-blind.jpg',
   'vintage-art': '/images/canvas-art/meadow.svg',
   'wall-art': '/images/canvas-art/hero-room.svg',
 };
@@ -120,12 +121,14 @@ const CANVAS_CATEGORY_IMAGES: Record<string, string> = {
 const CANVAS_CATEGORY_LABELS: Record<string, string> = {
   'abstract-art': 'Abstract Canvas',
   'canvas-art': 'Canvas Art',
+  'roller-blinds': 'Roller Blinds',
   'wall-art': 'Canvas Wall Art',
 };
 
 const CANVAS_CATEGORY_DESCRIPTIONS: Record<string, string> = {
   'abstract-art': 'Expressive shapes, layered textures, and warm colour on canvas.',
   'canvas-art': 'Unframed, gallery-wrapped artwork made for the spaces you love.',
+  'roller-blinds': 'Printed blackout and light-filtering window roller blinds with smooth chain-pull hardware.',
   'wall-art': 'Discover unframed canvas artwork for everyday rooms.',
 };
 
@@ -160,6 +163,21 @@ export function getCanvasProductDescription(slug: string, description: string): 
     return 'Unframed, gallery-wrapped canvas artwork made to add warmth and character to your walls.';
   }
   return description;
+}
+
+export function isRollerBlindProduct(product?: {
+  slug?: string;
+  tags?: string[];
+  category?: { slug?: string } | string | null;
+} | null): boolean {
+  if (!product) return false;
+  if (typeof product.category === 'object' && product.category?.slug === 'roller-blinds') {
+    return true;
+  }
+  if (Array.isArray(product.tags) && product.tags.includes('roller-blinds')) {
+    return true;
+  }
+  return Boolean(product.slug && /roller-blind/i.test(product.slug));
 }
 
 export function getOrCreateGuestSessionId(): string {

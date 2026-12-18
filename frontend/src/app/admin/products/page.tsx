@@ -19,11 +19,22 @@ import { formatINR, getCanvasArtworkImageUrl, resolveImageUrl } from '@/lib/util
 import { useStoryArtStore } from '@/store/useStore';
 import { Category, Product } from '@/types';
 
-const CANVAS_SIZE_OPTIONS = ['12x16 in', '18x24 in', '24x30 in', '24x36 in', '30x40 in'];
+const CANVAS_SIZE_OPTIONS = [
+  '12x16 in',
+  '18x24 in',
+  '24x30 in',
+  '24x36 in',
+  '30x40 in',
+  '36x60 in',
+  '48x72 in',
+  '60x84 in',
+];
 const CANVAS_MATERIAL_OPTIONS = [
   'Belgian Linen Canvas',
   'Cotton Canvas',
   'Gallery-wrapped canvas',
+  'Blackout Coated Canvas Fabric',
+  'Light-Filtering Linen Canvas',
 ];
 const CANVAS_COLOR_OPTIONS = [
   'Warm Ivory',
@@ -58,6 +69,14 @@ const STUDIO_CANVAS_PRESETS = [
   { label: 'Tuscan Triptych', url: '/images/canvas-art/tuscan-triptych-canvas.jpg' },
   { label: 'Alpine Sunset 5-Panel', url: '/images/canvas-art/alpine-sunset-five-panel.jpeg' },
   { label: 'Golden Hour Duo', url: '/images/canvas-art/golden-hour-canvas-duo.jpeg' },
+  { label: 'Emerald Leaf Blind', url: '/images/roller-blinds/emerald-leaf-trellis-blind.jpg' },
+  { label: 'Kyoto Ginkgo Blind', url: '/images/roller-blinds/sage-ginkgo-fan-blind.jpg' },
+  { label: 'Terracotta Arch Blind', url: '/images/roller-blinds/terracotta-arch-bauhaus-blind.jpg' },
+  { label: 'Indigo Leaf Blind', url: '/images/roller-blinds/indigo-shibori-leaf-blind.jpg' },
+  { label: 'Jaipur Lotus Blind', url: '/images/roller-blinds/jaipur-marigold-block-blind.jpg' },
+  { label: 'Nordic Olive Blind', url: '/images/roller-blinds/nordic-olive-chevron-blind.jpg' },
+  { label: 'Charcoal Deco Blind', url: '/images/roller-blinds/charcoal-art-deco-scallop-blind.jpg' },
+  { label: 'Sienna Palm Blind', url: '/images/roller-blinds/botanical-palm-terracotta-blind.jpg' },
 ];
 
 interface EditableVariant {

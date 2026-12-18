@@ -24,7 +24,6 @@ function AdminLoginForm() {
   const user = useStoryArtStore((s) => s.user);
   const authLoaded = useStoryArtStore((s) => s.authLoaded);
   const setUser = useStoryArtStore((s) => s.setUser);
-  const logout = useStoryArtStore((s) => s.logout);
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
@@ -97,20 +96,6 @@ function AdminLoginForm() {
             Sign in to manage canvas artworks, inventory, orders, auctions, and payments.
           </p>
         </div>
-
-        {authLoaded && user && user.role === 'customer' && (
-          <div className="mt-5 rounded-[3px] border border-terracotta/50 bg-champagne/30 p-3 text-xs text-brown">
-            Currently signed in as Customer (<strong>{user.email}</strong>).{' '}
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="font-semibold underline hover:text-terracotta"
-            >
-              Sign out first
-            </button>{' '}
-            or enter administrator credentials below to switch accounts.
-          </div>
-        )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>

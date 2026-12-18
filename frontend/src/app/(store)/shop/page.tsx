@@ -10,11 +10,13 @@ import { apiFetch } from '@/lib/api';
 import { getCanvasCategoryLabel } from '@/lib/utils';
 import { Category, Product } from '@/types';
 
-const SIZES = ['12x16 in', '18x24 in', '24x30 in', '24x36 in', '30x40 in'];
+const SIZES = ['12x16 in', '18x24 in', '24x30 in', '24x36 in', '30x40 in', '36x60 in', '48x72 in', '60x84 in'];
 const MATERIALS = [
   'Cotton Canvas',
   'Belgian Linen Canvas',
   'Gallery-wrapped canvas',
+  'Blackout Coated Canvas Fabric',
+  'Light-Filtering Linen Canvas',
 ];
 const COLORS = [
   'Terracotta',
@@ -342,18 +344,23 @@ function ShopContent() {
     </div>
   );
 
+  const isRollerBlindsCategory = category === 'roller-blinds';
+
   return (
     <div className="gallery-container py-10 sm:py-14">
       <div className="border-b border-border pb-8">
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-terracotta">
-          The Story Art Canvas Collection
+          {isRollerBlindsCategory
+            ? 'The Story Art Window Architecture Collection'
+            : 'The Story Art Canvas Collection'}
         </p>
         <h1 className="mt-2 font-serif text-4xl font-medium text-brown sm:text-5xl">
-          Canvas Art for Every Room
+          {isRollerBlindsCategory ? 'Designer Printed Roller Blinds' : 'Canvas Art for Every Room'}
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-brown-muted sm:text-base">
-          Find your favourite colours, textures, and subjects in unframed, gallery-wrapped canvas
-          art, available in a range of sizes.
+          {isRollerBlindsCategory
+            ? 'Architectural blackout and light-filtering canvas window blinds printed in botanical, Bauhaus, and heirloom motifs with weighted aluminum rails and chain-pull hardware.'
+            : 'Find your favourite colours, textures, and subjects in unframed, gallery-wrapped canvas art, available in a range of sizes.'}
         </p>
       </div>
 

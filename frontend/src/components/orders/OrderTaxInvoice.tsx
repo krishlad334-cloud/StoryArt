@@ -92,21 +92,23 @@ export function OrderTaxInvoice({ order, paymentDetails }: OrderTaxInvoiceProps)
           </p>
           <p className="text-[10px] font-medium text-[#4B5563]">Original for Recipient</p>
           <div className="mt-2 inline-block border border-[#D1D5DB] text-left text-[10px]">
-            <div className="grid grid-cols-[90px_145px] border-b border-[#E5E7EB]">
+            <div className="grid grid-cols-[84px_185px] border-b border-[#E5E7EB]">
               <span className="bg-[#F3F4F6] px-2 py-1 font-semibold text-[#374151]">Invoice No.</span>
-              <span className="px-2 py-1 font-mono font-semibold text-[#111827]">
+              <span className="whitespace-nowrap px-2 py-1 font-mono font-semibold text-[#111827]">
                 INV-{order.orderNumber}
               </span>
             </div>
-            <div className="grid grid-cols-[90px_145px] border-b border-[#E5E7EB]">
+            <div className="grid grid-cols-[84px_185px] border-b border-[#E5E7EB]">
               <span className="bg-[#F3F4F6] px-2 py-1 font-semibold text-[#374151]">Order ID</span>
-              <span className="px-2 py-1 font-mono font-semibold text-[#111827]">
+              <span className="whitespace-nowrap px-2 py-1 font-mono font-semibold text-[#111827]">
                 {order.orderNumber}
               </span>
             </div>
-            <div className="grid grid-cols-[90px_145px]">
+            <div className="grid grid-cols-[84px_185px]">
               <span className="bg-[#F3F4F6] px-2 py-1 font-semibold text-[#374151]">Order Date</span>
-              <span className="px-2 py-1 text-[#111827]">{formatDateTime(order.createdAt)}</span>
+              <span className="whitespace-nowrap px-2 py-1 text-[#111827]">
+                {formatDateTime(order.createdAt)}
+              </span>
             </div>
           </div>
         </div>
@@ -200,7 +202,14 @@ export function OrderTaxInvoice({ order, paymentDetails }: OrderTaxInvoiceProps)
             Transaction / Ref ID
           </p>
           <p className="mt-0.5 break-all font-mono font-semibold text-[#111827]">
-            {transactionId || (order.paymentMethod === 'cod' ? 'Payable on Delivery' : 'Pending Verification')}
+            {transactionId ||
+              (order.paymentMethod === 'cod'
+                ? order.paymentStatus === 'paid'
+                  ? 'Settled via COD'
+                  : 'Payable on Delivery'
+                : order.paymentStatus === 'paid'
+                  ? 'Verified Online Settlement'
+                  : 'Pending Verification')}
           </p>
         </div>
         <div className="px-2.5 py-2">

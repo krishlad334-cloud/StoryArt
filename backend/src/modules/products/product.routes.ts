@@ -8,7 +8,11 @@ import { calculateCustomFrameExtra } from '../../services/pricingService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
-import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCatalog';
+import {
+  canvasProductFilter,
+  getCanvasCategoryIds,
+  interleaveCanvasAndRollerBlinds,
+} from '../../utils/canvasCatalog';
 
 const router = Router();
 
@@ -28,9 +32,9 @@ router.get(
         canvasProductFilter({ status: 'published', isFeatured: true }, canvasCategoryIds)
       )
         .sort({ updatedAt: -1 })
-        .limit(limit)
+        .limit(Math.min(32, limit * 2))
     ).lean();
-    return sendSuccess(res, items);
+    return sendSuccess(res, interleaveCanvasAndRollerBlinds(items).slice(0, limit));
   })
 );
 
@@ -44,9 +48,9 @@ router.get(
         canvasProductFilter({ status: 'published', isBestseller: true }, canvasCategoryIds)
       )
         .sort({ soldCount: -1, ratingAvg: -1 })
-        .limit(limit)
+        .limit(Math.min(32, limit * 2))
     ).lean();
-    return sendSuccess(res, items);
+    return sendSuccess(res, interleaveCanvasAndRollerBlinds(items).slice(0, limit));
   })
 );
 
@@ -60,9 +64,9 @@ router.get(
         canvasProductFilter({ status: 'published', isNewArrival: true }, canvasCategoryIds)
       )
         .sort({ createdAt: -1 })
-        .limit(limit)
+        .limit(Math.min(32, limit * 2))
     ).lean();
-    return sendSuccess(res, items);
+    return sendSuccess(res, interleaveCanvasAndRollerBlinds(items).slice(0, limit));
   })
 );
 
@@ -135,9 +139,20 @@ router.get(
       const catDoc = await Category.findOne({ slug: category.toLowerCase() }).select('_id');
       if (catDoc) {
         const subIds = await Category.find({ parentCategory: catDoc._id }).distinct('_id');
-        filter.category = { $in: [catDoc._id, ...subIds] };
+        filter.$and = [
+          ...(filter.$and || []),
+          {
+            $or: [
+              { category: { $in: [catDoc._id, ...subIds] } },
+              { subcategory: catDoc._id },
+            ],
+          },
+        ];
       } else if (/^[a-f\d]{24}$/i.test(category)) {
-        filter.category = category;
+        filter.$and = [
+          ...(filter.$and || []),
+          { $or: [{ category }, { subcategory: category }] },
+        ];
       } else {
         return sendSuccess(res, [], 'Products fetched', 200, {
           page: 1,
@@ -198,15 +213,28 @@ router.get(
     const skip = (pageNum - 1) * limitNum;
     const publicFilter = canvasProductFilter(filter, await getCanvasCategoryIds());
 
-    const [items, total] = await Promise.all([
-      populateProduct(
-        Product.find(publicFilter)
-          .sort(sortMap[sort] || sortMap.newest)
-          .skip(skip)
-          .limit(limitNum)
-      ).lean(),
-      Product.countDocuments(publicFilter),
-    ]);
+    const shouldInterleaveDefault = !category && !search && sort === 'newest';
+    let items: any[] = [];
+    let total = 0;
+
+    if (shouldInterleaveDefault) {
+      const allItems = await populateProduct(
+        Product.find(publicFilter).sort(sortMap.newest)
+      ).lean();
+      const interleaved = interleaveCanvasAndRollerBlinds(allItems);
+      total = interleaved.length;
+      items = interleaved.slice(skip, skip + limitNum);
+    } else {
+      [items, total] = await Promise.all([
+        populateProduct(
+          Product.find(publicFilter)
+            .sort(sortMap[sort] || sortMap.newest)
+            .skip(skip)
+            .limit(limitNum)
+        ).lean(),
+        Product.countDocuments(publicFilter),
+      ]);
+    }
 
     return sendSuccess(res, items, 'Products fetched', 200, {
       page: pageNum,

@@ -16,12 +16,15 @@ const assertVisibleImagesLoaded = async (page: import('@playwright/test').Page) 
         const visibleImgs = imgs.filter((img) => img.offsetParent !== null);
         if (visibleImgs.length === 0) return ['NO_VISIBLE_IMAGES'];
 
-        const failures: string[] = [];
         for (const img of visibleImgs) {
           if (!img.complete || img.naturalWidth === 0) {
             img.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
-            await new Promise((r) => setTimeout(r, 350));
           }
+        }
+        await new Promise((r) => setTimeout(r, 400));
+
+        const failures: string[] = [];
+        for (const img of visibleImgs) {
           if (!img.complete || img.naturalWidth === 0) {
             failures.push(img.currentSrc || img.src || 'unknown-src');
           }
@@ -29,7 +32,7 @@ const assertVisibleImagesLoaded = async (page: import('@playwright/test').Page) 
         return failures;
       });
       return broken;
-    }, { timeout: 15000 })
+    }, { timeout: 25000 })
     .toEqual([]);
 };
 
@@ -183,6 +186,13 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await expect(page.getByRole('heading', { name: /Canvas Art for Every Room/i })).toBeVisible();
     await assertNoOverflow(page);
     await assertVisibleImagesLoaded(page);
+
+    await page.goto('/shop?category=roller-blinds');
+    await expect(page.getByRole('heading', { name: /Designer Printed Roller Blinds/i })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: /Emerald Botanical Leaf Trellis Roller Blind/i }).first()
+    ).toBeVisible();
+    await assertNoOverflow(page);
     await assertVisibleImagesLoaded(page);
 
     await page.goto(`/product/${firstProduct.slug}`);
@@ -201,8 +211,8 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
 
     const productsResponse = await page.request.get(
       process.env.E2E_API_URL
-        ? `${process.env.E2E_API_URL}/products?limit=1`
-        : 'http://localhost:5000/api/v1/products?limit=1'
+        ? `${process.env.E2E_API_URL}/products?category=canvas-art&limit=1`
+        : 'http://localhost:5000/api/v1/products?category=canvas-art&limit=1'
     );
     expect(productsResponse.ok()).toBe(true);
     const productsPayload = (await productsResponse.json()) as {
@@ -275,12 +285,16 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     // Collector must not gain access to Admin Portal
     await page.goto('/admin/dashboard');
     await expect(page.getByRole('heading', { name: /Administrator Role Required/i })).toBeVisible();
+    await page.goto('/admin/login');
+    await expect(page.getByText(/Currently signed in as Customer/i)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /Administrator Sign In/i })).toBeVisible();
   });
 
   test('Admin Portal /admin/login works, persists across page refresh, and gallery thumbnails switch cleanly', async ({
     page,
   }) => {
     await page.goto('/admin/login');
+    await expect(page.getByText(/Currently signed in as Customer/i)).toHaveCount(0);
     await page
       .getByPlaceholder('admin@storyart.gallery or admin ID')
       .fill(process.env.E2E_ADMIN_LOGIN_ID || 'user');

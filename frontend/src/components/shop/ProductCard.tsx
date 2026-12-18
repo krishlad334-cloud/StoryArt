@@ -10,6 +10,7 @@ import {
   formatINR,
   getCanvasArtworkImageUrl,
   getCanvasCategoryLabel,
+  isRollerBlindProduct,
 } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { Product } from '@/types';
@@ -131,7 +132,9 @@ export function ProductCard({ product }: { product: Product }) {
               ? getCanvasCategoryLabel(product.category.slug, product.category.name)
               : 'Canvas Art'}
           </span>
-          <span className="shrink-0">Gallery Wrap</span>
+          <span className="shrink-0">
+            {isRollerBlindProduct(product) ? 'Roller Blind' : 'Gallery Wrap'}
+          </span>
         </div>
 
         <Link

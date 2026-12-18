@@ -1088,5 +1088,16 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
 
     await Payment.deleteMany({ order: sampleOrder._id });
     await Order.deleteOne({ _id: sampleOrder._id });
+
+    // 4. Homepage feeds interleave Canvas Art and Roller Blinds in 1-to-1 sequence
+    const homepageRes = await request(app).get('/api/v1/homepage');
+    expect(homepageRes.status).toBe(200);
+    const { isRollerBlindItem } = await import('../src/utils/canvasCatalog');
+    const newArrivalsSeq = homepageRes.body.data.newArrivals as Array<{ slug?: string; tags?: string[] }>;
+    expect(newArrivalsSeq.length).toBeGreaterThanOrEqual(4);
+    expect(isRollerBlindItem(newArrivalsSeq[0])).toBe(false);
+    expect(isRollerBlindItem(newArrivalsSeq[1])).toBe(true);
+    expect(isRollerBlindItem(newArrivalsSeq[2])).toBe(false);
+    expect(isRollerBlindItem(newArrivalsSeq[3])).toBe(true);
   });
 });

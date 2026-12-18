@@ -77,6 +77,11 @@ export function StoreFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/shop?category=roller-blinds" className="hover:text-brown">
+                  Printed Roller Blinds
+                </Link>
+              </li>
+              <li>
                 <Link href="/auction" className="hover:text-brown">
                   Live Canvas Auctions
                 </Link>

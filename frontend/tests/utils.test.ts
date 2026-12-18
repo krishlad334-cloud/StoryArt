@@ -14,6 +14,7 @@ import {
   getCanvasCategoryLabel,
   getCanvasProductDescription,
   getCanvasVariantLabel,
+  isRollerBlindProduct,
   resolveImageUrl,
 } from '../src/lib/utils';
 
@@ -100,5 +101,20 @@ describe('STORY ART Frontend Utilities', () => {
     expect(formatInrAmountInWords(125040)).toBe(
       'Rupees One Lakh Twenty Five Thousand Forty Only'
     );
+  });
+
+  it('detects designer roller blind products reliably from category, tags, or slug', () => {
+    expect(
+      isRollerBlindProduct({
+        slug: 'emerald-leaf-trellis-roller-blind',
+        category: { slug: 'roller-blinds' },
+      })
+    ).toBe(true);
+    expect(
+      isRollerBlindProduct({
+        slug: 'coastal-horizon-tranquility-canvas',
+        tags: ['canvas', 'coastal'],
+      })
+    ).toBe(false);
   });
 });
