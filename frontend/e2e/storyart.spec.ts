@@ -240,6 +240,46 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await expect(page).toHaveURL(/\/shop$/);
     await expect(page.getByRole('heading', { name: /Canvas Art for Every Room/i })).toBeVisible();
     await assertNoOverflow(page);
+
+    // Collector must not gain access to Admin Portal
+    await page.goto('/admin/dashboard');
+    await expect(page.getByRole('heading', { name: /Administrator Role Required/i })).toBeVisible();
+  });
+
+  test('Admin Portal /admin/login works, persists across page refresh, and gallery thumbnails switch cleanly', async ({
+    page,
+  }) => {
+    await page.goto('/admin/login');
+    await page
+      .getByPlaceholder('admin@storyart.gallery or admin ID')
+      .fill(process.env.E2E_ADMIN_LOGIN_ID || 'user');
+    await page
+      .getByPlaceholder('••••••••')
+      .fill(process.env.E2E_ADMIN_PASSWORD || 'StoryArtAdmin!2026');
+    await page.getByRole('button', { name: /Sign In to Admin Portal/i }).click();
+    await page.waitForURL(/\/admin\/dashboard/);
+    await expect(page.getByText(/Total Revenue/i)).toBeVisible();
+
+    // Verify full browser refresh preserves authenticated admin session
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page).toHaveURL(/\/admin\/dashboard/);
+    await expect(page.getByText(/Total Revenue/i)).toBeVisible();
+    await assertNoOverflow(page);
+
+    // Verify newly seeded multi-image canvas artwork renders and switches thumbnails
+    await page.goto('/product/coastal-horizon-tranquility-canvas');
+    await expect(
+      page.getByRole('heading', { name: 'Coastal Horizon Tranquility Canvas' })
+    ).toBeVisible();
+    await assertVisibleImagesLoaded(page);
+    const thumbButtons = page.locator('button').filter({
+      has: page.locator('img[alt*="Coastal Horizon"]'),
+    });
+    if ((await thumbButtons.count()) >= 2) {
+      await thumbButtons.nth(1).click();
+      await assertVisibleImagesLoaded(page);
+    }
+    await assertNoOverflow(page);
   });
 
   test('Super Admin logs in and verifies Admin Dashboard, Products & Orders', async ({

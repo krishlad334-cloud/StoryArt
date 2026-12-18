@@ -1064,12 +1064,27 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(failRes.body.data.retryAvailable).toBe(true);
 
     // Next /payments/create attempt with failed existing payment handles retry cleanly
+    const razorpayService = await import('../src/services/razorpayService');
+    const createGwSpy = vi
+      .spyOn(razorpayService, 'createGatewayOrder')
+      .mockResolvedValue({
+        configured: true,
+        gatewayOrderId: 'order_retry_attempt_2',
+        amountPaise: 554400,
+        currency: 'INR',
+        keyId: process.env.RAZORPAY_KEY_ID,
+      });
+
     const retryRes = await request(app).post('/api/v1/payments/create').send({
       orderId: String(sampleOrder._id),
       preferredChannel: 'upi',
     });
-    expect(retryRes.status).toBe(200);
-    expect(retryRes.body.data.gatewayStatus).toBe('pending_configuration');
+    expect(retryRes.status).toBe(201);
+    expect(retryRes.body.data.gatewayOrderId).toBe('order_retry_attempt_2');
+
+    const refreshedOrder = await Order.findById(sampleOrder._id).lean();
+    expect(refreshedOrder?.paymentStatus).toBe('pending');
+    createGwSpy.mockRestore();
 
     await Payment.deleteMany({ order: sampleOrder._id });
     await Order.deleteOne({ _id: sampleOrder._id });
