@@ -10,6 +10,7 @@ import {
   ShoppingBag,
   Users,
 } from 'lucide-react';
+import { GalleryDatePicker } from '@/components/ui/GalleryDatePicker';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatINR, formatNumber, formatStatusLabel } from '@/lib/utils';
@@ -131,18 +132,26 @@ export default function AdminDashboardPage() {
             </button>
           ))}
           {range === 'custom' && (
-            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <input
-                type="date"
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
+              <GalleryDatePicker
+                size="sm"
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="h-9 flex-1 rounded-[3px] border border-border px-2 text-xs sm:h-8 sm:flex-initial"
+                onChange={(val) => setStartDate(val)}
+                placeholder="Start date"
+                ariaLabel="Filter start date"
+                highlightRangeStart={startDate}
+                highlightRangeEnd={endDate}
+                className="sm:w-40"
               />
-              <input
-                type="date"
+              <GalleryDatePicker
+                size="sm"
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="h-9 flex-1 rounded-[3px] border border-border px-2 text-xs sm:h-8 sm:flex-initial"
+                onChange={(val) => setEndDate(val)}
+                placeholder="End date"
+                ariaLabel="Filter end date"
+                highlightRangeStart={startDate}
+                highlightRangeEnd={endDate}
+                className="sm:w-40"
               />
             </div>
           )}

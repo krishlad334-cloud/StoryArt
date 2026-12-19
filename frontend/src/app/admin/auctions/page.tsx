@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { Gavel, Plus, Users, XCircle, CheckCircle } from 'lucide-react';
+import { GalleryDatePicker } from '@/components/ui/GalleryDatePicker';
 import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input, Textarea } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
@@ -307,11 +308,13 @@ export default function AdminAuctionsPage() {
             </div>
             <div>
               <label className="mb-1 block text-brown-muted">Start Date &amp; Time</label>
-              <Input
-                type="datetime-local"
+              <GalleryDatePicker
+                mode="datetime"
+                size="lg"
                 required
+                ariaLabel="Auction start date and time"
                 value={form.startTime}
-                onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                onChange={(val) => setForm({ ...form, startTime: val })}
               />
             </div>
           </div>

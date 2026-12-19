@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import { GalleryDatePicker } from '@/components/ui/GalleryDatePicker';
 import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
@@ -129,12 +130,13 @@ export default function AdminCouponsPage() {
           />
         </div>
         <div className="lg:col-span-2">
-          <Input
-            type="date"
+          <GalleryDatePicker
+            size="lg"
             required
-            aria-label="Expiry Date"
+            ariaLabel="Expiry Date"
+            placeholder="Expiry Date"
             value={expiryDate}
-            onChange={(e) => setExpiryDate(e.target.value)}
+            onChange={(val) => setExpiryDate(val)}
           />
         </div>
         <div className="sm:col-span-2 lg:col-span-2">
