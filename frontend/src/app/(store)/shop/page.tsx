@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { SlidersHorizontal, X, Search, RotateCcw } from 'lucide-react';
 import { ProductCard } from '@/components/shop/ProductCard';
+import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { getCanvasCategoryLabel } from '@/lib/utils';
@@ -223,61 +224,58 @@ function ShopContent() {
       {/* Size */}
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-brown">Size</h3>
-        <select
+        <GallerySelect
+          size="sm"
           value={size}
-          onChange={(e) => {
-            setSize(e.target.value);
+          onChange={(val) => {
+            setSize(val);
             setPage(1);
           }}
-          className="mt-2 h-9 w-full rounded-[3px] border border-border bg-white px-2.5 text-xs text-brown"
-        >
-          <option value="">All Sizes</option>
-          {SIZES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
+          ariaLabel="Filter by size"
+          className="mt-2"
+          options={[
+            { value: '', label: 'All Sizes' },
+            ...SIZES.map((s) => ({ value: s, label: s })),
+          ]}
+        />
       </div>
 
       {/* Material */}
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-brown">Material</h3>
-        <select
+        <GallerySelect
+          size="sm"
           value={material}
-          onChange={(e) => {
-            setMaterial(e.target.value);
+          onChange={(val) => {
+            setMaterial(val);
             setPage(1);
           }}
-          className="mt-2 h-9 w-full rounded-[3px] border border-border bg-white px-2.5 text-xs text-brown"
-        >
-          <option value="">All Materials</option>
-          {MATERIALS.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
+          ariaLabel="Filter by material"
+          className="mt-2"
+          options={[
+            { value: '', label: 'All Materials' },
+            ...MATERIALS.map((m) => ({ value: m, label: m })),
+          ]}
+        />
       </div>
 
       {/* Color */}
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-brown">Finish / Palette</h3>
-        <select
+        <GallerySelect
+          size="sm"
           value={color}
-          onChange={(e) => {
-            setColor(e.target.value);
+          onChange={(val) => {
+            setColor(val);
             setPage(1);
           }}
-          className="mt-2 h-9 w-full rounded-[3px] border border-border bg-white px-2.5 text-xs text-brown"
-        >
-          <option value="">All Colors</option>
-          {COLORS.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+          ariaLabel="Filter by finish or palette"
+          className="mt-2"
+          options={[
+            { value: '', label: 'All Colors' },
+            ...COLORS.map((c) => ({ value: c, label: c })),
+          ]}
+        />
       </div>
 
       {/* Orientation */}
@@ -395,21 +393,23 @@ function ShopContent() {
           <span className="text-xs text-brown-muted">
             Showing <strong className="text-brown">{products.length}</strong> of {total} works
           </span>
-          <select
+          <GallerySelect
             value={sort}
-            onChange={(e) => {
-              setSort(e.target.value);
+            onChange={(val) => {
+              setSort(val);
               setPage(1);
             }}
-            aria-label="Sort products"
-            className="h-11 rounded-[3px] border border-border bg-white px-3 text-xs font-medium text-brown"
-          >
-            <option value="newest">Sort: Newest</option>
-            <option value="bestselling">Sort: Best-Selling</option>
-            <option value="popularity">Sort: Popularity</option>
-            <option value="price_asc">Price: Low to High</option>
-            <option value="price_desc">Price: High to Low</option>
-          </select>
+            ariaLabel="Sort products"
+            className="w-44 sm:w-48"
+            triggerClassName="text-xs font-medium"
+            options={[
+              { value: 'newest', label: 'Sort: Newest' },
+              { value: 'bestselling', label: 'Sort: Best-Selling' },
+              { value: 'popularity', label: 'Sort: Popularity' },
+              { value: 'price_asc', label: 'Price: Low to High' },
+              { value: 'price_desc', label: 'Price: High to Low' },
+            ]}
+          />
         </div>
       </div>
 

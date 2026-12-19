@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
@@ -83,16 +84,17 @@ export default function AdminShippingPage() {
             value={status}
             onChange={(e) => setStatus(e.target.value)}
           />
-          <select
+          <GallerySelect
             value={orderStatus}
-            onChange={(e) => setOrderStatus(e.target.value)}
-            className="h-11 rounded-[3px] border border-border bg-white px-2 text-xs"
-          >
-            <option value="packed">Packed</option>
-            <option value="shipped">Shipped</option>
-            <option value="out_for_delivery">Out for Delivery</option>
-            <option value="delivered">Delivered</option>
-          </select>
+            onChange={(val) => setOrderStatus(val)}
+            ariaLabel="Order fulfillment status"
+            options={[
+              { value: 'packed', label: 'Packed' },
+              { value: 'shipped', label: 'Shipped' },
+              { value: 'out_for_delivery', label: 'Out for Delivery' },
+              { value: 'delivered', label: 'Delivered' },
+            ]}
+          />
           <div className="flex gap-2 sm:justify-end">
             <Button type="submit" size="sm" className="flex-1 sm:flex-initial">
               Update

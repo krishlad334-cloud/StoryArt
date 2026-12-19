@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatDate, formatINR } from '@/lib/utils';
@@ -98,14 +99,15 @@ export default function AdminCouponsPage() {
           />
         </div>
         <div className="lg:col-span-2">
-          <select
+          <GallerySelect
             value={discountType}
-            onChange={(e) => setDiscountType(e.target.value as 'percentage' | 'fixed')}
-            className="h-11 w-full rounded-[3px] border border-border bg-white px-2"
-          >
-            <option value="percentage">Percentage %</option>
-            <option value="fixed">Fixed ₹</option>
-          </select>
+            onChange={(val) => setDiscountType(val as 'percentage' | 'fixed')}
+            ariaLabel="Discount type"
+            options={[
+              { value: 'percentage', label: 'Percentage %' },
+              { value: 'fixed', label: 'Fixed ₹' },
+            ]}
+          />
         </div>
         <div className="lg:col-span-1">
           <Input

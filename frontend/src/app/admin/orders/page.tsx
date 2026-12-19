@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Printer, Truck, RefreshCcw } from 'lucide-react';
 import { OrderTaxInvoice } from '@/components/orders/OrderTaxInvoice';
+import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatDate, formatINR, formatStatusLabel } from '@/lib/utils';
@@ -132,18 +133,19 @@ export default function AdminOrdersPage() {
           placeholder="Search order number or customer email..."
           className="w-full sm:max-w-sm"
         />
-        <select
+        <GallerySelect
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-xs text-brown sm:w-auto"
-        >
-          <option value="all">All Statuses</option>
-          {STATUS_OPTIONS.map((s) => (
-            <option key={s} value={s}>
-              {formatStatusLabel(s)}
-            </option>
-          ))}
-        </select>
+          onChange={(val) => setStatusFilter(val)}
+          ariaLabel="Filter orders by status"
+          className="w-full sm:w-56"
+          options={[
+            { value: 'all', label: 'All Statuses' },
+            ...STATUS_OPTIONS.map((s) => ({
+              value: s,
+              label: formatStatusLabel(s),
+            })),
+          ]}
+        />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
@@ -228,17 +230,16 @@ export default function AdminOrdersPage() {
 
               <div className="space-y-2 border-t border-border pt-4">
                 <label className="block font-semibold text-brown">Update Fulfillment Status</label>
-                <select
+                <GallerySelect
+                  size="md"
                   value={nextStatus}
-                  onChange={(e) => setNextStatus(e.target.value)}
-                  className="h-10 w-full rounded-[3px] border border-border bg-white px-2.5"
-                >
-                  {STATUS_OPTIONS.map((s) => (
-                    <option key={s} value={s}>
-                      {formatStatusLabel(s)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setNextStatus(val)}
+                  ariaLabel="Update fulfillment status"
+                  options={STATUS_OPTIONS.map((s) => ({
+                    value: s,
+                    label: formatStatusLabel(s),
+                  }))}
+                />
                 <Input
                   value={statusNote}
                   onChange={(e) => setStatusNote(e.target.value)}

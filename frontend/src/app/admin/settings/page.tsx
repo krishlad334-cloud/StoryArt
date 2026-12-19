@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Upload, Shield, KeyRound, FileLock2, LockKeyhole } from 'lucide-react';
+import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch, setStoredAuthTokens } from '@/lib/api';
 import { formatBytes, formatDateTime } from '@/lib/utils';
@@ -352,16 +353,17 @@ export default function AdminSettingsPage() {
                 value={newStaff.password}
                 onChange={(e) => setNewStaff({ ...newStaff, password: e.target.value })}
               />
-              <select
+              <GallerySelect
                 value={newStaff.role}
-                onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })}
-                className="h-11 rounded-[3px] border border-border bg-white px-2"
-              >
-                <option value="product_manager">Product Manager</option>
-                <option value="order_manager">Order Manager</option>
-                <option value="inventory_manager">Inventory Manager</option>
-                <option value="super_admin">Super Admin</option>
-              </select>
+                onChange={(val) => setNewStaff({ ...newStaff, role: val })}
+                ariaLabel="Staff Role"
+                options={[
+                  { value: 'product_manager', label: 'Product Manager' },
+                  { value: 'order_manager', label: 'Order Manager' },
+                  { value: 'inventory_manager', label: 'Inventory Manager' },
+                  { value: 'super_admin', label: 'Super Admin' },
+                ]}
+              />
               <Button type="submit">Add Staff</Button>
             </form>
 

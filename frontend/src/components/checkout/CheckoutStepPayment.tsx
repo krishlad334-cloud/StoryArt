@@ -13,6 +13,7 @@ import {
   Truck,
   Wallet,
 } from 'lucide-react';
+import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { formatINR } from '@/lib/utils';
 
@@ -686,26 +687,24 @@ export function CheckoutStepPayment({
 
                   <div>
                     <label className="mb-1 block font-medium text-brown">Or Choose Another Bank</label>
-                    <select
+                    <GallerySelect
+                      size="md"
                       value={selection.bankCode}
-                      onChange={(e) => onSelectionChange({ bankCode: e.target.value })}
-                      className="h-10 w-full rounded-[3px] border border-border bg-white px-3 text-xs text-brown"
-                    >
-                      <optgroup label="Popular Banks">
-                        {POPULAR_BANKS.map((b) => (
-                          <option key={b.code} value={b.code}>
-                            {b.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="More Indian Banks">
-                        {OTHER_BANKS.map((b) => (
-                          <option key={b.code} value={b.code}>
-                            {b.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    </select>
+                      onChange={(val) => onSelectionChange({ bankCode: val })}
+                      ariaLabel="Select Net Banking bank"
+                      options={[
+                        ...POPULAR_BANKS.map((b) => ({
+                          value: b.code,
+                          label: b.name,
+                          group: 'Popular Banks',
+                        })),
+                        ...OTHER_BANKS.map((b) => ({
+                          value: b.code,
+                          label: b.name,
+                          group: 'More Indian Banks',
+                        })),
+                      ]}
+                    />
                   </div>
                 </div>
               )}

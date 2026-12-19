@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Mail, MapPin, Phone, CheckCircle2 } from 'lucide-react';
+import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Button, Input, Textarea } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
@@ -127,15 +128,16 @@ export default function ContactPage() {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-brown">Inquiry Type</label>
-                  <select
+                  <GallerySelect
                     value={inquiryType}
-                    onChange={(e) => setInquiryType(e.target.value)}
-                    className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm text-brown"
-                  >
-                    <option value="general">General Curatorial Inquiry</option>
-                    <option value="order_support">Order Support</option>
-                    <option value="wholesale">Interior Designer Trade Program</option>
-                  </select>
+                    onChange={(val) => setInquiryType(val)}
+                    ariaLabel="Inquiry Type"
+                    options={[
+                      { value: 'general', label: 'General Curatorial Inquiry' },
+                      { value: 'order_support', label: 'Order Support' },
+                      { value: 'wholesale', label: 'Interior Designer Trade Program' },
+                    ]}
+                  />
                 </div>
               </div>
 

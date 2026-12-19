@@ -117,7 +117,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       {/* Toast Notifications Viewport */}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed bottom-4 right-4 z-[90] flex w-full max-w-sm flex-col gap-2.5 px-4 sm:px-0 print:hidden"
+        className="pointer-events-none fixed bottom-20 right-0 z-[90] flex w-full max-w-sm flex-col gap-2.5 px-3.5 sm:right-4 sm:px-0 lg:bottom-5 print:hidden"
       >
         <AnimatePresence>
           {toasts.map((toast) => (

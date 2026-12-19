@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { Gavel, Plus, Users, XCircle, CheckCircle } from 'lucide-react';
+import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input, Textarea } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatDateTime, formatINR, formatStatusLabel, resolveImageUrl } from '@/lib/utils';
@@ -193,27 +194,26 @@ export default function AdminAuctionsPage() {
           className="space-y-4 rounded-[4px] border border-border bg-white p-4 shadow-card text-xs sm:p-6"
         >
           <h2 className="font-serif text-2xl font-medium text-brown">Schedule Canvas Auction</h2>
-          <label className="block">
+          <div className="block">
             <span className="mb-1 block text-brown-muted">Published Canvas Product</span>
-            <select
+            <GallerySelect
+              size="md"
               required
               value={form.productId}
-              onChange={(e) => handleProductChange(e.target.value)}
-              className="h-10 w-full rounded-[3px] border border-border bg-white px-3 text-sm text-brown outline-none focus:border-brown"
-            >
-              <option value="">Select a canvas product</option>
-              {canvasProducts.map((product) => (
-                <option key={product._id} value={product._id}>
-                  {product.title} · {product.sku}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => handleProductChange(val)}
+              placeholder="Select a canvas product"
+              ariaLabel="Published Canvas Product"
+              options={canvasProducts.map((product) => ({
+                value: product._id,
+                label: `${product.title} · ${product.sku}`,
+              }))}
+            />
             {canvasProducts.length === 0 && (
               <span className="mt-1 block text-terracotta">
                 Publish a physical canvas product with at least one image before creating an auction.
               </span>
             )}
-          </label>
+          </div>
 
           {selectedProduct && (
             <div className="flex flex-col gap-4 rounded-[3px] border border-border bg-ivory/70 p-4 sm:flex-row">

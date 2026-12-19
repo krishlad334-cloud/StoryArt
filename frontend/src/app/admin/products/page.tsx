@@ -13,6 +13,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input, Textarea } from '@/components/ui/primitives';
 import { ApiClientError, apiFetch } from '@/lib/api';
 import { formatINR, getCanvasArtworkImageUrl, resolveImageUrl } from '@/lib/utils';
@@ -735,53 +736,48 @@ export default function AdminProductsPage() {
               <div className="grid gap-4 sm:grid-cols-4">
                 <div className="sm:col-span-2">
                   <label className="mb-1 block font-medium text-brown">Category</label>
-                  <select
+                  <GallerySelect
                     value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm"
-                  >
-                    {categories.map((c) => (
-                      <option key={c._id} value={c._id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setForm({ ...form, category: val })}
+                    ariaLabel="Category"
+                    options={categories.map((c) => ({ value: c._id, label: c.name }))}
+                  />
                 </div>
                 <div>
                   <label className="mb-1 block font-medium text-brown">Orientation</label>
-                  <select
+                  <GallerySelect
                     value={form.orientation}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       setForm({
                         ...form,
-                        orientation: e.target.value as 'portrait' | 'landscape' | 'square' | 'panoramic',
+                        orientation: val as 'portrait' | 'landscape' | 'square' | 'panoramic',
                       })
                     }
-                    className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm capitalize"
-                  >
-                    {CANVAS_ORIENTATION_OPTIONS.map((o) => (
-                      <option key={o} value={o}>
-                        {o}
-                      </option>
-                    ))}
-                  </select>
+                    ariaLabel="Orientation"
+                    triggerClassName="capitalize"
+                    options={CANVAS_ORIENTATION_OPTIONS.map((o) => ({
+                      value: o,
+                      label: o.charAt(0).toUpperCase() + o.slice(1),
+                    }))}
+                  />
                 </div>
                 <div>
                   <label className="mb-1 block font-medium text-brown">Status</label>
-                  <select
+                  <GallerySelect
                     value={form.status}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       setForm({
                         ...form,
-                        status: e.target.value as 'draft' | 'published' | 'archived',
+                        status: val as 'draft' | 'published' | 'archived',
                       })
                     }
-                    className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-sm"
-                  >
-                    <option value="published">Published</option>
-                    <option value="draft">Draft</option>
-                    <option value="archived">Archived</option>
-                  </select>
+                    ariaLabel="Product Status"
+                    options={[
+                      { value: 'published', label: 'Published' },
+                      { value: 'draft', label: 'Draft' },
+                      { value: 'archived', label: 'Archived' },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -994,20 +990,18 @@ export default function AdminProductsPage() {
                         </div>
                         <div>
                           <label className="mb-1 block text-[11px] text-brown-muted">Canvas Size</label>
-                          <select
+                          <GallerySelect
+                            size="md"
                             value={v.size}
-                            onChange={(e) => updateVariant(idx, { size: e.target.value })}
-                            className="h-10 w-full rounded-[3px] border border-border bg-white px-2.5 text-xs"
-                          >
-                            {!CANVAS_SIZE_OPTIONS.includes(v.size) && (
-                              <option value={v.size}>{v.size}</option>
-                            )}
-                            {CANVAS_SIZE_OPTIONS.map((size) => (
-                              <option key={size} value={size}>
-                                {size}
-                              </option>
-                            ))}
-                          </select>
+                            onChange={(val) => updateVariant(idx, { size: val })}
+                            ariaLabel="Canvas Size"
+                            options={[
+                              ...(!CANVAS_SIZE_OPTIONS.includes(v.size)
+                                ? [{ value: v.size, label: v.size }]
+                                : []),
+                              ...CANVAS_SIZE_OPTIONS.map((size) => ({ value: size, label: size })),
+                            ]}
+                          />
                         </div>
                         <div>
                           <label className="mb-1 block text-[11px] text-brown-muted">Display Label</label>
@@ -1021,37 +1015,33 @@ export default function AdminProductsPage() {
                       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
                         <div className="col-span-2 sm:col-span-1">
                           <label className="mb-1 block text-[11px] text-brown-muted">Material</label>
-                          <select
+                          <GallerySelect
+                            size="md"
                             value={v.material}
-                            onChange={(e) => updateVariant(idx, { material: e.target.value })}
-                            className="h-10 w-full rounded-[3px] border border-border bg-white px-2 text-xs"
-                          >
-                            {!CANVAS_MATERIAL_OPTIONS.includes(v.material) && (
-                              <option value={v.material}>{v.material}</option>
-                            )}
-                            {CANVAS_MATERIAL_OPTIONS.map((m) => (
-                              <option key={m} value={m}>
-                                {m}
-                              </option>
-                            ))}
-                          </select>
+                            onChange={(val) => updateVariant(idx, { material: val })}
+                            ariaLabel="Material"
+                            options={[
+                              ...(!CANVAS_MATERIAL_OPTIONS.includes(v.material)
+                                ? [{ value: v.material, label: v.material }]
+                                : []),
+                              ...CANVAS_MATERIAL_OPTIONS.map((m) => ({ value: m, label: m })),
+                            ]}
+                          />
                         </div>
                         <div>
                           <label className="mb-1 block text-[11px] text-brown-muted">Color Palette</label>
-                          <select
+                          <GallerySelect
+                            size="md"
                             value={v.color}
-                            onChange={(e) => updateVariant(idx, { color: e.target.value })}
-                            className="h-10 w-full rounded-[3px] border border-border bg-white px-2 text-xs"
-                          >
-                            {!CANVAS_COLOR_OPTIONS.includes(v.color) && (
-                              <option value={v.color}>{v.color}</option>
-                            )}
-                            {CANVAS_COLOR_OPTIONS.map((c) => (
-                              <option key={c} value={c}>
-                                {c}
-                              </option>
-                            ))}
-                          </select>
+                            onChange={(val) => updateVariant(idx, { color: val })}
+                            ariaLabel="Color Palette"
+                            options={[
+                              ...(!CANVAS_COLOR_OPTIONS.includes(v.color)
+                                ? [{ value: v.color, label: v.color }]
+                                : []),
+                              ...CANVAS_COLOR_OPTIONS.map((c) => ({ value: c, label: c })),
+                            ]}
+                          />
                         </div>
                         <div>
                           <label className="mb-1 block text-[11px] text-brown-muted">Price (₹)</label>
