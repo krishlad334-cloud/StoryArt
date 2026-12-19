@@ -296,3 +296,19 @@ export function formatInrAmountInWords(amount: number): string {
 
   return `Rupees ${chunks.join(' ')} Only`;
 }
+
+export function getPaymentStatusBadgeVariant(
+  status?: string
+): 'sage' | 'champagne' | 'danger' {
+  if (status === 'paid' || status === 'captured') return 'sage';
+  if (status === 'failed' || status === 'refunded') return 'danger';
+  return 'champagne';
+}
+
+export function getFulfillmentStatusTextClass(status?: string): string {
+  if (status === 'delivered') return 'font-medium text-terracotta';
+  if (status === 'cancelled' || status === 'returned' || status === 'refunded') {
+    return 'font-medium text-[#8E3535]';
+  }
+  return 'font-medium text-brown-muted sm:text-brown';
+}

@@ -6,7 +6,13 @@ import { OrderTaxInvoice } from '@/components/orders/OrderTaxInvoice';
 import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatDate, formatINR, formatStatusLabel } from '@/lib/utils';
+import {
+  formatDate,
+  formatINR,
+  formatStatusLabel,
+  getFulfillmentStatusTextClass,
+  getPaymentStatusBadgeVariant,
+} from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { OrderRecord } from '@/types';
 
@@ -183,16 +189,23 @@ export default function AdminOrdersPage() {
                     {formatDate(o.createdAt)}
                   </div>
                 </div>
-                <div className="flex items-center justify-between gap-2 sm:contents">
+                <div className="grid grid-cols-[minmax(0,1fr)_82px_92px] items-center gap-2 sm:contents">
                   <span className="font-semibold tabular-nums text-brown">
                     {formatINR(o.pricing.grandTotal)}
                   </span>
-                  <span>
-                    <Badge variant={o.paymentStatus === 'paid' ? 'sage' : 'champagne'}>
+                  <span className="flex justify-center sm:justify-start">
+                    <Badge
+                      variant={getPaymentStatusBadgeVariant(o.paymentStatus)}
+                      className="w-[78px] justify-center text-[10px]"
+                    >
                       {o.paymentStatus}
                     </Badge>
                   </span>
-                  <span className="text-brown-muted sm:text-brown">
+                  <span
+                    className={`truncate text-right text-[11px] sm:text-left sm:text-xs ${getFulfillmentStatusTextClass(
+                      o.fulfillmentStatus
+                    )}`}
+                  >
                     {formatStatusLabel(o.fulfillmentStatus)}
                   </span>
                 </div>

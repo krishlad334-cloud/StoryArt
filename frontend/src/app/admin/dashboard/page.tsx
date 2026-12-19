@@ -13,7 +13,13 @@ import {
 import { GalleryDatePicker } from '@/components/ui/GalleryDatePicker';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
-import { formatINR, formatNumber, formatStatusLabel } from '@/lib/utils';
+import {
+  formatINR,
+  formatNumber,
+  formatStatusLabel,
+  getFulfillmentStatusTextClass,
+  getPaymentStatusBadgeVariant,
+} from '@/lib/utils';
 
 interface DashboardData {
   metrics: {
@@ -308,17 +314,24 @@ export default function AdminDashboardPage() {
                       {formatINR(o.pricing.grandTotal)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-brown-muted sm:contents">
+                  <div className="grid grid-cols-[minmax(0,1fr)_82px_88px] items-center gap-2 text-brown-muted sm:contents">
                     <span className="truncate">{o.user?.name || o.guestEmail || 'Guest'}</span>
                     <span className="hidden font-medium tabular-nums text-brown sm:inline">
                       {formatINR(o.pricing.grandTotal)}
                     </span>
-                    <span>
-                      <Badge variant={o.paymentStatus === 'paid' ? 'sage' : 'champagne'}>
+                    <span className="flex justify-center sm:justify-start">
+                      <Badge
+                        variant={getPaymentStatusBadgeVariant(o.paymentStatus)}
+                        className="w-[78px] justify-center text-[10px]"
+                      >
                         {o.paymentStatus}
                       </Badge>
                     </span>
-                    <span className="text-[11px] sm:text-xs">
+                    <span
+                      className={`truncate text-right text-[11px] sm:text-left sm:text-xs ${getFulfillmentStatusTextClass(
+                        o.fulfillmentStatus
+                      )}`}
+                    >
                       {formatStatusLabel(o.fulfillmentStatus)}
                     </span>
                   </div>
