@@ -148,7 +148,7 @@ export function WallArtSection({ section }: { section: HomepageSection }) {
               <span className="inline-block h-3 w-[2px] bg-brown" aria-hidden="true" />
               Canvas, made to live with
             </p>
-            <h2 className="mt-3 font-serif text-4xl font-normal italic leading-[1.06] tracking-[-0.015em] text-brown sm:text-5xl lg:text-[52px]">
+            <h2 className="mt-3 font-serif text-4xl font-medium leading-[1.06] tracking-[-0.01em] text-brown sm:text-5xl lg:text-[54px]">
               {section.title}
             </h2>
             <p className="mt-3 text-sm font-medium text-brown sm:text-[15px]">
@@ -232,7 +232,7 @@ export function CustomFramePromoSection({ section }: { section: HomepageSection 
               <Frame className="h-3.5 w-3.5 text-brown" />
               Bespoke Atelier Studio
             </p>
-            <h2 className="mt-3 font-serif text-4xl font-normal italic leading-[1.06] tracking-[-0.015em] text-brown sm:text-5xl lg:text-[52px]">
+            <h2 className="mt-3 font-serif text-4xl font-medium leading-[1.06] tracking-[-0.01em] text-brown sm:text-5xl lg:text-[54px]">
               {section.title}
             </h2>
             <p className="mt-3 text-sm font-medium text-brown sm:text-[15px]">
@@ -331,7 +331,7 @@ export function AuctionHighlightSection({
                 Featured {featuredAuction.durationDays}-Day Collector Lot
               </p>
 
-              <h2 className="mt-3 font-serif text-4xl font-normal italic leading-[1.04] tracking-[-0.015em] text-[#F7F2E7] sm:text-5xl lg:text-[58px]">
+              <h2 className="mt-3 font-serif text-4xl font-medium leading-[1.06] tracking-[-0.01em] text-[#F7F2E7] sm:text-5xl lg:text-[56px]">
                 {featuredAuction.title}
               </h2>
 
@@ -405,7 +405,7 @@ export function AuctionHighlightSection({
               <p className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#C8D5CE]">
                 <Gavel className="h-3.5 w-3.5" /> Collector Auction
               </p>
-              <h2 className="mt-3 font-serif text-3xl italic text-[#F7F2E7] sm:text-4xl">
+              <h2 className="mt-3 font-serif text-3xl font-medium text-[#F7F2E7] sm:text-4xl">
                 {section.title}
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-[#C8D5CE]">

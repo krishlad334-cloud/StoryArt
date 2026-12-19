@@ -284,34 +284,36 @@ function FallbackArtworkCard({ artwork }: { artwork: FallbackArtwork }) {
   return (
     <Link
       href={`/product/${artwork.slug}`}
-      className="group flex h-full flex-col overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card transition-shadow hover:shadow-elevated"
+      className="group flex h-full flex-col overflow-hidden rounded-[3px] border border-[#DFD6C5] bg-white shadow-card transition-all duration-300 hover:border-brown/30 hover:shadow-elevated"
     >
-      <div className="relative aspect-[4/5] overflow-hidden bg-ivory">
-        <Image
-          src={artwork.image}
-          alt={artwork.title}
-          fill
-          sizes="(max-width: 479px) 100vw, (max-width: 1023px) 50vw, 25vw"
-          className={`${artwork.imageFit === 'contain' ? 'object-contain' : 'object-cover'} transition-transform duration-700 ease-out group-hover:scale-105`}
-        />
-        <span className="absolute left-2 top-2 rounded-[2px] bg-ivory/95 px-2 py-1 text-[9px] font-medium uppercase tracking-wider text-brown sm:left-3 sm:top-3">
-          {artwork.badge}
-        </span>
+      <div className="p-2.5 pb-0 sm:p-3 sm:pb-0">
+        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[2px] bg-[#F4EEE2] ring-1 ring-inset ring-[#E3D9C7]">
+          <Image
+            src={artwork.image}
+            alt={artwork.title}
+            fill
+            sizes="(max-width: 479px) 100vw, (max-width: 1023px) 50vw, 25vw"
+            className={`${artwork.imageFit === 'contain' ? 'object-contain p-3.5' : 'object-cover'} object-center transition-transform duration-700 ease-out group-hover:scale-[1.035]`}
+          />
+          <span className="absolute left-2 top-2 rounded-[2px] border border-[#D8CEBC] bg-[#FAF6EE]/95 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-brown shadow-xs sm:left-2.5 sm:top-2.5">
+            {artwork.badge}
+          </span>
+        </div>
       </div>
 
-      <div className="flex flex-1 flex-col p-3 sm:p-4">
-        <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-brown-muted sm:text-[11px]">
+      <div className="flex flex-1 flex-col px-3 pb-3 pt-2.5 sm:px-3.5 sm:pb-3.5 sm:pt-3">
+        <div className="flex min-h-[1rem] items-center justify-between gap-2 text-[10px] font-medium uppercase tracking-[0.13em] text-brown-muted sm:text-[10.5px]">
           <span className="truncate">{artwork.category}</span>
           <span className="shrink-0">Gallery Wrap</span>
         </div>
-        <h3 className="mt-1.5 line-clamp-2 font-serif text-base font-medium leading-snug text-brown group-hover:text-terracotta sm:text-lg">
+        <h3 className="mt-1.5 line-clamp-2 min-h-[2.6rem] font-serif text-[18px] font-medium leading-[1.24] text-brown transition-colors group-hover:text-terracotta sm:min-h-[3.0rem] sm:text-[20px]">
           {artwork.title}
         </h3>
         <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-brown-muted sm:text-sm">
           {artwork.description}
         </p>
-        <div className="mt-auto flex items-baseline gap-2 pt-3">
-          <span className="text-sm font-semibold tabular-nums text-brown sm:text-base">
+        <div className="mt-auto flex items-baseline gap-2 border-t border-border/55 pt-2.5 sm:pt-3">
+          <span className="text-sm font-semibold tabular-nums text-brown sm:text-[15px]">
             {formatINR(artwork.price)}
           </span>
           <span className="text-[11px] text-brown-soft line-through tabular-nums sm:text-xs">
@@ -590,7 +592,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
 
       case 'bestsellers':
         return (
-          <section id="bestsellers" key={section.sectionKey} data-reveal className="py-16 sm:py-20">
+          <section id="bestsellers" key={section.sectionKey} data-reveal className="scroll-mt-20 py-16 sm:py-20">
             <div className="gallery-container">
               <SectionHeading
                 eyebrow="Collector Favorites"
@@ -606,11 +608,11 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                 }
               />
               {data.bestsellers.length > 0 ? (
-                <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible lg:grid-cols-4">
+                <div className="flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible lg:grid-cols-4 lg:gap-6">
                   {data.bestsellers.slice(0, 4).map((product) => (
                     <div
                       key={product._id}
-                      className="w-full shrink-0 snap-start sm:w-auto"
+                      className="h-full w-full shrink-0 snap-start sm:w-auto"
                     >
                       <ProductCard product={product} />
                     </div>
@@ -633,7 +635,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
             <section
               id="fresh-on-canvas"
               data-reveal
-              className="border-t border-border bg-white/70 py-16 sm:py-20"
+              className="scroll-mt-20 border-t border-border bg-white/70 py-16 sm:py-20"
             >
               <div className="gallery-container">
                 <SectionHeading
@@ -711,11 +713,11 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                 )}
 
                 {visibleFreshProducts.length > 0 ? (
-                  <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible lg:grid-cols-4">
+                  <div className="flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible lg:grid-cols-4 lg:gap-6">
                     {visibleFreshProducts.map((product) => (
                       <div
                         key={product._id}
-                        className="w-[min(82vw,320px)] shrink-0 snap-start sm:w-auto"
+                        className="h-full w-[78vw] max-w-[300px] shrink-0 snap-start sm:w-auto sm:max-w-none"
                       >
                         <ProductCard product={product} />
                       </div>
@@ -816,7 +818,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
             <section
               id="roller-blinds"
               data-reveal
-              className="border-t border-border bg-ivory py-16 sm:py-20"
+              className="scroll-mt-20 border-t border-border bg-ivory py-16 sm:py-20"
             >
               <div className="gallery-container">
                 <SectionHeading
@@ -833,11 +835,11 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                   }
                 />
                 {data.rollerBlinds && data.rollerBlinds.length > 0 ? (
-                  <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible lg:grid-cols-4">
+                  <div className="flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible lg:grid-cols-4 lg:gap-6">
                     {data.rollerBlinds.slice(0, 4).map((blind) => (
                       <div
                         key={blind._id}
-                        className="w-full shrink-0 snap-start sm:w-auto"
+                        className="h-full w-[78vw] max-w-[300px] shrink-0 snap-start sm:w-auto sm:max-w-none"
                       >
                         <ProductCard product={blind} />
                       </div>

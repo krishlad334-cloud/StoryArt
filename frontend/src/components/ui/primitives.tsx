@@ -140,7 +140,7 @@ export function SectionHeading({
             {eyebrow}
           </p>
         )}
-        <h2 className="font-serif text-3xl font-normal tracking-[-0.015em] text-brown sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
+        <h2 className="font-serif text-[32px] font-medium tracking-[-0.01em] text-brown sm:text-[40px] lg:text-[46px] lg:leading-[1.1]">
           {title}
         </h2>
         {subtitle && (

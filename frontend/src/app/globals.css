@@ -3,8 +3,8 @@
 @tailwind utilities;
 
 :root {
-  --font-serif: 'Manrope', Arial, sans-serif;
-  --font-sans: 'Manrope', Arial, sans-serif;
+  --font-serif: 'Cormorant Garamond', 'Times New Roman';
+  --font-sans: 'Manrope', Arial;
   --bg-ivory: #f7f2e7;
   --accent-terracotta: #28594b;
   --accent-sage: #8fa89b;
@@ -34,10 +34,13 @@
   h1,
   h2,
   h3,
-  h4,
-  .font-editorial {
-    font-family: var(--font-sans), Arial, sans-serif;
+  h4 {
     letter-spacing: -0.01em;
+  }
+
+  .font-editorial {
+    font-family: var(--font-serif), Georgia, 'Times New Roman', serif;
+    letter-spacing: -0.015em;
   }
 
   ::selection {

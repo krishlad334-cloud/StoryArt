@@ -163,12 +163,12 @@ export function AnimatedHeroExhibition({
             <span>{section.content?.eyebrow || 'Unframed canvas collection'}</span>
           </motion.p>
 
-          {/* Editorial Italic Display Headline */}
+          {/* Editorial Display Headline */}
           <motion.h1
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-4 font-serif text-[42px] font-normal italic leading-[1.03] tracking-[-0.02em] text-[#F7F2E7] sm:text-6xl lg:text-[72px] xl:text-[82px]"
+            className="mt-4 font-serif text-[44px] font-medium leading-[1.03] tracking-[-0.015em] text-[#F7F2E7] sm:text-6xl lg:text-[74px] xl:text-[84px]"
           >
             {heroTitle}
           </motion.h1>
