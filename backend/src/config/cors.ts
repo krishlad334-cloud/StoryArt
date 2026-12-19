@@ -1,3 +1,24 @@
+const productionFrontendOrigin = 'https://storyart-beta.vercel.app';
+
+const stripTrailingSlash = (url: string): string => url.trim().replace(/\/+$/, '');
+
+export const buildCorsOrigins = (
+  configuredOrigins: string | undefined,
+  frontendUrl: string,
+  isProduction: boolean
+): string[] => {
+  const fallbackOrigins = isProduction
+    ? [productionFrontendOrigin]
+    : ['http://localhost:3000', 'http://127.0.0.1:3000', productionFrontendOrigin];
+  const configured = configuredOrigins
+    ? configuredOrigins.split(',').map(stripTrailingSlash).filter(Boolean)
+    : fallbackOrigins;
+
+  return [...configured, ...(isProduction ? [productionFrontendOrigin] : []), frontendUrl].filter(
+    (origin, index, origins) => Boolean(origin) && origins.indexOf(origin) === index
+  );
+};
+
 const isValidPrivateIpv4 = (hostname: string): boolean => {
   const octets = hostname.split('.');
   if (octets.length !== 4) return false;

@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
+import { buildCorsOrigins } from './cors';
 
 const candidateEnvPaths = [
   path.resolve(process.cwd(), '.env'),
@@ -11,15 +12,11 @@ dotenv.config(envPath ? { path: envPath } : undefined);
 
 const stripTrailingSlash = (url: string): string => url.trim().replace(/\/+$/, '');
 
-const parseCsv = (value: string | undefined, fallback: string[]): string[] => {
-  if (!value) return fallback.map(stripTrailingSlash);
-  return value
-    .split(',')
-    .map(stripTrailingSlash)
-    .filter(Boolean);
-};
-
 const isProduction = process.env.NODE_ENV === 'production';
+const frontendUrl = stripTrailingSlash(
+  process.env.FRONTEND_URL ||
+    (isProduction ? 'https://storyart-beta.vercel.app' : 'http://localhost:3000')
+);
 
 if (isProduction) {
   const requiredSecrets = [
@@ -50,21 +47,8 @@ export const env = {
     process.env.APP_URL ||
       (isProduction ? 'https://storyart-backend.onrender.com' : 'http://localhost:5000')
   ),
-  frontendUrl: stripTrailingSlash(
-    process.env.FRONTEND_URL ||
-      (isProduction ? 'https://storyart-beta.vercel.app' : 'http://localhost:3000')
-  ),
-  corsOrigins: parseCsv(
-    process.env.CORS_ORIGINS,
-    isProduction
-      ? ['https://storyart-beta.vercel.app', 'http://localhost:3000']
-      : ['http://localhost:3000', 'http://127.0.0.1:3000', 'https://storyart-beta.vercel.app']
-  ).concat(
-    stripTrailingSlash(
-      process.env.FRONTEND_URL ||
-        (isProduction ? 'https://storyart-beta.vercel.app' : 'http://localhost:3000')
-    )
-  ).filter((origin, index, origins) => Boolean(origin) && origins.indexOf(origin) === index),
+  frontendUrl,
+  corsOrigins: buildCorsOrigins(process.env.CORS_ORIGINS, frontendUrl, isProduction),
 
   mongodbUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/story_art',
 
