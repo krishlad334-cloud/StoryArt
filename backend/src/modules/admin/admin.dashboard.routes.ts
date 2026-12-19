@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { env, integrationStatus } from '../../config/env';
@@ -15,6 +16,8 @@ import { recordAuditLog } from '../../services/auditService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
+import { hashToken, setAuthCookies, signAccessToken, signRefreshToken } from '../../utils/jwt';
+import { serializeUser } from '../auth/auth.routes';
 
 const router = Router();
 router.use(requireAdmin);
@@ -26,6 +29,26 @@ const createStaffSchema = z.object({
   password: z.string().min(8).max(128),
   role: z.enum(['super_admin', 'product_manager', 'order_manager', 'inventory_manager']),
 });
+
+const updateAdminCredentialsSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required'),
+    name: z.string().trim().min(2).max(100).optional(),
+    email: z.string().trim().email().toLowerCase().optional(),
+    username: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9._-]+$/, 'Login ID may only contain letters, numbers, dots, underscores, or hyphens')
+      .min(3)
+      .max(32)
+      .optional(),
+    newPassword: z.string().min(8).max(128).optional(),
+  })
+  .refine(
+    (val) => Boolean(val.name || val.email || val.username || val.newPassword),
+    { message: 'Provide at least one credential field to update' }
+  );
 
 router.get(
   '/dashboard',
@@ -347,6 +370,101 @@ router.patch(
     });
 
     return sendSuccess(res, { _id: user._id, role: user.role }, 'Role updated');
+  })
+);
+
+router.patch(
+  '/account/credentials',
+  requireAdmin,
+  validateRequest({ body: updateAdminCredentialsSchema }),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const admin = await User.findById(req.user!._id);
+    if (!admin) throw new AppError('Administrator account not found', 404, 'USER_NOT_FOUND');
+
+    const matches = await bcrypt.compare(req.body.currentPassword, admin.passwordHash);
+    if (!matches) {
+      throw new AppError('Current password is incorrect', 400, 'WRONG_PASSWORD');
+    }
+
+    const beforeSnapshot = {
+      name: admin.name,
+      email: admin.email,
+      username: admin.username,
+    };
+
+    if (req.body.email && req.body.email !== admin.email) {
+      const emailOwner = await User.findOne({ email: req.body.email, _id: { $ne: admin._id } });
+      if (emailOwner) {
+        throw new AppError('Another account already uses that email address', 409, 'EMAIL_EXISTS');
+      }
+      admin.email = req.body.email;
+      admin.emailVerified = true;
+    }
+
+    if (req.body.username && req.body.username !== admin.username) {
+      const usernameOwner = await User.findOne({
+        username: req.body.username,
+        _id: { $ne: admin._id },
+      });
+      if (usernameOwner) {
+        throw new AppError('Another account already uses that login ID', 409, 'USERNAME_EXISTS');
+      }
+      admin.username = req.body.username;
+    }
+
+    if (req.body.name) {
+      admin.name = req.body.name;
+    }
+
+    if (req.body.newPassword) {
+      admin.passwordHash = await bcrypt.hash(req.body.newPassword, env.bcryptRounds);
+    }
+
+    const familyId = crypto.randomUUID();
+    const accessToken = signAccessToken({ userId: String(admin._id), role: admin.role });
+    const refreshToken = signRefreshToken({
+      userId: String(admin._id),
+      role: admin.role,
+      sessionId: familyId,
+    });
+
+    admin.refreshTokens = [
+      {
+        tokenHash: hashToken(refreshToken),
+        familyId,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        createdAt: new Date(),
+      },
+    ];
+
+    await admin.save();
+    setAuthCookies(res, accessToken, refreshToken, req);
+
+    await recordAuditLog({
+      actor: admin._id,
+      actorRole: admin.role,
+      action: 'ADMIN_CREDENTIALS_UPDATED',
+      resourceType: 'User',
+      resourceId: String(admin._id),
+      beforeSnapshot,
+      afterSnapshot: {
+        name: admin.name,
+        email: admin.email,
+        username: admin.username,
+        passwordChanged: Boolean(req.body.newPassword),
+      },
+      ipAddress: req.ip,
+    });
+
+    return sendSuccess(
+      res,
+      {
+        user: serializeUser(admin),
+        accessToken,
+        refreshToken,
+      },
+      'Administrator credentials updated successfully'
+    );
   })
 );
 

@@ -14,7 +14,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { Badge, Button, Input, Skeleton } from '@/components/ui/primitives';
-import { apiFetch, getStoredAccessToken, SOCKET_BASE_URL } from '@/lib/api';
+import { apiFetch, getSocketBaseUrl, getStoredAccessToken } from '@/lib/api';
 import {
   formatDateTime,
   formatINR,
@@ -98,7 +98,7 @@ export default function AuctionDetailPage() {
   useEffect(() => {
     if (!auction?._id) return;
     const token = getStoredAccessToken();
-    const socket = io(SOCKET_BASE_URL, {
+    const socket = io(getSocketBaseUrl(), {
       withCredentials: true,
       auth: token ? { token } : undefined,
       transports: ['websocket', 'polling'],

@@ -39,8 +39,27 @@ export function resolveLocalhostUrl(url: string, pageHostname?: string): string 
 }
 
 export function resolveBackendUrl(url: string): string {
-  if (process.env.NODE_ENV === 'production' || typeof window === 'undefined') return url;
-  return resolveLocalhostUrl(url, window.location.hostname);
+  if (typeof window === 'undefined') return url;
+
+  try {
+    const parsedUrl = new URL(url);
+    const isLocalTarget = LOCAL_BACKEND_HOSTS.has(parsedUrl.hostname.toLowerCase());
+    if (!isLocalTarget) return url;
+
+    if (window.location.protocol === 'https:' && !LOCAL_BACKEND_HOSTS.has(window.location.hostname.toLowerCase())) {
+      const renderOrigin = new URL(
+        process.env.NEXT_PUBLIC_PRODUCTION_BACKEND_ORIGIN || 'https://storyart-backend.onrender.com'
+      );
+      parsedUrl.protocol = renderOrigin.protocol;
+      parsedUrl.hostname = renderOrigin.hostname;
+      parsedUrl.port = renderOrigin.port;
+      return parsedUrl.toString().replace(/\/$/, '');
+    }
+
+    return resolveLocalhostUrl(url, window.location.hostname);
+  } catch {
+    return url;
+  }
 }
 
 export function getBackendOrigin(): string {

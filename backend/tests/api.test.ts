@@ -1100,4 +1100,92 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(isRollerBlindItem(newArrivalsSeq[2])).toBe(false);
     expect(isRollerBlindItem(newArrivalsSeq[3])).toBe(true);
   });
+
+  it('11. Exposes /api/health, allows Vercel CORS preflight, and supports updating admin email & password', async () => {
+    const healthAlias = await request(app).get('/api/health');
+    expect(healthAlias.status).toBe(200);
+    expect(healthAlias.body.data.status).toBe('ok');
+    expect(healthAlias.body.data.database.connected).toBe(true);
+
+    const preflightRes = await request(app)
+      .options('/api/v1/auth/login')
+      .set('Origin', 'https://storyart-beta.vercel.app')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'content-type,authorization,x-guest-session-id');
+    expect([200, 204]).toContain(preflightRes.status);
+    expect(preflightRes.headers['access-control-allow-origin']).toBe('https://storyart-beta.vercel.app');
+    expect(preflightRes.headers['access-control-allow-credentials']).toBe('true');
+
+    // Create a temporary admin staff account and test credential update flow
+    const superAdminLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ loginId: 'admin@storyart.gallery', password: 'StoryArtAdmin!2026' });
+    expect(superAdminLogin.status).toBe(200);
+    const saToken = superAdminLogin.body.data.accessToken as string;
+
+    const createStaffRes = await request(app)
+      .post('/api/v1/admin/staff')
+      .set('Authorization', `Bearer ${saToken}`)
+      .send({
+        name: 'Temp Manager',
+        email: 'temp.manager@storyart.gallery',
+        mobile: '+91 98100 99887',
+        password: 'OldPassword!2026',
+        role: 'order_manager',
+      });
+    expect(createStaffRes.status).toBe(201);
+
+    const staffLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ loginId: 'temp.manager@storyart.gallery', password: 'OldPassword!2026' });
+    expect(staffLogin.status).toBe(200);
+    const staffToken = staffLogin.body.data.accessToken as string;
+
+    // Customer cannot access admin credential update
+    const custLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ loginId: 'collector@storyart.gallery', password: 'Collector!2026' });
+    const custDenied = await request(app)
+      .patch('/api/v1/admin/account/credentials')
+      .set('Authorization', `Bearer ${custLogin.body.data.accessToken}`)
+      .send({ currentPassword: 'Collector!2026', newPassword: 'HackerPass!2026' });
+    expect(custDenied.status).toBe(403);
+
+    // Wrong current password rejected
+    const wrongCurrent = await request(app)
+      .patch('/api/v1/admin/account/credentials')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ currentPassword: 'WrongPassword!', newPassword: 'NewPassword!2026' });
+    expect(wrongCurrent.status).toBe(400);
+
+    // Valid credential update changes email, username & password and rotates tokens
+    const updateCreds = await request(app)
+      .patch('/api/v1/admin/account/credentials')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({
+        currentPassword: 'OldPassword!2026',
+        email: 'updated.manager@storyart.gallery',
+        username: 'updated.mgr',
+        newPassword: 'UpdatedPass!2026',
+      });
+    expect(updateCreds.status).toBe(200);
+    expect(updateCreds.body.data.user.email).toBe('updated.manager@storyart.gallery');
+    expect(updateCreds.body.data.user.username).toBe('updated.mgr');
+    expect(updateCreds.body.data.accessToken).toBeTruthy();
+
+    // Old password rejected, new username + new password accepted
+    const oldLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ loginId: 'temp.manager@storyart.gallery', password: 'OldPassword!2026' });
+    expect(oldLogin.status).toBe(401);
+
+    const newLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ loginId: 'updated.mgr', password: 'UpdatedPass!2026' });
+    expect(newLogin.status).toBe(200);
+    expect(newLogin.body.data.user.email).toBe('updated.manager@storyart.gallery');
+
+    const { User } = await import('../src/models/User');
+    await User.deleteOne({ email: 'updated.manager@storyart.gallery' });
+  });
 });

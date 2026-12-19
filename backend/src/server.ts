@@ -4,11 +4,13 @@ import { connectDatabase, disconnectDatabase } from './config/database';
 import { env } from './config/env';
 import { closeRedis } from './config/redis';
 import { startBackgroundWorkers, stopBackgroundWorkers } from './jobs/queueService';
+import { ensureInitialAdmin } from './services/adminBootstrapService';
 import { placeBid } from './services/auctionService';
 import { initSocketServer } from './sockets';
 
 const bootstrap = async () => {
   await connectDatabase();
+  await ensureInitialAdmin();
 
   const app = createApp();
   const httpServer = http.createServer(app);
@@ -33,9 +35,9 @@ const bootstrap = async () => {
     process.exit(1);
   });
 
-  httpServer.listen(env.port, () => {
+  httpServer.listen(env.port, env.host, () => {
     console.log(
-      `[Server] STORY ART API & Socket.IO listening on http://localhost:${env.port} (${env.nodeEnv})`
+      `[Server] STORY ART API & Socket.IO listening on http://${env.host}:${env.port} (${env.nodeEnv})`
     );
   });
 

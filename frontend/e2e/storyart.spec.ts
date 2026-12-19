@@ -253,8 +253,14 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
   }) => {
     await page.goto('/login');
     await page.getByPlaceholder('collector@storyart.gallery or admin ID').fill('collector@storyart.gallery');
+    await page.getByPlaceholder('••••••••').fill('WrongPass!999');
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await expect(page.getByText(/Invalid email or password/i)).toBeVisible();
+
     await page.getByPlaceholder('••••••••').fill('Collector!2026');
     await page.getByRole('button', { name: 'Sign In' }).click();
+    await page.waitForURL(/\/account/);
+    await page.reload({ waitUntil: 'networkidle' });
     await page.waitForURL(/\/account/);
     const accountNavName =
       (page.viewportSize()?.width ?? 1440) < 1024 ? 'Account sections' : 'Collector account menu';
@@ -477,6 +483,11 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.goto('/admin/inventory');
     await expect(page.getByLabel(/Show Low-Stock Alerts Only/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /Adjust/i }).first()).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.goto('/admin/settings');
+    await expect(page.getByRole('heading', { name: /Administrator Email & Password/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Save Admin Credentials/i })).toBeVisible();
     await assertNoOverflow(page);
     const openAdminMenu = page.getByRole('button', { name: 'Open admin menu' });
     if (await openAdminMenu.isVisible()) {

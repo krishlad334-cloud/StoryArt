@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Download, FileSpreadsheet } from 'lucide-react';
 import { Button } from '@/components/ui/primitives';
-import { API_BASE_URL, apiFetch, getStoredAccessToken } from '@/lib/api';
+import { apiFetch, getApiBaseUrl, getStoredAccessToken } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 
 const REPORT_TYPES = [
@@ -42,7 +42,7 @@ export default function AdminReportsPage() {
     try {
       const token = getStoredAccessToken();
       const res = await fetch(
-        `${API_BASE_URL}/admin/reports/export?type=${type}&format=${format}`,
+        `${getApiBaseUrl()}/admin/reports/export?type=${type}&format=${format}`,
         {
           credentials: 'include',
           headers: token ? { Authorization: `Bearer ${token}` } : {},

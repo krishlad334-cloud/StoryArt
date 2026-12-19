@@ -2,13 +2,21 @@ import { getBackendOrigin, getOrCreateGuestSessionId, resolveBackendUrl } from '
 
 export const BACKEND_ORIGIN = getBackendOrigin();
 
-export const API_BASE_URL = (
-  resolveBackendUrl(process.env.NEXT_PUBLIC_API_URL || `${BACKEND_ORIGIN}/api/v1`)
-).replace(/\/+$/, '');
+export function getApiBaseUrl(): string {
+  return resolveBackendUrl(
+    process.env.NEXT_PUBLIC_API_URL || `${getBackendOrigin()}/api/v1`
+  ).replace(/\/+$/, '');
+}
 
-export const SOCKET_BASE_URL = (
-  resolveBackendUrl(process.env.NEXT_PUBLIC_SOCKET_URL || BACKEND_ORIGIN)
-).replace(/\/+$/, '');
+export function getSocketBaseUrl(): string {
+  return resolveBackendUrl(
+    process.env.NEXT_PUBLIC_SOCKET_URL || getBackendOrigin()
+  ).replace(/\/+$/, '');
+}
+
+export const API_BASE_URL = getApiBaseUrl();
+
+export const SOCKET_BASE_URL = getSocketBaseUrl();
 
 const TOKEN_STORAGE_KEY = 'story_art_access_token';
 const REFRESH_TOKEN_STORAGE_KEY = 'story_art_refresh_token';
@@ -97,7 +105,7 @@ let refreshPromise: Promise<boolean> | null = null;
 async function tryRefreshSession(): Promise<boolean> {
   if (!refreshPromise) {
     const storedRefresh = getStoredRefreshToken();
-    refreshPromise = fetch(`${API_BASE_URL}/auth/refresh`, {
+    refreshPromise = fetch(`${getApiBaseUrl()}/auth/refresh`, {
       method: 'POST',
       headers: storedRefresh ? { 'Content-Type': 'application/json' } : undefined,
       body: storedRefresh ? JSON.stringify({ refreshToken: storedRefresh }) : undefined,
@@ -146,8 +154,10 @@ export async function apiFetch<T>(
   path: string,
   options: RequestOptions = {}
 ): Promise<{ data: T; message: string; meta?: ApiMeta }> {
-  const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`;
+  const url = path.startsWith('http') ? path : `${getApiBaseUrl()}${path}`;
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  const method = String(options.method || 'GET').toUpperCase();
+  const isIdempotent = method === 'GET' || method === 'HEAD';
 
   const buildHeaders = () => {
     const headers = new Headers(options.headers || {});
@@ -166,25 +176,53 @@ export async function apiFetch<T>(
     return headers;
   };
 
-  const doFetch = () =>
-    fetch(url, {
-      ...options,
-      cache: options.cache ?? 'no-store',
-      headers: buildHeaders(),
-      credentials: 'include',
-    });
+  const executeFetch = async (): Promise<Response> => {
+    try {
+      return await fetch(url, {
+        ...options,
+        cache: options.cache ?? 'no-store',
+        headers: buildHeaders(),
+        credentials: 'include',
+      });
+    } catch (err) {
+      if (isIdempotent) {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        try {
+          return await fetch(url, {
+            ...options,
+            cache: options.cache ?? 'no-store',
+            headers: buildHeaders(),
+            credentials: 'include',
+          });
+        } catch {
+          // Fall through to structured error
+        }
+      }
+      throw new ApiClientError(
+        'Unable to connect to the STORY ART server. Please check your internet connection or wait a moment while the server wakes up and try again.',
+        0,
+        'NETWORK_ERROR',
+        err instanceof Error ? err.message : undefined
+      );
+    }
+  };
 
-  let response = await doFetch();
+  let response = await executeFetch();
 
-  if (
-    response.status === 401 &&
-    !options.skipAuthRefresh &&
-    !path.includes('/auth/login') &&
-    !path.includes('/auth/refresh')
-  ) {
+  const skipRefreshPaths = [
+    '/auth/login',
+    '/auth/register',
+    '/auth/refresh',
+    '/auth/forgot-password',
+    '/auth/reset-password',
+  ];
+  const shouldSkipRefresh =
+    Boolean(options.skipAuthRefresh) || skipRefreshPaths.some((p) => path.includes(p));
+
+  if (response.status === 401 && !shouldSkipRefresh) {
     const refreshed = await tryRefreshSession();
     if (refreshed) {
-      response = await doFetch();
+      response = await executeFetch();
     }
   }
 

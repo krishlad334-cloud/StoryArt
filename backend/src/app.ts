@@ -1,9 +1,10 @@
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
-import cors from 'cors';
-import express, { Request } from 'express';
+import cors, { CorsOptions } from 'cors';
+import express, { Request, Response } from 'express';
 import fs from 'fs/promises';
 import helmet from 'helmet';
+import mongoose from 'mongoose';
 import morgan from 'morgan';
 import path from 'path';
 import { env, integrationStatus } from './config/env';
@@ -41,14 +42,22 @@ export const createApp = () => {
     })
   );
 
-  app.use(
-    cors({
-      origin: (origin, callback) => {
-        callback(null, isAllowedCorsOrigin(origin, env.corsOrigins, env.isProd));
-      },
-      credentials: true,
-    })
-  );
+  const corsOptions: CorsOptions = {
+    origin: (origin, callback) => {
+      callback(null, isAllowedCorsOrigin(origin, env.corsOrigins, env.isProd));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'x-guest-session-id',
+      'x-razorpay-signature',
+    ],
+  };
+
+  app.use(cors(corsOptions));
+  app.options('*', cors(corsOptions));
 
   app.use(compression());
   app.use(cookieParser());
@@ -115,14 +124,25 @@ export const createApp = () => {
     res.send(data);
   });
 
-  app.get('/api/v1/health', (_req, res) => {
+  const sendHealthStatus = (_req: Request, res: Response) => {
+    const readyState = mongoose.connection.readyState;
+    const dbConnected = readyState === 1;
     return sendSuccess(res, {
-      status: 'ok',
+      status: dbConnected ? 'ok' : 'degraded',
       service: 'story-art-backend',
       timestamp: new Date().toISOString(),
+      uptimeSeconds: Math.round(process.uptime()),
+      database: {
+        connected: dbConnected,
+        state: mongoose.STATES[readyState] || 'unknown',
+        name: mongoose.connection.name || null,
+      },
       integrations: integrationStatus,
     });
-  });
+  };
+
+  app.get('/api/health', sendHealthStatus);
+  app.get('/api/v1/health', sendHealthStatus);
 
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/addresses', addressRoutes);

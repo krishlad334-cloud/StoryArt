@@ -7,6 +7,7 @@ export const generalApiLimiter = rateLimit({
     env.isTest || (!env.isProd && process.env.E2E_HIGH_RATE_LIMIT === 'true')
       ? 5000
       : 600,
+  skip: (req) => req.method === 'OPTIONS',
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -21,7 +22,8 @@ export const authRateLimiter = rateLimit({
   max:
     env.isTest || (!env.isProd && process.env.E2E_HIGH_RATE_LIMIT === 'true')
       ? 1000
-      : 40,
+      : 80,
+  skip: (req) => req.method === 'OPTIONS',
   standardHeaders: true,
   legacyHeaders: false,
   message: {

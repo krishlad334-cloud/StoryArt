@@ -1,6 +1,6 @@
 import crypto from 'crypto';
+import { Request, Response } from 'express';
 import jwt, { SignOptions } from 'jsonwebtoken';
-import { Response } from 'express';
 import { env } from '../config/env';
 
 export interface TokenPayload {
@@ -33,17 +33,34 @@ export const hashToken = (token: string): string => {
   return crypto.createHash('sha256').update(token).digest('hex');
 };
 
+const shouldUseCrossSiteSecureCookies = (req?: Request): boolean => {
+  const forwardedProto = req?.headers['x-forwarded-proto'];
+  const protoHeader = Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto;
+  return (
+    env.isProd ||
+    env.isHostedHttps ||
+    Boolean(req?.secure) ||
+    protoHeader?.toLowerCase().includes('https') === true
+  );
+};
+
+const buildCookieBase = (req?: Request) => {
+  const crossSiteHttps = shouldUseCrossSiteSecureCookies(req);
+  return {
+    httpOnly: true,
+    secure: crossSiteHttps,
+    sameSite: (crossSiteHttps ? 'none' : 'lax') as 'none' | 'lax',
+    ...(env.cookieDomain ? { domain: env.cookieDomain } : {}),
+  };
+};
+
 export const setAuthCookies = (
   res: Response,
   accessToken: string,
-  refreshToken: string
+  refreshToken: string,
+  req?: Request
 ): void => {
-  const cookieBase = {
-    httpOnly: true,
-    secure: env.isProd,
-    sameSite: (env.isProd ? 'none' : 'lax') as 'none' | 'lax',
-    ...(env.cookieDomain ? { domain: env.cookieDomain } : {}),
-  };
+  const cookieBase = buildCookieBase(req);
 
   res.cookie('accessToken', accessToken, {
     ...cookieBase,
@@ -58,13 +75,8 @@ export const setAuthCookies = (
   });
 };
 
-export const clearAuthCookies = (res: Response): void => {
-  const cookieBase = {
-    httpOnly: true,
-    secure: env.isProd,
-    sameSite: (env.isProd ? 'none' : 'lax') as 'none' | 'lax',
-    ...(env.cookieDomain ? { domain: env.cookieDomain } : {}),
-  };
+export const clearAuthCookies = (res: Response, req?: Request): void => {
+  const cookieBase = buildCookieBase(req);
 
   res.clearCookie('accessToken', { ...cookieBase, path: '/' });
   res.clearCookie('refreshToken', { ...cookieBase, path: '/api/v1/auth' });

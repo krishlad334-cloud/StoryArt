@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import Lenis from 'lenis';
 import { CheckCircle2, Info, X, AlertCircle } from 'lucide-react';
 import { io } from 'socket.io-client';
-import { getStoredAccessToken, SOCKET_BASE_URL } from '@/lib/api';
+import { getSocketBaseUrl, getStoredAccessToken } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 import { Product } from '@/types';
 
@@ -87,7 +87,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     void useStoryArtStore.getState().fetchNotifications();
 
     const token = getStoredAccessToken();
-    const socket = io(SOCKET_BASE_URL, {
+    const socket = io(getSocketBaseUrl(), {
       withCredentials: true,
       auth: token ? { token } : undefined,
       transports: ['websocket', 'polling'],

@@ -1,15 +1,25 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Upload, Shield, KeyRound, FileLock2 } from 'lucide-react';
+import { Upload, Shield, KeyRound, FileLock2, LockKeyhole } from 'lucide-react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, setStoredAuthTokens } from '@/lib/api';
 import { formatBytes, formatDateTime } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
+import { User } from '@/types';
 
 export default function AdminSettingsPage() {
   const user = useStoryArtStore((s) => s.user);
+  const setUser = useStoryArtStore((s) => s.setUser);
   const pushToast = useStoryArtStore((s) => s.pushToast);
+
+  const [credName, setCredName] = useState(user?.name || '');
+  const [credEmail, setCredEmail] = useState(user?.email || '');
+  const [credUsername, setCredUsername] = useState(user?.username || '');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [savingCreds, setSavingCreds] = useState(false);
 
   const [staff, setStaff] = useState<
     Array<{ _id: string; name: string; email: string; role: string }>
@@ -53,8 +63,73 @@ export default function AdminSettingsPage() {
   }, [user?.role]);
 
   useEffect(() => {
+    if (user) {
+      setCredName(user.name || '');
+      setCredEmail(user.email || '');
+      setCredUsername(user.username || '');
+    }
+  }, [user]);
+
+  useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  const handleUpdateCredentials = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword && newPassword !== confirmPassword) {
+      pushToast({ title: 'New passwords do not match', variant: 'error' });
+      return;
+    }
+
+    setSavingCreds(true);
+    try {
+      const payload: Record<string, string> = { currentPassword };
+      if (credName.trim() && credName.trim() !== user?.name) payload.name = credName.trim();
+      if (credEmail.trim().toLowerCase() !== (user?.email || '').toLowerCase()) {
+        payload.email = credEmail.trim().toLowerCase();
+      }
+      if (credUsername.trim().toLowerCase() && credUsername.trim().toLowerCase() !== (user?.username || '').toLowerCase()) {
+        payload.username = credUsername.trim().toLowerCase();
+      }
+      if (newPassword) payload.newPassword = newPassword;
+
+      if (Object.keys(payload).length === 1) {
+        pushToast({ title: 'No credential changes detected', variant: 'default' });
+        setSavingCreds(false);
+        return;
+      }
+
+      const res = await apiFetch<{ user: User; accessToken?: string; refreshToken?: string }>(
+        '/admin/account/credentials',
+        {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        }
+      );
+
+      if (res.data.accessToken || res.data.refreshToken) {
+        setStoredAuthTokens(res.data.accessToken, res.data.refreshToken);
+      }
+      setUser(res.data.user);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      loadAll();
+      pushToast({
+        title: 'Admin email & security updated',
+        description: `Signed in as ${res.data.user.email}`,
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Credential update failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setSavingCreds(false);
+    }
+  };
 
   const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,6 +174,90 @@ export default function AdminSettingsPage() {
 
   return (
     <div className="space-y-8">
+      {/* Admin Account Credentials (Email, Login ID & Password) */}
+      <div className="space-y-5 rounded-[4px] border border-border bg-white p-5 shadow-card sm:p-6">
+        <div className="border-b border-border/70 pb-3">
+          <h2 className="flex items-center gap-2 font-serif text-xl font-medium text-brown sm:text-2xl">
+            <LockKeyhole className="h-5 w-5 text-terracotta" /> Administrator Email &amp; Password
+          </h2>
+          <p className="mt-1 text-xs text-brown-muted">
+            Change your Administrator login email, short login ID, or password. Existing sessions refresh automatically upon save.
+          </p>
+        </div>
+
+        <form onSubmit={handleUpdateCredentials} className="grid gap-4 text-xs sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <label className="mb-1 block font-medium text-brown">Display Name</label>
+            <Input
+              required
+              minLength={2}
+              value={credName}
+              onChange={(e) => setCredName(e.target.value)}
+              placeholder="Administrator Name"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-brown">Admin Login Email</label>
+            <Input
+              type="email"
+              required
+              value={credEmail}
+              onChange={(e) => setCredEmail(e.target.value)}
+              placeholder="admin@yourdomain.com"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-brown">Admin Login ID (optional)</label>
+            <Input
+              minLength={3}
+              maxLength={32}
+              pattern="^[a-zA-Z0-9._-]+$"
+              value={credUsername}
+              onChange={(e) => setCredUsername(e.target.value)}
+              placeholder="e.g. curator.admin"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-brown">Current Password *</label>
+            <Input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Required to confirm changes"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-brown">New Password (min 8 chars)</label>
+            <Input
+              type="password"
+              minLength={8}
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Leave blank to keep current password"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-brown">Confirm New Password</label>
+            <Input
+              type="password"
+              minLength={8}
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Repeat new password"
+            />
+          </div>
+          <div className="sm:col-span-2 lg:col-span-3">
+            <Button type="submit" disabled={savingCreds} size="sm">
+              {savingCreds ? 'Updating Credentials...' : 'Save Admin Credentials'}
+            </Button>
+          </div>
+        </form>
+      </div>
+
       {/* Digital Asset Vault Management */}
       <div className="rounded-[4px] border border-border bg-white p-6 shadow-card space-y-5">
         <h2 className="flex items-center gap-2 font-serif text-2xl font-medium text-brown">
@@ -171,7 +330,7 @@ export default function AdminSettingsPage() {
               <KeyRound className="h-5 w-5 text-terracotta" /> Admin Roles &amp; Staff Permissions
             </h2>
 
-            <form onSubmit={handleAddStaff} className="grid gap-3 sm:grid-cols-5 text-xs">
+            <form onSubmit={handleAddStaff} className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-5">
               <Input
                 required
                 placeholder="Staff Name"

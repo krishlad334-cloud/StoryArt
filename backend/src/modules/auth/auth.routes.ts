@@ -30,9 +30,10 @@ import {
 
 const router = Router();
 
-const serializeUser = (user: {
+export const serializeUser = (user: {
   _id: unknown;
   name: string;
+  username?: string;
   email: string;
   mobile: string;
   role: string;
@@ -42,6 +43,7 @@ const serializeUser = (user: {
 }) => ({
   _id: user._id,
   name: user.name,
+  username: user.username,
   email: user.email,
   mobile: user.mobile,
   role: user.role,
@@ -90,7 +92,7 @@ router.post(
     user.lastLoginAt = new Date();
     await user.save();
 
-    setAuthCookies(res, accessToken, refreshToken);
+    setAuthCookies(res, accessToken, refreshToken, req);
 
     await dispatchNotification({
       userId: user._id,
@@ -159,7 +161,7 @@ router.post(
       $push: { refreshTokens: { $each: [newEntry], $slice: -10 } },
     });
 
-    setAuthCookies(res, accessToken, refreshToken);
+    setAuthCookies(res, accessToken, refreshToken, req);
 
     return sendSuccess(res, {
       user: serializeUser(user),
@@ -172,7 +174,11 @@ router.post(
 router.post(
   '/refresh',
   asyncHandler(async (req, res) => {
-    const incomingToken = req.cookies?.refreshToken || req.body?.refreshToken;
+    const bodyToken =
+      typeof req.body?.refreshToken === 'string' && req.body.refreshToken.trim()
+        ? req.body.refreshToken.trim()
+        : null;
+    const incomingToken = bodyToken || req.cookies?.refreshToken;
     if (!incomingToken) {
       throw new AppError('Refresh token missing', 401, 'REFRESH_MISSING');
     }
@@ -181,14 +187,14 @@ router.post(
     try {
       decoded = verifyRefreshToken(incomingToken);
     } catch {
-      clearAuthCookies(res);
+      clearAuthCookies(res, req);
       throw new AppError('Invalid or expired refresh token', 401, 'REFRESH_INVALID');
     }
 
     const incomingHash = hashToken(incomingToken);
     const user = await User.findById(decoded.userId);
     if (!user || user.accountStatus === 'blocked') {
-      clearAuthCookies(res);
+      clearAuthCookies(res, req);
       throw new AppError('Account unavailable', 401, 'UNAUTHORIZED');
     }
 
@@ -202,7 +208,7 @@ router.post(
         user.refreshTokens = user.refreshTokens.filter((t) => t.familyId !== decoded.sessionId);
         await user.save();
       }
-      clearAuthCookies(res);
+      clearAuthCookies(res, req);
       throw new AppError('Refresh session expired or revoked', 401, 'REFRESH_REVOKED');
     }
 
@@ -220,7 +226,7 @@ router.post(
     });
     await user.save();
 
-    setAuthCookies(res, newAccessToken, newRefreshToken);
+    setAuthCookies(res, newAccessToken, newRefreshToken, req);
 
     return sendSuccess(res, {
       user: serializeUser(user),
@@ -233,15 +239,19 @@ router.post(
 router.post(
   '/logout',
   asyncHandler(async (req, res) => {
-    const incomingToken = req.cookies?.refreshToken || req.body?.refreshToken;
-    if (incomingToken && typeof incomingToken === 'string') {
-      const tokenHash = hashToken(incomingToken);
-      await User.updateOne(
-        { 'refreshTokens.tokenHash': tokenHash },
-        { $pull: { refreshTokens: { tokenHash } } }
+    const tokens = [
+      typeof req.body?.refreshToken === 'string' ? req.body.refreshToken.trim() : null,
+      typeof req.cookies?.refreshToken === 'string' ? req.cookies.refreshToken.trim() : null,
+    ].filter((val): val is string => Boolean(val));
+
+    if (tokens.length > 0) {
+      const hashes = tokens.map(hashToken);
+      await User.updateMany(
+        { 'refreshTokens.tokenHash': { $in: hashes } },
+        { $pull: { refreshTokens: { tokenHash: { $in: hashes } } } }
       );
     }
-    clearAuthCookies(res);
+    clearAuthCookies(res, req);
     return sendSuccess(res, null, 'Logged out successfully');
   })
 );
@@ -304,7 +314,7 @@ router.post(
     user.refreshTokens = [];
     await user.save();
 
-    clearAuthCookies(res);
+    clearAuthCookies(res, req);
 
     return sendSuccess(res, null, 'Password has been reset successfully. Please sign in.');
   })

@@ -15,6 +15,7 @@ import {
   getCanvasProductDescription,
   getCanvasVariantLabel,
   isRollerBlindProduct,
+  resolveBackendUrl,
   resolveImageUrl,
   resolveLocalhostUrl,
 } from '../src/lib/utils';
@@ -129,5 +130,26 @@ describe('STORY ART Frontend Utilities', () => {
         tags: ['canvas', 'coastal'],
       })
     ).toBe(false);
+  });
+
+  it('resolves backend URLs safely across LAN and HTTPS deployments', () => {
+    const prevWindow = globalThis.window;
+    try {
+      (globalThis as unknown as { window: { location: { protocol: string; hostname: string } } }).window = {
+        location: { protocol: 'https:', hostname: 'storyart-beta.vercel.app' },
+      };
+      expect(resolveBackendUrl('http://localhost:5000/api/v1')).toBe(
+        'https://storyart-backend.onrender.com/api/v1'
+      );
+
+      (globalThis as unknown as { window: { location: { protocol: string; hostname: string } } }).window = {
+        location: { protocol: 'http:', hostname: '192.168.1.42' },
+      };
+      expect(resolveBackendUrl('http://localhost:5000/api/v1')).toBe(
+        'http://192.168.1.42:5000/api/v1'
+      );
+    } finally {
+      (globalThis as unknown as { window: typeof prevWindow }).window = prevWindow;
+    }
   });
 });

@@ -1,4 +1,5 @@
 const productionFrontendOrigin = 'https://storyart-beta.vercel.app';
+const storyArtVercelPreviewPattern = /^https:\/\/storyart(?:-[a-z0-9-]+)?\.vercel\.app$/i;
 
 const stripTrailingSlash = (url: string): string => url.trim().replace(/\/+$/, '');
 
@@ -14,7 +15,7 @@ export const buildCorsOrigins = (
     ? configuredOrigins.split(',').map(stripTrailingSlash).filter(Boolean)
     : fallbackOrigins;
 
-  return [...configured, ...(isProduction ? [productionFrontendOrigin] : []), frontendUrl].filter(
+  return [...configured, productionFrontendOrigin, frontendUrl].filter(
     (origin, index, origins) => Boolean(origin) && origins.indexOf(origin) === index
   );
 };
@@ -41,7 +42,6 @@ export const isAllowedCorsOrigin = (
   isProduction: boolean
 ): boolean => {
   if (!origin || allowedOrigins.includes(origin)) return true;
-  if (isProduction) return false;
 
   let url: URL;
   try {
@@ -50,7 +50,15 @@ export const isAllowedCorsOrigin = (
     return false;
   }
 
-  if (!url.port || url.origin !== origin) return false;
+  if (url.origin !== origin) return false;
+
+  if (url.protocol === 'https:' && storyArtVercelPreviewPattern.test(origin)) {
+    return true;
+  }
+
+  if (isProduction) return false;
+  if (!url.port) return false;
+
   const hostname = url.hostname.toLowerCase();
   return (
     hostname === 'localhost' ||
