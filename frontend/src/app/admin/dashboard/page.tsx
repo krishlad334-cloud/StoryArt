@@ -174,7 +174,7 @@ export default function AdminDashboardPage() {
                 <span className="truncate">{c.label}</span>
                 <Icon className="h-3.5 w-3.5 shrink-0 text-terracotta sm:h-4 sm:w-4" />
               </div>
-              <div className="mt-1.5 font-serif text-xl font-semibold tabular-nums text-brown sm:mt-2 sm:text-3xl">
+              <div className="mt-1.5 font-sans text-xl font-bold tracking-tight tabular-nums text-brown sm:mt-2 sm:text-2xl">
                 {c.val}
               </div>
               <div className="mt-1 text-[11px] leading-snug text-brown-muted sm:text-xs">{c.sub}</div>

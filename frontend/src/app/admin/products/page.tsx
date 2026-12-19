@@ -553,8 +553,8 @@ export default function AdminProductsPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
-        <div className="flex flex-1 flex-wrap items-center gap-3">
-          <div className="relative w-full flex-1 sm:min-w-[220px] sm:max-w-sm">
+        <div className="flex w-full flex-col gap-2.5 sm:flex-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+          <div className="relative w-full sm:min-w-[220px] sm:max-w-sm sm:flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brown-muted" />
             <Input
               value={search}

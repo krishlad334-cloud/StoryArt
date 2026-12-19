@@ -89,7 +89,7 @@ export default function AdminCouponsPage() {
             onChange={(e) => setCode(e.target.value.toUpperCase())}
           />
         </div>
-        <div className="lg:col-span-3">
+        <div className="lg:col-span-2">
           <Input
             required
             placeholder="Description"
@@ -135,9 +135,9 @@ export default function AdminCouponsPage() {
             onChange={(e) => setExpiryDate(e.target.value)}
           />
         </div>
-        <div className="sm:col-span-2 lg:col-span-1">
-          <Button type="submit" className="w-full">
-            <Plus className="h-4 w-4" /> Create
+        <div className="sm:col-span-2 lg:col-span-2">
+          <Button type="submit" className="w-full whitespace-nowrap px-4">
+            <Plus className="h-4 w-4 shrink-0" strokeWidth={2.25} /> Create
           </Button>
         </div>
       </form>

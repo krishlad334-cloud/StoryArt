@@ -89,8 +89,8 @@ export default function AdminCategoriesPage() {
           />
         </div>
         <div className="sm:col-span-2">
-          <Button type="submit" className="w-full">
-            <Plus className="h-4 w-4" /> Add
+          <Button type="submit" className="w-full whitespace-nowrap px-4">
+            <Plus className="h-4 w-4 shrink-0" strokeWidth={2.25} /> Add
           </Button>
         </div>
       </form>
