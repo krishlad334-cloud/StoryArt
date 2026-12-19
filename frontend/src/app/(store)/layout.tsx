@@ -2,6 +2,7 @@ import React from 'react';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { StoreFooter } from '@/components/layout/StoreFooter';
 import { StoreHeader } from '@/components/layout/StoreHeader';
+import { WhatsAppContactButton } from '@/components/layout/WhatsAppContactButton';
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -10,6 +11,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
       <main id="main-content" className="flex-1">{children}</main>
       <StoreFooter />
       <MobileBottomNav />
+      <WhatsAppContactButton />
     </div>
   );
 }

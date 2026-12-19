@@ -18,7 +18,7 @@ const REPORT_TYPES = [
 
 export default function AdminReportsPage() {
   const [type, setType] = useState('sales');
-  const [downloading, setDownloading] = useState<'csv' | 'xlsx' | null>(null);
+  const [downloading, setDownloading] = useState<'csv' | 'xlsx' | 'email' | null>(null);
   const [dataset, setDataset] = useState<{
     columns: string[];
     rows: Array<Record<string, unknown>>;
@@ -71,6 +71,26 @@ export default function AdminReportsPage() {
     }
   };
 
+  const handleEmailReport = async () => {
+    setDownloading('email');
+    try {
+      await apiFetch(`/admin/reports/email?type=${type}&format=xlsx`, { method: 'POST' });
+      pushToast({
+        title: 'Report emailed',
+        description: 'The Excel report was sent to storyart777@gmail.com.',
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Could not email report',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setDownloading(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-5">
@@ -91,7 +111,16 @@ export default function AdminReportsPage() {
           ))}
         </div>
 
-        <div className="flex w-full gap-2 sm:w-auto">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <Button
+            size="sm"
+            variant="secondary"
+            className="flex-1 sm:flex-initial"
+            disabled={downloading !== null}
+            onClick={() => void handleEmailReport()}
+          >
+            {downloading === 'email' ? 'Sending...' : 'Email Report'}
+          </Button>
           <Button
             size="sm"
             variant="outline"

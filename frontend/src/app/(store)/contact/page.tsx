@@ -74,14 +74,14 @@ export default function ContactPage() {
               <Mail className="mt-0.5 h-5 w-5 text-terracotta" />
               <div>
                 <div className="font-semibold">Email</div>
-                <div className="text-brown-muted">concierge@storyart.gallery</div>
+                <div className="text-brown-muted">storyart777@gmail.com</div>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <Phone className="mt-0.5 h-5 w-5 text-terracotta" />
               <div>
                 <div className="font-semibold">Atelier Telephone</div>
-                <div className="text-brown-muted">+91 22 4890 3312 (Mon–Sat, 10 AM – 7 PM IST)</div>
+                <div className="text-brown-muted">+91 99244 40196 (WhatsApp)</div>
               </div>
             </div>
           </div>

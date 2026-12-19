@@ -797,6 +797,33 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(xlsxRes.headers['content-type']).toContain('spreadsheetml');
   });
 
+  it('Emails the selected report to the configured report recipient', async () => {
+    const emailService = await import('../src/services/emailService');
+    const sendEmailSpy = vi
+      .spyOn(emailService, 'sendEmail')
+      .mockResolvedValue({ status: 'sent' });
+
+    const res = await request(app)
+      .post('/api/v1/admin/reports/email?type=payments&format=xlsx')
+      .set('Cookie', adminCookie);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.recipient).toBe('storyart777@gmail.com');
+    expect(sendEmailSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'storyart777@gmail.com',
+        attachments: [
+          expect.objectContaining({
+            filename: 'story-art-payments-report.xlsx',
+            contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            content: expect.any(Buffer),
+          }),
+        ],
+      })
+    );
+    sendEmailSpy.mockRestore();
+  });
+
   it('Handles Bearer header precedence over stale cookie, order track-lookup, and ephemeral disk fallbacks', async () => {
     const loginRes = await request(app).post('/api/v1/auth/login').send({
       email: 'collector@storyart.gallery',

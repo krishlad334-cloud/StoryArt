@@ -6,6 +6,11 @@ export interface EmailPayload {
   subject: string;
   html: string;
   text?: string;
+  attachments?: Array<{
+    filename: string;
+    content: Buffer;
+    contentType?: string;
+  }>;
 }
 
 let smtpTransporter: Transporter | null = null;
@@ -78,6 +83,11 @@ export const sendEmail = async (payload: EmailPayload): Promise<{ status: 'sent'
           subject: payload.subject,
           html: payload.html,
           text: payload.text,
+          attachments: payload.attachments?.map((attachment) => ({
+            filename: attachment.filename,
+            content: attachment.content.toString('base64'),
+            content_type: attachment.contentType,
+          })),
         }),
       });
       if (!response.ok) {
@@ -98,6 +108,7 @@ export const sendEmail = async (payload: EmailPayload): Promise<{ status: 'sent'
       subject: payload.subject,
       html: payload.html,
       text: payload.text,
+      attachments: payload.attachments,
     });
     return { status: 'sent' };
   } catch (err) {

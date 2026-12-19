@@ -14,6 +14,7 @@ import { Product } from '../../models/Product';
 import { Review } from '../../models/Review';
 import { User } from '../../models/User';
 import { recordAuditLog } from '../../services/auditService';
+import { sendEmail, wrapStoryArtEmail } from '../../services/emailService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
@@ -21,6 +22,37 @@ import { recalculateProductRating } from '../reviews/review.routes';
 
 const router = Router();
 router.use(requireAdmin);
+const REPORT_EMAIL_RECIPIENT = 'storyart777@gmail.com';
+
+const createReportWorkbook = (
+  type: string,
+  dataset: { columns: string[]; rows: Array<Record<string, unknown>> }
+) => {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet(`STORY ART ${type.toUpperCase()}`);
+  sheet.columns = dataset.columns.map((col) => ({ header: col, key: col, width: 22 }));
+  dataset.rows.forEach((row) => sheet.addRow(row));
+  sheet.getRow(1).font = { bold: true };
+  return workbook;
+};
+
+const toReportCsv = (dataset: {
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
+}) => {
+  const escapeCsv = (val: unknown) => {
+    const str = String(val ?? '');
+    if (/[",\n]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+
+  return [
+    dataset.columns.join(','),
+    ...dataset.rows.map((row) => dataset.columns.map((column) => escapeCsv(row[column])).join(',')),
+  ].join('\n');
+};
 
 const couponSchema = z.object({
   code: z.string().trim().min(3).max(40).toUpperCase(),
@@ -394,11 +426,7 @@ router.get(
     const dataset = await buildReportDataset(type);
 
     if (format === 'xlsx' || format === 'excel') {
-      const workbook = new ExcelJS.Workbook();
-      const sheet = workbook.addWorksheet(`STORY ART ${type.toUpperCase()}`);
-      sheet.columns = dataset.columns.map((col) => ({ header: col, key: col, width: 22 }));
-      dataset.rows.forEach((row) => sheet.addRow(row));
-      sheet.getRow(1).font = { bold: true };
+      const workbook = createReportWorkbook(type, dataset);
 
       res.setHeader(
         'Content-Type',
@@ -413,23 +441,69 @@ router.get(
       return;
     }
 
-    // CSV format
-    const escapeCsv = (val: unknown) => {
-      const str = String(val ?? '');
-      if (/[",\n]/.test(str)) {
-        return `"${str.replace(/"/g, '""')}"`;
-      }
-      return str;
-    };
-
-    const lines = [
-      dataset.columns.join(','),
-      ...dataset.rows.map((row) => dataset.columns.map((c) => escapeCsv(row[c])).join(',')),
-    ];
-
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="story-art-${type}-report.csv"`);
-    res.send(lines.join('\n'));
+    res.send(toReportCsv(dataset));
+  })
+);
+
+router.post(
+  '/reports/email',
+  requirePermission('reports:read'),
+  asyncHandler(async (req, res) => {
+    const type = String(req.query.type || 'sales');
+    const format = String(req.query.format || 'xlsx').toLowerCase();
+    const allowedTypes = [
+      'sales',
+      'orders',
+      'products',
+      'customers',
+      'payments',
+      'refunds',
+      'auctions',
+    ];
+    if (!allowedTypes.includes(type)) {
+      throw new AppError('Unsupported report type', 400, 'INVALID_REPORT_TYPE');
+    }
+    if (format !== 'csv' && format !== 'xlsx') {
+      throw new AppError('Report format must be csv or xlsx', 400, 'INVALID_REPORT_FORMAT');
+    }
+
+    const dataset = await buildReportDataset(type);
+    const filename = `story-art-${type}-report.${format}`;
+    const contentType =
+      format === 'xlsx'
+        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        : 'text/csv; charset=utf-8';
+    const content =
+      format === 'xlsx'
+        ? Buffer.from(await createReportWorkbook(type, dataset).xlsx.writeBuffer())
+        : Buffer.from(toReportCsv(dataset), 'utf8');
+
+    const result = await sendEmail({
+      to: REPORT_EMAIL_RECIPIENT,
+      subject: `STORY ART ${type} report`,
+      html: wrapStoryArtEmail(
+        'Your report is ready',
+        `<p>The ${type} report is attached as ${format.toUpperCase()}.</p>`
+      ),
+      text: `The STORY ART ${type} report is attached as ${format.toUpperCase()}.`,
+      attachments: [{ filename, content, contentType }],
+    });
+
+    if (result.status !== 'sent') {
+      throw new AppError(
+        result.reason || 'Report email could not be delivered',
+        result.status === 'skipped' ? 503 : 502,
+        result.status === 'skipped' ? 'EMAIL_NOT_CONFIGURED' : 'EMAIL_DELIVERY_FAILED'
+      );
+    }
+
+    return sendSuccess(
+      res,
+      { recipient: REPORT_EMAIL_RECIPIENT, filename },
+      'Report emailed successfully'
+    );
   })
 );
 

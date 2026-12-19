@@ -67,4 +67,5 @@ Protected by `authenticate` + `requireAdmin` + granular `requirePermission`:
 - `GET/POST/PATCH/DELETE /admin/coupons`, `GET/PATCH /admin/reviews`, `GET/POST/PATCH/DELETE /admin/homepage`
 - `GET/POST/PATCH /admin/digital-assets`, `POST /admin/download-grants/:id/revoke`
 - `GET /admin/reports`, `GET /admin/reports/export?format=csv|xlsx`
+- `POST /admin/reports/email?type=orders|payments&format=csv|xlsx` — Email the selected report attachment to `storyart777@gmail.com`. Requires the configured SMTP or Resend email provider.
 - `GET/PATCH /admin/settings`, `GET /admin/roles`, `POST /admin/staff`, `PATCH /admin/roles/:userId`, `GET /admin/audit-logs`
