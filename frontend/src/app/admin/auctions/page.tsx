@@ -168,11 +168,12 @@ export default function AdminAuctionsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <p className="text-xs text-brown-muted">
           Link each auction to a published canvas product, then set its opening bid and schedule.
         </p>
         <Button
+          className="w-full sm:w-auto"
           onClick={() => {
             if (showCreate) {
               setShowCreate(false);
@@ -189,7 +190,7 @@ export default function AdminAuctionsPage() {
       {showCreate && (
         <form
           onSubmit={handleCreate}
-          className="space-y-4 rounded-[4px] border border-border bg-white p-6 shadow-card text-xs"
+          className="space-y-4 rounded-[4px] border border-border bg-white p-4 shadow-card text-xs sm:p-6"
         >
           <h2 className="font-serif text-2xl font-medium text-brown">Schedule Canvas Auction</h2>
           <label className="block">
@@ -359,11 +360,20 @@ export default function AdminAuctionsPage() {
             </label>
           </div>
 
-          <div className="flex gap-3">
-            <Button type="submit" disabled={!selectedProduct || !selectedProductImage}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
+            <Button
+              type="submit"
+              className="w-full sm:w-auto"
+              disabled={!selectedProduct || !selectedProductImage}
+            >
               Create Auction
             </Button>
-            <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full sm:w-auto"
+              onClick={() => setShowCreate(false)}
+            >
               Cancel
             </Button>
           </div>
@@ -544,9 +554,9 @@ export default function AdminAuctionsPage() {
       </div>
 
       {participants && (
-        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card">
+        <div className="rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6">
           <div className="flex items-center justify-between border-b border-border pb-3">
-            <h3 className="font-serif text-xl text-brown">
+            <h3 className="font-serif text-lg text-brown sm:text-xl">
               Participants &amp; Bids — {participants.auctionTitle}
             </h3>
             <button
@@ -557,13 +567,16 @@ export default function AdminAuctionsPage() {
               Close
             </button>
           </div>
-          <div className="mt-4 space-y-2 text-xs">
+          <div className="mt-4 space-y-2.5 text-xs">
             {participants.bids.map((b) => (
-              <div key={b._id} className="flex justify-between border-b border-border/50 pb-2">
-                <span>
+              <div
+                key={b._id}
+                className="flex flex-col gap-1 border-b border-border/50 pb-2 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <span className="break-all">
                   <strong>{b.bidder?.name}</strong> ({b.bidder?.email})
                 </span>
-                <span className="font-semibold">
+                <span className="font-semibold tabular-nums text-brown">
                   {formatINR(b.amount)} · {b.status}
                 </span>
               </div>

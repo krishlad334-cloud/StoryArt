@@ -552,9 +552,9 @@ export default function AdminProductsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
         <div className="flex flex-1 flex-wrap items-center gap-3">
-          <div className="relative flex-1 min-w-[220px] max-w-sm">
+          <div className="relative w-full flex-1 sm:min-w-[220px] sm:max-w-sm">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brown-muted" />
             <Input
               value={search}
@@ -580,7 +580,7 @@ export default function AdminProductsPage() {
             ))}
           </div>
         </div>
-        <Button onClick={openCreate}>
+        <Button onClick={openCreate} className="w-full sm:w-auto">
           <Plus className="h-4 w-4" /> Add Product
         </Button>
       </div>
@@ -696,17 +696,17 @@ export default function AdminProductsPage() {
 
       {/* Add/Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brown/45 p-4 backdrop-blur-xs">
-          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-[4px] bg-white p-6 shadow-elevated">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h2 className="font-serif text-2xl font-medium text-brown">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brown/45 p-0 backdrop-blur-xs sm:p-4">
+          <div className="h-full w-full max-w-3xl overflow-y-auto rounded-none bg-white p-4 shadow-elevated sm:h-auto sm:max-h-[92vh] sm:rounded-[4px] sm:p-6">
+            <div className="sticky -top-4 z-10 -mx-4 flex items-center justify-between border-b border-border bg-white px-4 py-3 sm:static sm:mx-0 sm:px-0 sm:pb-3 sm:pt-0">
+              <h2 className="font-serif text-xl font-medium text-brown sm:text-2xl">
                 {editingId ? 'Edit Canvas Artwork' : 'Add Canvas Artwork'}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
                 aria-label="Close modal"
-                className="text-brown-muted hover:text-brown"
+                className="flex h-9 w-9 items-center justify-center rounded-[3px] text-brown-muted hover:bg-champagne/40 hover:text-brown"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -889,7 +889,7 @@ export default function AdminProductsPage() {
                   </div>
                 )}
 
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <Input
                     value={newImageUrl}
                     onChange={(e) => setNewImageUrl(e.target.value)}
@@ -900,6 +900,7 @@ export default function AdminProductsPage() {
                     type="button"
                     size="sm"
                     variant="secondary"
+                    className="w-full sm:w-auto"
                     onClick={() => handleAddImageUrl()}
                   >
                     Add URL
@@ -1017,8 +1018,8 @@ export default function AdminProductsPage() {
                           />
                         </div>
                       </div>
-                      <div className="grid gap-2.5 sm:grid-cols-5">
-                        <div>
+                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+                        <div className="col-span-2 sm:col-span-1">
                           <label className="mb-1 block text-[11px] text-brown-muted">Material</label>
                           <select
                             value={v.material}
@@ -1134,11 +1135,16 @@ export default function AdminProductsPage() {
                 </label>
               </div>
 
-              <div className="flex justify-end gap-3 border-t border-border pt-4">
-                <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+              <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end sm:gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full sm:w-auto"
+                  onClick={() => setModalOpen(false)}
+                >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={saving}>
+                <Button type="submit" disabled={saving} className="w-full sm:w-auto">
                   {saving ? 'Saving...' : 'Save Product'}
                 </Button>
               </div>

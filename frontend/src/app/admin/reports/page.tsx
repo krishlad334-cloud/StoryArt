@@ -73,7 +73,7 @@ export default function AdminReportsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[4px] border border-border bg-white p-5 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-5">
         <div className="flex flex-wrap gap-2">
           {REPORT_TYPES.map((r) => (
             <button
@@ -91,10 +91,11 @@ export default function AdminReportsPage() {
           ))}
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex w-full gap-2 sm:w-auto">
           <Button
             size="sm"
             variant="outline"
+            className="flex-1 sm:flex-initial"
             disabled={downloading !== null}
             onClick={() => void handleExport('csv')}
           >
@@ -103,6 +104,7 @@ export default function AdminReportsPage() {
           </Button>
           <Button
             size="sm"
+            className="flex-1 sm:flex-initial"
             disabled={downloading !== null}
             onClick={() => void handleExport('xlsx')}
           >

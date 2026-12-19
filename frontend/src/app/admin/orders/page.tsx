@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Printer, Truck, RefreshCcw } from 'lucide-react';
 import { OrderTaxInvoice } from '@/components/orders/OrderTaxInvoice';
 import { Badge, Button, Input } from '@/components/ui/primitives';
@@ -31,6 +31,7 @@ export default function AdminOrdersPage() {
   const [selected, setSelected] = useState<OrderRecord | null>(null);
   const [nextStatus, setNextStatus] = useState('');
   const [statusNote, setStatusNote] = useState('');
+  const detailRef = useRef<HTMLDivElement>(null);
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const load = useCallback(() => {
@@ -123,18 +124,18 @@ export default function AdminOrdersPage() {
 
   return (
     <>
-      <div className="space-y-6 print:hidden">
-        <div className="flex flex-wrap gap-3">
+      <div className="space-y-5 sm:space-y-6 print:hidden">
+        <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:gap-3">
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search order number or customer email..."
-          className="max-w-sm"
+          className="w-full sm:max-w-sm"
         />
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-11 rounded-[3px] border border-border bg-white px-3 text-xs text-brown"
+          className="h-11 w-full rounded-[3px] border border-border bg-white px-3 text-xs text-brown sm:w-auto"
         >
           <option value="all">All Statuses</option>
           {STATUS_OPTIONS.map((s) => (
@@ -161,9 +162,17 @@ export default function AdminOrdersPage() {
                 onClick={() => {
                   setSelected(o);
                   setNextStatus(o.fulfillmentStatus);
+                  if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                    setTimeout(
+                      () => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                      60
+                    );
+                  }
                 }}
                 className={`flex w-full flex-col gap-2 p-4 text-left transition-colors sm:grid sm:grid-cols-[1.5fr_0.8fr_0.8fr_1fr] sm:items-center sm:gap-3 sm:py-3 ${
-                  selected?._id === o._id ? 'bg-champagne/30' : 'hover:bg-ivory/70'
+                  selected?._id === o._id
+                    ? 'border-l-4 border-l-brown bg-champagne/35 sm:border-l-0'
+                    : 'hover:bg-ivory/70'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 sm:block">
@@ -190,7 +199,11 @@ export default function AdminOrdersPage() {
           </div>
         </div>
 
-        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card lg:col-span-5">
+        <div
+          id="order-detail-panel"
+          ref={detailRef}
+          className="scroll-mt-32 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6 lg:col-span-5"
+        >
           {!selected ? (
             <p className="text-sm text-brown-muted">Select an order to manage fulfillment.</p>
           ) : (
@@ -236,10 +249,11 @@ export default function AdminOrdersPage() {
                 </Button>
               </div>
 
-              <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+              <div className="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:flex-wrap">
                 <Button
                   size="sm"
                   variant="secondary"
+                  className="w-full sm:w-auto"
                   onClick={() => window.print()}
                 >
                   <Printer className="h-3.5 w-3.5" /> Print Bill / Invoice
@@ -248,6 +262,7 @@ export default function AdminOrdersPage() {
                   <Button
                     size="sm"
                     variant="outline"
+                    className="w-full sm:w-auto"
                     onClick={() => void handleCreateShipment(selected._id)}
                   >
                     <Truck className="h-3.5 w-3.5" /> Generate Shipment
@@ -257,6 +272,7 @@ export default function AdminOrdersPage() {
                   <Button
                     size="sm"
                     variant="danger"
+                    className="w-full sm:w-auto"
                     onClick={() => void handleRefund(selected._id)}
                   >
                     <RefreshCcw className="h-3.5 w-3.5" /> Issue Refund

@@ -412,6 +412,14 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.waitForURL(/\/admin\/dashboard/);
 
     await expect(page.getByText(/Total Revenue/i)).toBeVisible();
+    const viewportWidth = page.viewportSize()?.width ?? 1440;
+    if (viewportWidth < 1024) {
+      const mobileAdminNav = page.getByRole('navigation', { name: 'Mobile admin app navigation' });
+      await expect(mobileAdminNav).toBeVisible();
+      await expect(mobileAdminNav.getByRole('link', { name: 'Overview' })).toBeVisible();
+      await expect(mobileAdminNav.getByRole('link', { name: 'Orders' })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Admin quick modules' })).toBeVisible();
+    }
     const salesTrend = page.getByRole('heading', { name: 'Sales Trend' }).locator('xpath=..');
     await expect(salesTrend).toBeVisible();
     const chart = salesTrend.locator('.h-56');

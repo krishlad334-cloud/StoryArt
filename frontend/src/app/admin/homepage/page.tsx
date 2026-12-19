@@ -67,14 +67,14 @@ export default function AdminHomepagePage() {
       {sections.map((sec) => (
         <div
           key={sec._id}
-          className="space-y-4 rounded-[4px] border border-border bg-white p-5 shadow-card text-xs"
+          className="space-y-4 rounded-[4px] border border-border bg-white p-4 shadow-card text-xs sm:p-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Badge variant="champagne">{sec.sectionKey}</Badge>
               <span className="text-brown-muted">Type: {sec.sectionType}</span>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:justify-end sm:gap-4">
               <label className="flex items-center gap-1.5 font-medium text-brown">
                 <input
                   type="checkbox"
@@ -96,6 +96,7 @@ export default function AdminHomepagePage() {
               </div>
               <Button
                 size="sm"
+                className="w-full sm:w-auto"
                 disabled={savingId === sec._id}
                 onClick={() => void handleSave(sec)}
               >

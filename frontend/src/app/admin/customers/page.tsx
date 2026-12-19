@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
@@ -23,6 +23,7 @@ export default function AdminCustomersPage() {
     orders: Array<{ _id: string; orderNumber: string; pricing: { grandTotal: number }; fulfillmentStatus: string }>;
     bids: Array<{ _id: string; amount: number; auction?: { title: string } }>;
   } | null>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const load = useCallback(() => {
@@ -45,6 +46,9 @@ export default function AdminCustomersPage() {
   const inspectCustomer = async (id: string) => {
     const res = await apiFetch<typeof detail>(`/admin/customers/${id}`);
     setDetail(res.data);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setTimeout(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    }
   };
 
   const toggleStatus = async (c: CustomerRow) => {
@@ -66,7 +70,7 @@ export default function AdminCustomersPage() {
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Search customers by name, email, or phone..."
-        className="max-w-sm"
+        className="w-full sm:max-w-sm"
       />
 
       <div className="grid gap-6 lg:grid-cols-12">
@@ -154,7 +158,11 @@ export default function AdminCustomersPage() {
           </table>
         </div>
 
-        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card lg:col-span-5">
+        <div
+          id="customer-detail-panel"
+          ref={detailRef}
+          className="scroll-mt-32 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6 lg:col-span-5"
+        >
           {!detail ? (
             <p className="text-sm text-brown-muted">Select a customer to inspect profile &amp; history.</p>
           ) : (

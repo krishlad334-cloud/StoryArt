@@ -93,11 +93,17 @@ export default function AdminShippingPage() {
             <option value="out_for_delivery">Out for Delivery</option>
             <option value="delivered">Delivered</option>
           </select>
-          <div className="flex gap-2">
-            <Button type="submit" size="sm">
+          <div className="flex gap-2 sm:justify-end">
+            <Button type="submit" size="sm" className="flex-1 sm:flex-initial">
               Update
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => setEditing(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="flex-1 sm:flex-initial"
+              onClick={() => setEditing(null)}
+            >
               Cancel
             </Button>
           </div>

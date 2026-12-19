@@ -79,8 +79,8 @@ function AdminLoginForm() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-ivory px-4 py-12">
-      <div className="w-full max-w-md rounded-[4px] border border-border bg-white p-8 shadow-elevated sm:p-10">
+    <div className="flex min-h-screen items-center justify-center bg-ivory px-3.5 py-8 sm:px-4 sm:py-12">
+      <div className="w-full max-w-md rounded-[4px] border border-border bg-white p-5 shadow-elevated sm:p-10">
         <div className="text-center">
           <Link href="/" className="inline-block">
             <StoryArtLogo />
@@ -150,7 +150,7 @@ function AdminLoginForm() {
           </Button>
         </form>
 
-        <div className="mt-6 flex items-center justify-between border-t border-border pt-5 text-xs text-brown-muted">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5 text-xs text-brown-muted">
           <Link href="/" className="hover:text-brown underline">
             Return to Storefront
           </Link>

@@ -58,7 +58,7 @@ export default function AdminReviewsPage() {
       {reviews.map((r) => (
         <div
           key={r._id}
-          className="flex flex-wrap items-start justify-between gap-4 rounded-[4px] border border-border bg-white p-5 shadow-card"
+          className="flex flex-col gap-4 rounded-[4px] border border-border bg-white p-4 shadow-card sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:p-5"
         >
           <div className="max-w-2xl space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -75,11 +75,21 @@ export default function AdminReviewsPage() {
               By {r.user?.name} ({r.user?.email}) · Reports: {r.reportedCount}
             </p>
           </div>
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => void moderate(r._id, 'approved')}>
+          <div className="flex w-full gap-2 sm:w-auto">
+            <Button
+              size="sm"
+              variant="outline"
+              className="flex-1 sm:flex-initial"
+              onClick={() => void moderate(r._id, 'approved')}
+            >
               Approve
             </Button>
-            <Button size="sm" variant="danger" onClick={() => void moderate(r._id, 'hidden')}>
+            <Button
+              size="sm"
+              variant="danger"
+              className="flex-1 sm:flex-initial"
+              onClick={() => void moderate(r._id, 'hidden')}
+            >
               Hide
             </Button>
           </div>

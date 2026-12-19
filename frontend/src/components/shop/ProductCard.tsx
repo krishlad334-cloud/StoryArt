@@ -17,6 +17,7 @@ import { Product } from '@/types';
 
 export function ProductCard({ product }: { product: Product }) {
   const [adding, setAdding] = useState(false);
+  const [hoverLoaded, setHoverLoaded] = useState(false);
   const wishlistIds = useStoryArtStore((s) => s.wishlistIds);
   const toggleWishlist = useStoryArtStore((s) => s.toggleWishlist);
   const addToCart = useStoryArtStore((s) => s.addToCart);
@@ -56,6 +57,8 @@ export function ProductCard({ product }: { product: Product }) {
     <motion.article
       whileHover={{ y: -4 }}
       transition={{ duration: 0.25 }}
+      onMouseEnter={() => setHoverLoaded(true)}
+      onFocus={() => setHoverLoaded(true)}
       className="group flex h-full flex-col overflow-hidden rounded-[3px] border border-[#DFD6C5] bg-white shadow-card transition-all duration-300 hover:border-brown/30 hover:shadow-elevated"
     >
       {/* Framed Gallery Artwork Plate */}
@@ -70,20 +73,20 @@ export function ProductCard({ product }: { product: Product }) {
             <img
               src={primaryImage}
               alt={product.title}
-              loading="lazy"
+              decoding="async"
               className={cn(
                 'h-full w-full object-center transition-all duration-700 ease-out group-hover:scale-[1.035]',
-                secondaryImageUrl && 'group-hover:opacity-0',
+                secondaryImageUrl && hoverLoaded && 'group-hover:opacity-0',
                 isLandscape
                   ? 'object-contain p-3.5 drop-shadow-[0_12px_20px_rgba(24,61,52,0.16)] sm:p-4'
                   : 'object-cover'
               )}
             />
-            {secondaryImageUrl && (
+            {secondaryImageUrl && hoverLoaded && (
               <img
                 src={secondaryImageUrl}
                 alt={`${product.title} studio angle`}
-                loading="lazy"
+                decoding="async"
                 aria-hidden="true"
                 className={cn(
                   'absolute inset-0 h-full w-full object-center opacity-0 transition-all duration-700 ease-out group-hover:scale-[1.035] group-hover:opacity-100',

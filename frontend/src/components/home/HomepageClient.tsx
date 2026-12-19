@@ -742,7 +742,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                         <img
                           src="/images/canvas-art/tuscan-triptych-canvas.jpg"
                           alt="Tuscan Sunlit Cypress Three-Panel Canvas Set"
-                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                         />
                         <span className="absolute left-3 top-3 rounded-[2px] bg-ivory/95 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-brown">
@@ -780,7 +780,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                         <img
                           src="/images/canvas-art/seascape-bench-canvas.jpg"
                           alt="Coastal Horizon Panoramic Statement Canvas in Sunlit Room"
-                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                         />
                         <span className="absolute left-3 top-3 rounded-[2px] bg-ivory/95 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-brown">

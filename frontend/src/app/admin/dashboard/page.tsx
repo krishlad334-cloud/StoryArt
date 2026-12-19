@@ -112,16 +112,16 @@ export default function AdminDashboardPage() {
   const maxCatRev = Math.max(1, ...data.categoryPerformance.map((c) => c.revenue));
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       {/* Date Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-border bg-white p-4 shadow-card">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-border bg-white p-3.5 shadow-card sm:p-4">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {(['daily', 'weekly', 'monthly', 'custom'] as const).map((r) => (
             <button
               key={r}
               type="button"
               onClick={() => setRange(r)}
-              className={`rounded-[3px] border px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider ${
+              className={`rounded-[3px] border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider sm:px-3.5 sm:text-xs ${
                 range === r
                   ? 'border-brown bg-brown text-white'
                   : 'border-border bg-ivory text-brown-muted'
@@ -131,24 +131,24 @@ export default function AdminDashboardPage() {
             </button>
           ))}
           {range === 'custom' && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="h-8 rounded-[3px] border border-border px-2 text-xs"
+                className="h-9 flex-1 rounded-[3px] border border-border px-2 text-xs sm:h-8 sm:flex-initial"
               />
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="h-8 rounded-[3px] border border-border px-2 text-xs"
+                className="h-9 flex-1 rounded-[3px] border border-border px-2 text-xs sm:h-8 sm:flex-initial"
               />
             </div>
           )}
         </div>
 
-        <div className="flex flex-wrap gap-2 text-[11px]">
+        <div className="flex flex-wrap gap-1.5 text-[10.5px] sm:gap-2 sm:text-[11px]">
           <Badge variant={data.integrations.razorpayConfigured ? 'sage' : 'champagne'}>
             Razorpay: {data.integrations.razorpayConfigured ? 'Configured' : 'Pending Config'}
           </Badge>
@@ -162,20 +162,22 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 min-[440px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
         {cards.map((c) => {
           const Icon = c.icon;
           return (
             <div
               key={c.label}
-              className="rounded-[4px] border border-border bg-white p-5 shadow-card"
+              className="rounded-[4px] border border-border bg-white p-3.5 shadow-card last:col-span-2 sm:p-5 md:last:col-span-1"
             >
-              <div className="flex items-center justify-between text-xs uppercase tracking-wider text-brown-muted">
-                <span>{c.label}</span>
-                <Icon className="h-4 w-4 text-terracotta" />
+              <div className="flex items-center justify-between gap-1 text-[10px] uppercase tracking-wider text-brown-muted sm:text-xs">
+                <span className="truncate">{c.label}</span>
+                <Icon className="h-3.5 w-3.5 shrink-0 text-terracotta sm:h-4 sm:w-4" />
               </div>
-              <div className="mt-2 font-serif text-3xl font-semibold text-brown">{c.val}</div>
-              <div className="mt-1 text-xs text-brown-muted">{c.sub}</div>
+              <div className="mt-1.5 font-serif text-xl font-semibold tabular-nums text-brown sm:mt-2 sm:text-3xl">
+                {c.val}
+              </div>
+              <div className="mt-1 text-[11px] leading-snug text-brown-muted sm:text-xs">{c.sub}</div>
             </div>
           );
         })}
@@ -200,9 +202,12 @@ export default function AdminDashboardPage() {
       )}
 
       {/* Charts Row */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card lg:col-span-7">
-          <h2 className="font-serif text-2xl font-medium text-brown">Sales Trend</h2>
+      <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
+        <div className="rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6 lg:col-span-7">
+          <h2 className="font-serif text-xl font-medium text-brown sm:text-2xl">Sales Trend</h2>
+          <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-brown-muted sm:hidden">
+            Swipe chart horizontally →
+          </p>
           {data.salesChart.length === 0 ? (
             <p className="mt-6 text-sm text-brown-muted">No orders recorded in this period.</p>
           ) : (
@@ -236,8 +241,8 @@ export default function AdminDashboardPage() {
           )}
         </div>
 
-        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card lg:col-span-5">
-          <h2 className="font-serif text-2xl font-medium text-brown">Category Performance</h2>
+        <div className="rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6 lg:col-span-5">
+          <h2 className="font-serif text-xl font-medium text-brown sm:text-2xl">Category Performance</h2>
           <div className="mt-5 space-y-4">
             {data.categoryPerformance.length === 0 ? (
               <p className="text-sm text-brown-muted">No category sales yet.</p>
@@ -266,10 +271,10 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Recent Orders & Bestsellers */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card lg:col-span-8">
+      <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
+        <div className="rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6 lg:col-span-8">
           <div className="flex items-center justify-between">
-            <h2 className="font-serif text-2xl font-medium text-brown">Recent Orders</h2>
+            <h2 className="font-serif text-xl font-medium text-brown sm:text-2xl">Recent Orders</h2>
             <Link href="/admin/orders" className="text-xs font-semibold text-terracotta underline">
               View All
             </Link>
@@ -314,8 +319,8 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        <div className="rounded-[4px] border border-border bg-white p-6 shadow-card lg:col-span-4">
-          <h2 className="font-serif text-2xl font-medium text-brown">Best-Selling Works</h2>
+        <div className="rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6 lg:col-span-4">
+          <h2 className="font-serif text-xl font-medium text-brown sm:text-2xl">Best-Selling Works</h2>
           <div className="mt-4 space-y-3">
             {data.bestsellers.map((p) => (
               <div key={p._id} className="flex items-center justify-between border-b border-border/60 pb-2.5 text-xs">
