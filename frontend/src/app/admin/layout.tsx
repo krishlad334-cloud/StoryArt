@@ -174,17 +174,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const SidebarContent = ({ isMobile = false }: { isMobile?: boolean }) => (
     <div className="flex h-full flex-col bg-white">
       <div className="flex h-16 items-center justify-between border-b border-border px-4">
-        <Link
-          href="/admin/dashboard"
-          onClick={() => setMobileOpen(false)}
-          aria-label="Story Art Admin home"
-        >
-          <StoryArtLogo
-            compact={collapsed && !isMobile}
-            iconOnly={collapsed && !isMobile}
-            showTagline={false}
-          />
-        </Link>
+        {isMobile ? (
+          <span className="font-serif text-lg font-medium text-brown">Studio Menu</span>
+        ) : (
+          <Link
+            href="/admin/dashboard"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Story Art Admin home"
+          >
+            <StoryArtLogo
+              compact={collapsed}
+              iconOnly={collapsed}
+              showTagline={false}
+            />
+          </Link>
+        )}
         {!isMobile && (
           <button
             type="button"
@@ -288,19 +292,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <header className="sticky top-0 z-30 border-b border-border bg-white/95 backdrop-blur-md print:hidden">
           <div className="flex h-16 items-center justify-between gap-2 px-3.5 sm:px-6">
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-              <button
-                type="button"
-                onClick={() => setMobileOpen(true)}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[3px] border border-border/70 bg-ivory/70 text-brown hover:bg-champagne/40 lg:hidden"
-                aria-label="Open admin menu"
+              <Link
+                href="/admin/dashboard"
+                className="shrink-0 lg:hidden"
+                aria-label="Story Art Admin home"
               >
-                <Menu className="h-5 w-5" />
-              </button>
+                <StoryArtLogo compact showTagline={false} />
+              </Link>
+              <span
+                className="h-6 w-px shrink-0 bg-border lg:hidden"
+                aria-hidden="true"
+              />
               <div className="min-w-0">
-                <div className="truncate text-[9px] uppercase tracking-[0.2em] text-brown-muted sm:text-[10px]">
+                <div className="hidden truncate text-[10px] uppercase tracking-[0.2em] text-brown-muted lg:block">
                   Story Art Admin
                 </div>
-                <div className="truncate font-serif text-lg font-medium text-brown sm:text-xl">
+                <div className="truncate font-serif text-base font-medium text-brown sm:text-xl">
                   {pageTitle}
                 </div>
               </div>
@@ -364,32 +371,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               </div>
             </div>
           </div>
-
-          {/* Mobile & Tablet Horizontal Quick-Jump Module Pills */}
-          <nav
-            aria-label="Admin quick modules"
-            className="flex gap-1.5 overflow-x-auto border-t border-border/70 bg-ivory/90 px-3.5 py-2 no-scrollbar lg:hidden"
-          >
-            {permittedNav.map((item) => {
-              const Icon = item.icon;
-              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    'inline-flex shrink-0 items-center gap-1.5 rounded-[3px] border px-3 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors',
-                    active
-                      ? 'border-brown bg-brown text-ivory'
-                      : 'border-border bg-white text-brown hover:bg-champagne/50'
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{item.shortLabel}</span>
-                </Link>
-              );
-            })}
-          </nav>
         </header>
 
         <main className="min-w-0 flex-1 p-3.5 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 print:p-0">

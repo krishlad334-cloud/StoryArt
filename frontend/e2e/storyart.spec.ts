@@ -418,7 +418,6 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
       await expect(mobileAdminNav).toBeVisible();
       await expect(mobileAdminNav.getByRole('link', { name: 'Overview' })).toBeVisible();
       await expect(mobileAdminNav.getByRole('link', { name: 'Orders' })).toBeVisible();
-      await expect(page.getByRole('navigation', { name: 'Admin quick modules' })).toBeVisible();
     }
     const salesTrend = page.getByRole('heading', { name: 'Sales Trend' }).locator('xpath=..');
     await expect(salesTrend).toBeVisible();
@@ -497,9 +496,11 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await expect(page.getByRole('heading', { name: /Administrator Email & Password/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Save Admin Credentials/i })).toBeVisible();
     await assertNoOverflow(page);
-    const openAdminMenu = page.getByRole('button', { name: 'Open admin menu' });
-    if (await openAdminMenu.isVisible()) {
-      await openAdminMenu.click();
+    const bottomMoreButton = page
+      .getByRole('navigation', { name: 'Mobile admin app navigation' })
+      .getByRole('button', { name: 'More' });
+    if (await bottomMoreButton.isVisible()) {
+      await bottomMoreButton.click();
     }
     await page.getByRole('button', { name: 'Sign Out' }).click();
     await page.waitForURL(/\/login/);
