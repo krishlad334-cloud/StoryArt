@@ -23,6 +23,35 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+const LOCAL_BACKEND_HOSTS = new Set(['localhost', '127.0.0.1']);
+
+export function resolveLocalhostUrl(url: string, pageHostname?: string): string {
+  if (!pageHostname || LOCAL_BACKEND_HOSTS.has(pageHostname.toLowerCase())) return url;
+
+  try {
+    const parsedUrl = new URL(url);
+    if (!LOCAL_BACKEND_HOSTS.has(parsedUrl.hostname.toLowerCase())) return url;
+    parsedUrl.hostname = pageHostname;
+    return parsedUrl.toString().replace(/\/$/, '');
+  } catch {
+    return url;
+  }
+}
+
+export function resolveBackendUrl(url: string): string {
+  if (process.env.NODE_ENV === 'production' || typeof window === 'undefined') return url;
+  return resolveLocalhostUrl(url, window.location.hostname);
+}
+
+export function getBackendOrigin(): string {
+  const origin =
+    process.env.NEXT_PUBLIC_BACKEND_ORIGIN ||
+    (process.env.NODE_ENV === 'production'
+      ? 'https://storyart-backend.onrender.com'
+      : 'http://localhost:5000');
+  return resolveBackendUrl(origin).replace(/\/+$/, '');
+}
+
 export function formatDate(value: string | number | Date): string {
   return dateFormatter.format(new Date(value));
 }
@@ -60,12 +89,7 @@ export function formatBytes(bytes: number): string {
 export function resolveImageUrl(url?: string | null): string {
   if (!url) return '/images/canvas-art/abstract-earth.svg';
 
-  const backendOrigin = (
-    process.env.NEXT_PUBLIC_BACKEND_ORIGIN ||
-    (process.env.NODE_ENV === 'production'
-      ? 'https://storyart-backend.onrender.com'
-      : 'http://localhost:5000')
-  ).replace(/\/+$/, '');
+  const backendOrigin = getBackendOrigin();
 
   if (url.startsWith('/images/')) {
     return url;

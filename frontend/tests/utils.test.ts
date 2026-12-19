@@ -16,6 +16,7 @@ import {
   getCanvasVariantLabel,
   isRollerBlindProduct,
   resolveImageUrl,
+  resolveLocalhostUrl,
 } from '../src/lib/utils';
 
 describe('STORY ART Frontend Utilities', () => {
@@ -44,6 +45,18 @@ describe('STORY ART Frontend Utilities', () => {
   it('keeps local upload paths usable in the configured backend', () => {
     expect(resolveImageUrl('/uploads/story-art/gallery/art.jpg')).toBe(
       'http://localhost:5000/uploads/story-art/gallery/art.jpg'
+    );
+  });
+
+  it('uses the page host for localhost backend URLs on another device', () => {
+    expect(resolveLocalhostUrl('http://localhost:5000/api/v1', '192.168.1.25')).toBe(
+      'http://192.168.1.25:5000/api/v1'
+    );
+    expect(resolveLocalhostUrl('https://api.example.com/api/v1', '192.168.1.25')).toBe(
+      'https://api.example.com/api/v1'
+    );
+    expect(resolveLocalhostUrl('http://localhost:5000/api/v1', 'localhost')).toBe(
+      'http://localhost:5000/api/v1'
     );
   });
 

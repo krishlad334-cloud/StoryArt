@@ -1,5 +1,6 @@
 import { Server as HttpServer } from 'http';
 import { Server as SocketIOServer, Socket } from 'socket.io';
+import { isAllowedCorsOrigin } from '../config/cors';
 import { env } from '../config/env';
 import { verifyAccessToken } from '../utils/jwt';
 
@@ -23,7 +24,9 @@ export const initSocketServer = (
 ): SocketIOServer => {
   ioInstance = new SocketIOServer(httpServer, {
     cors: {
-      origin: env.corsOrigins,
+      origin: (origin, callback) => {
+        callback(null, isAllowedCorsOrigin(origin, env.corsOrigins, env.isProd));
+      },
       credentials: true,
     },
     transports: ['websocket', 'polling'],

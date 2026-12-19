@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import path from 'path';
 import { env, integrationStatus } from './config/env';
+import { isAllowedCorsOrigin } from './config/cors';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
 import { generalApiLimiter } from './middlewares/rateLimiter';
 import addressRoutes from './modules/addresses/address.routes';
@@ -43,14 +44,7 @@ export const createApp = () => {
   app.use(
     cors({
       origin: (origin, callback) => {
-        const isLocalDevelopmentOrigin =
-          !env.isProd && /^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin || '');
-
-        if (!origin || env.corsOrigins.includes(origin) || isLocalDevelopmentOrigin) {
-          callback(null, true);
-          return;
-        }
-        callback(null, false);
+        callback(null, isAllowedCorsOrigin(origin, env.corsOrigins, env.isProd));
       },
       credentials: true,
     })

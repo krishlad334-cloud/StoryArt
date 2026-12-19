@@ -109,6 +109,15 @@ npm run dev:frontend
 - Frontend: `http://localhost:3000`
 - Backend API: `http://localhost:5000/api/v1/health`
 
+### Open the local site on another device
+For a phone or another computer on the same Wi-Fi, find the development computer's IPv4 address with `ipconfig` on Windows. Start the frontend so it accepts LAN connections:
+```bash
+npm --prefix frontend run dev -- --hostname 0.0.0.0
+```
+Then open `http://<computer-ip>:3000` on the other device. The development frontend automatically directs localhost API and Socket.IO settings to the hostname used to open the site. The backend allows private-network origins during development; production CORS remains restricted to `CORS_ORIGINS`.
+
+If the site or API cannot be reached, allow inbound TCP ports `3000` and `5000` through the development computer's firewall and make sure both devices are on the same non-guest network. Verify the backend first at `http://<computer-ip>:5000/api/v1/health`. Keep the development frontend and backend on the same computer unless you explicitly set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_BACKEND_ORIGIN`, and `NEXT_PUBLIC_SOCKET_URL` to the backend host.
+
 ---
 
 ## 6. Production Build Commands

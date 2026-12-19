@@ -1,18 +1,13 @@
-import { getOrCreateGuestSessionId } from './utils';
+import { getBackendOrigin, getOrCreateGuestSessionId, resolveBackendUrl } from './utils';
 
-const isProd = process.env.NODE_ENV === 'production';
-
-export const BACKEND_ORIGIN = (
-  process.env.NEXT_PUBLIC_BACKEND_ORIGIN ||
-  (isProd ? 'https://storyart-backend.onrender.com' : 'http://localhost:5000')
-).replace(/\/+$/, '');
+export const BACKEND_ORIGIN = getBackendOrigin();
 
 export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || `${BACKEND_ORIGIN}/api/v1`
+  resolveBackendUrl(process.env.NEXT_PUBLIC_API_URL || `${BACKEND_ORIGIN}/api/v1`)
 ).replace(/\/+$/, '');
 
 export const SOCKET_BASE_URL = (
-  process.env.NEXT_PUBLIC_SOCKET_URL || BACKEND_ORIGIN
+  resolveBackendUrl(process.env.NEXT_PUBLIC_SOCKET_URL || BACKEND_ORIGIN)
 ).replace(/\/+$/, '');
 
 const TOKEN_STORAGE_KEY = 'story_art_access_token';
