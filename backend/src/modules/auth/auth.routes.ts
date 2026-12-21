@@ -47,7 +47,7 @@ const router = Router();
 const OTP_RESEND_COOLDOWN_MS = 30 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
 const MAX_OTP_RESENDS = 5;
-const COMPLETION_WINDOW_MS = 15 * 60 * 1000;
+const COMPLETION_WINDOW_MS = 5 * 60 * 1000;
 
 const escapeHtml = (input: string): string =>
   input
@@ -57,12 +57,92 @@ const escapeHtml = (input: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+/** Track short-lived HMAC session digests so resent/retried OTPs never repeat a prior 6-digit code. */
+const recentOtpFingerprints = new Map<string, Array<{ digest: string; expiresAtMs: number }>>();
+
+const computeSaltedOtpHash = (otp: string, salt: string, email: string): string =>
+  crypto
+    .createHmac('sha256', env.jwtAccessSecret)
+    .update(`otp:${email.toLowerCase()}:${salt}:${otp}`)
+    .digest('hex');
+
+const computeSessionOtpDigest = (
+  otp: string,
+  email: string,
+  normalizedMobile: string
+): string =>
+  crypto
+    .createHmac('sha256', env.jwtAccessSecret)
+    .update(`session:${email.toLowerCase()}:${normalizedMobile}:${otp}`)
+    .digest('hex');
+
+const generateUniqueSixDigitOtp = (
+  email: string,
+  normalizedMobile: string,
+  existingDigests: string[],
+  expiryMs: number
+): { otp: string; sessionDigest: string; updatedDigests: string[] } => {
+  const key = `${email.toLowerCase()}:${normalizedMobile}`;
+  const now = Date.now();
+  const activeEntries = (recentOtpFingerprints.get(key) ?? []).filter(
+    (entry) => entry.expiresAtMs > now
+  );
+  const blockedDigests = new Set<string>([
+    ...existingDigests,
+    ...activeEntries.map((entry) => entry.digest),
+  ]);
+
+  let otp = '';
+  let sessionDigest = '';
+  for (let i = 0; i < 20; i += 1) {
+    const candidate = crypto.randomInt(100000, 1000000).toString();
+    const digest = computeSessionOtpDigest(candidate, email, normalizedMobile);
+    if (!blockedDigests.has(digest)) {
+      otp = candidate;
+      sessionDigest = digest;
+      break;
+    }
+  }
+
+  if (!otp) {
+    otp = crypto.randomInt(100000, 1000000).toString();
+    sessionDigest = computeSessionOtpDigest(otp, email, normalizedMobile);
+  }
+
+  const nextEntries = [
+    ...activeEntries.slice(-9),
+    { digest: sessionDigest, expiresAtMs: now + expiryMs },
+  ];
+  recentOtpFingerprints.set(key, nextEntries);
+  if (recentOtpFingerprints.size > 2000) {
+    for (const [k, entries] of recentOtpFingerprints.entries()) {
+      if (entries.every((e) => e.expiresAtMs <= now)) {
+        recentOtpFingerprints.delete(k);
+      }
+    }
+  }
+
+  return {
+    otp,
+    sessionDigest,
+    updatedDigests: [...existingDigests.slice(-9), sessionDigest],
+  };
+};
+
 const timingSafeHashMatch = (rawCandidate: string, storedHash?: string): boolean => {
   if (!storedHash) return false;
   const candidateBuf = Buffer.from(hashToken(rawCandidate), 'hex');
   const storedBuf = Buffer.from(storedHash, 'hex');
   if (candidateBuf.length !== storedBuf.length) return false;
   return crypto.timingSafeEqual(candidateBuf, storedBuf);
+};
+
+const timingSafeHexEqual = (leftHex: string, rightHex?: string): boolean => {
+  if (!rightHex) return false;
+  const leftBuf = Buffer.from(leftHex, 'hex');
+  const rightBuf = Buffer.from(rightHex, 'hex');
+  if (leftBuf.length !== rightBuf.length) return false;
+  return crypto.timingSafeEqual(leftBuf, rightBuf);
 };
 
 export const serializeUser = (user: {
@@ -149,6 +229,8 @@ const completeVerifiedRegistration = async (
   if (!mongoose.Types.ObjectId.isValid(params.verificationId)) {
     throw new AppError('Invalid verification session', 400, 'INVALID_VERIFICATION_ID');
   }
+
+  await RegistrationOtp.deleteMany({ expiresAt: { $lte: new Date() } });
 
   const record = await RegistrationOtp.findOne({
     _id: params.verificationId,
@@ -266,7 +348,7 @@ router.post(
   authRateLimiter,
   validateRequest({ body: sendRegistrationOtpSchema }),
   asyncHandler(async (req, res) => {
-    const { name, email, mobile, channel } = req.body;
+    const { name, email, mobile, channel, action } = req.body;
     const normalizedMobile = normalizeMobileNumber(mobile);
     if (!normalizedMobile) {
       throw new AppError('Enter a valid mobile number', 400, 'INVALID_MOBILE');
@@ -274,11 +356,51 @@ router.post(
 
     await ensureIdentityAvailable(email, mobile, normalizedMobile);
 
+    await RegistrationOtp.deleteMany({ expiresAt: { $lte: new Date() } });
+
     const existingPending = await RegistrationOtp.findOne({
       email,
       normalizedMobile,
       verifiedAt: { $exists: false },
     }).sort({ createdAt: -1 });
+
+    // Never auto-send a duplicate OTP on accidental retries/back-and-forth while an OTP is still active;
+    // only generate & dispatch a fresh code when switching channels or clicking Resend OTP (action === 'resend').
+    if (
+      existingPending &&
+      existingPending.expiresAt > new Date() &&
+      existingPending.channel === channel &&
+      action !== 'resend'
+    ) {
+      const remainingSeconds = Math.max(
+        1,
+        Math.ceil((existingPending.expiresAt.getTime() - Date.now()) / 1000)
+      );
+      const remainingCooldownSeconds = Math.max(
+        0,
+        Math.ceil(
+          (OTP_RESEND_COOLDOWN_MS - (Date.now() - existingPending.lastSentAt.getTime())) / 1000
+        )
+      );
+      const maskedTarget =
+        channel === 'email' ? maskEmailAddress(email) : maskMobileNumber(normalizedMobile);
+
+      return sendSuccess(
+        res,
+        {
+          verificationId: String(existingPending._id),
+          channel: existingPending.channel,
+          maskedTarget,
+          expiresInSeconds: remainingSeconds,
+          resendCooldownSeconds: remainingCooldownSeconds,
+          alreadySent: true,
+          deliveryStatus: existingPending.deliveryStatus,
+          channels: getChannelCapabilities(),
+        },
+        `Your OTP is still active for ${maskedTarget}. Click Resend OTP only if you need a new code.`,
+        200
+      );
+    }
 
     if (existingPending) {
       const msSinceLast = Date.now() - existingPending.lastSentAt.getTime();
@@ -299,13 +421,29 @@ router.post(
       }
     }
 
-    const otp = crypto.randomInt(100000, 1000000).toString();
-    const expiryMinutes = Math.max(3, env.otpExpiryMinutes || 10);
-    const expiresAt = new Date(Date.now() + expiryMinutes * 60 * 1000);
+    const expiryMinutes = Math.max(1, env.otpExpiryMinutes || 5);
+    const expiryMs = expiryMinutes * 60 * 1000;
+    const { otp, updatedDigests } = generateUniqueSixDigitOtp(
+      email,
+      normalizedMobile,
+      existingPending?.previousOtpDigests ?? [],
+      expiryMs
+    );
+    const expiresAt = new Date(Date.now() + expiryMs);
+    const otpSalt = crypto.randomBytes(16).toString('hex');
+    const otpHash = computeSaltedOtpHash(otp, otpSalt, email);
+
+    const suppressLiveOtpDispatch =
+      env.isTest ||
+      (!env.isProd &&
+        process.env.E2E_HIGH_RATE_LIMIT === 'true' &&
+        /@storyart\.gallery$/i.test(email));
 
     let deliveryResult: { status: 'sent' | 'skipped' | 'failed'; reason?: string };
 
-    if (channel === 'email') {
+    if (suppressLiveOtpDispatch) {
+      deliveryResult = { status: 'skipped', reason: 'Suppressed live dispatch in automated test mode' };
+    } else if (channel === 'email') {
       if (env.isProd && !integrationStatus.emailConfigured) {
         throw new AppError(
           'Email verification service is pending server configuration (set SMTP or Resend credentials).',
@@ -373,7 +511,9 @@ router.post(
       mobile,
       normalizedMobile,
       channel,
-      otpHash: hashToken(otp),
+      otpHash,
+      otpSalt,
+      previousOtpDigests: updatedDigests,
       attempts: 0,
       resendCount: (existingPending?.resendCount ?? -1) + 1,
       lastSentAt: new Date(),
@@ -421,8 +561,9 @@ router.post(
     });
 
     if (!record) {
+      await RegistrationOtp.deleteMany({ expiresAt: { $lte: new Date() } });
       throw new AppError(
-        'Verification session not found or already verified. Please request a new OTP.',
+        'Verification session not found or expired. Please request a new OTP.',
         400,
         'OTP_SESSION_NOT_FOUND'
       );
@@ -442,7 +583,12 @@ router.post(
       );
     }
 
-    if (!timingSafeHashMatch(otp, record.otpHash)) {
+    const candidateOtpHash = record.otpSalt
+      ? computeSaltedOtpHash(otp, record.otpSalt, record.email)
+      : '';
+    const otpMatches = Boolean(record.otpHash && timingSafeHexEqual(candidateOtpHash, record.otpHash));
+
+    if (!otpMatches) {
       record.attempts += 1;
       const remaining = Math.max(0, MAX_OTP_ATTEMPTS - record.attempts);
       if (remaining === 0) {
@@ -466,6 +612,8 @@ router.post(
 
     record.verifiedAt = new Date();
     record.otpHash = undefined;
+    record.otpSalt = undefined;
+    record.previousOtpDigests = [];
     record.completionTokenHash = hashToken(completionToken);
     record.completionExpiresAt = completionExpiresAt;
     record.expiresAt = completionExpiresAt;

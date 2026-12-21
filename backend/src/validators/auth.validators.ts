@@ -18,6 +18,7 @@ export const checkRegistrationSchema = z.object({
 
 export const sendRegistrationOtpSchema = checkRegistrationSchema.extend({
   channel: z.enum(['email', 'mobile']),
+  action: z.enum(['send', 'resend']).default('send'),
 });
 
 export const verifyRegistrationOtpSchema = z.object({

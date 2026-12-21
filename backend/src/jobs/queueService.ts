@@ -1,5 +1,6 @@
 import { Queue, Worker } from 'bullmq';
 import { getRedisClient, initRedis, isRedisAvailable } from '../config/redis';
+import { RegistrationOtp } from '../models/RegistrationOtp';
 import { processAuctionLifecycle } from '../services/auctionService';
 import { releaseExpiredOrderReservations } from '../services/orderLifecycleService';
 import { env } from '../config/env';
@@ -12,6 +13,7 @@ export const runScheduledMaintenanceTick = async (): Promise<void> => {
   try {
     await processAuctionLifecycle();
     await releaseExpiredOrderReservations();
+    await RegistrationOtp.deleteMany({ expiresAt: { $lte: new Date() } });
   } catch (err) {
     if (!env.isTest) {
       console.error('[Jobs] Maintenance tick error:', err);

@@ -1370,4 +1370,151 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
 
     await request(app).delete('/api/v1/cart').set('Authorization', `Bearer ${custToken}`);
   });
+
+  it('13. Stores OTPs only as salted HMAC hashes, enforces unique OTP on resend, and purges expired/used OTPs from DB', async () => {
+    const crypto = await import('crypto');
+    const { RegistrationOtp } = await import('../src/models/RegistrationOtp');
+    const { runScheduledMaintenanceTick } = await import('../src/jobs/queueService');
+
+    const otpEmail = 'otp.security@storyart.gallery';
+    const otpMobile = '+91 98333 44556';
+
+    // 1. Send initial OTP -> verify 5-min default validity & salted HMAC storage
+    const res1 = await request(app).post('/api/v1/auth/register/send-otp').send({
+      name: 'OTP Security Test',
+      email: otpEmail,
+      mobile: otpMobile,
+      channel: 'email',
+    });
+    expect(res1.status).toBe(200);
+    expect(res1.body.data.expiresInSeconds).toBe(300);
+    const otp1 = res1.body.data.devOtpPreview as string;
+    const id1 = res1.body.data.verificationId as string;
+
+    const dbDoc1 = await RegistrationOtp.findById(id1).lean();
+    expect(dbDoc1).toBeTruthy();
+    expect(dbDoc1!.otpSalt).toBeTruthy();
+    expect(dbDoc1!.otpHash).toMatch(/^[a-f0-9]{64}$/);
+    const unsaltedSha256 = crypto.createHash('sha256').update(otp1).digest('hex');
+    expect(dbDoc1!.otpHash).not.toBe(otp1);
+    expect(dbDoc1!.otpHash).not.toBe(unsaltedSha256);
+
+    // 2. Repeating send without explicit Resend action returns active session without dispatching a duplicate OTP
+    const duplicateSend = await request(app).post('/api/v1/auth/register/send-otp').send({
+      name: 'OTP Security Test',
+      email: otpEmail,
+      mobile: otpMobile,
+      channel: 'email',
+      action: 'send',
+    });
+    expect(duplicateSend.status).toBe(200);
+    expect(duplicateSend.body.data.alreadySent).toBe(true);
+    expect(duplicateSend.body.data.verificationId).toBe(id1);
+    expect(duplicateSend.body.data.devOtpPreview).toBeUndefined();
+
+    // 3. Simulate past cooldown on active session & explicitly click Resend -> OTP must always be unique
+    await RegistrationOtp.updateOne(
+      { _id: id1 },
+      { $set: { lastSentAt: new Date(Date.now() - 60_000) } }
+    );
+    const res2 = await request(app).post('/api/v1/auth/register/send-otp').send({
+      name: 'OTP Security Test',
+      email: otpEmail,
+      mobile: otpMobile,
+      channel: 'email',
+      action: 'resend',
+    });
+    expect(res2.status).toBe(200);
+    const otp2 = res2.body.data.devOtpPreview as string;
+    const id2 = res2.body.data.verificationId as string;
+    expect(otp2).not.toBe(otp1);
+    expect(await RegistrationOtp.findById(id1)).toBeNull();
+
+    // 3. Wrong OTP fails 5 times & purges DB record on 5th wrong attempt
+    const wrongOtp = otp2 === '000000' ? '111111' : '000000';
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      const failAttempt = await request(app).post('/api/v1/auth/register/verify-otp').send({
+        verificationId: id2,
+        otp: wrongOtp,
+      });
+      expect(failAttempt.status).toBe(400);
+      expect(failAttempt.body.code).toBe('INVALID_OTP');
+    }
+    const fifthFail = await request(app).post('/api/v1/auth/register/verify-otp').send({
+      verificationId: id2,
+      otp: wrongOtp,
+    });
+    expect(fifthFail.status).toBe(429);
+    expect(fifthFail.body.code).toBe('OTP_MAX_ATTEMPTS');
+    expect(await RegistrationOtp.findById(id2)).toBeNull();
+
+    // 4. Send fresh OTP after failure -> never repeats otp1 or otp2; verify expiry deletion
+    const res3 = await request(app).post('/api/v1/auth/register/send-otp').send({
+      name: 'OTP Security Test',
+      email: otpEmail,
+      mobile: otpMobile,
+      channel: 'email',
+    });
+    expect(res3.status).toBe(200);
+    const otp3 = res3.body.data.devOtpPreview as string;
+    const id3 = res3.body.data.verificationId as string;
+    expect(otp3).not.toBe(otp1);
+    expect(otp3).not.toBe(otp2);
+
+    // Expire id3 cleanly & verify verify-otp deletes it
+    await RegistrationOtp.updateOne({ _id: id3 }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    const expiredRes = await request(app).post('/api/v1/auth/register/verify-otp').send({
+      verificationId: id3,
+      otp: otp3,
+    });
+    expect(expiredRes.status).toBe(400);
+    expect(expiredRes.body.code).toBe('OTP_EXPIRED');
+    expect(await RegistrationOtp.findById(id3)).toBeNull();
+
+    // 5. Maintenance sweep removes any stale expired docs cleanly
+    const res4 = await request(app).post('/api/v1/auth/register/send-otp').send({
+      name: 'OTP Security Test',
+      email: otpEmail,
+      mobile: otpMobile,
+      channel: 'email',
+    });
+    expect(res4.status).toBe(200);
+    const otp4 = res4.body.data.devOtpPreview as string;
+    const id4 = res4.body.data.verificationId as string;
+    await RegistrationOtp.updateOne({ _id: id4 }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    await runScheduledMaintenanceTick();
+    expect(await RegistrationOtp.findById(id4)).toBeNull();
+
+    // 6. Valid OTP authentication wipes otpHash/otpSalt & completion removes DB document
+    const res5 = await request(app).post('/api/v1/auth/register/send-otp').send({
+      name: 'OTP Security Test',
+      email: otpEmail,
+      mobile: otpMobile,
+      channel: 'email',
+    });
+    expect(res5.status).toBe(200);
+    const otp5 = res5.body.data.devOtpPreview as string;
+    const id5 = res5.body.data.verificationId as string;
+    expect([otp1, otp2, otp3, otp4]).not.toContain(otp5);
+
+    const verifyOk = await request(app).post('/api/v1/auth/register/verify-otp').send({
+      verificationId: id5,
+      otp: otp5,
+    });
+    expect(verifyOk.status).toBe(200);
+
+    const postVerifyDoc = await RegistrationOtp.findById(id5).lean();
+    expect(postVerifyDoc).toBeTruthy();
+    expect(postVerifyDoc!.otpHash).toBeUndefined();
+    expect(postVerifyDoc!.otpSalt).toBeUndefined();
+
+    const completeOk = await request(app).post('/api/v1/auth/register/complete').send({
+      verificationId: id5,
+      completionToken: verifyOk.body.data.completionToken,
+      password: 'SecurePassword!2026',
+      confirmPassword: 'SecurePassword!2026',
+    });
+    expect(completeOk.status).toBe(201);
+    expect(await RegistrationOtp.findById(id5)).toBeNull();
+  });
 });

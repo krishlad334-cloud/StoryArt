@@ -78,6 +78,7 @@ function RegisterFlow() {
   const [error, setError] = useState('');
 
   const digitRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const sendingOtpRef = useRef(false);
   const setUser = useStoryArtStore((s) => s.setUser);
   const mergeGuestCart = useStoryArtStore((s) => s.mergeGuestCart);
   const pushToast = useStoryArtStore((s) => s.pushToast);
@@ -145,7 +146,12 @@ function RegisterFlow() {
     }
   };
 
-  const handleSendOtp = async (chosenChannel: OtpChannel = channel) => {
+  const handleSendOtp = async (
+    chosenChannel: OtpChannel = channel,
+    action: 'send' | 'resend' = 'send'
+  ) => {
+    if (sendingOtpRef.current) return;
+    sendingOtpRef.current = true;
     setLoading(true);
     setError('');
     try {
@@ -154,6 +160,8 @@ function RegisterFlow() {
         channel: OtpChannel;
         maskedTarget: string;
         expiresInSeconds: number;
+        resendCooldownSeconds?: number;
+        alreadySent?: boolean;
         deliveryStatus: 'sent' | 'pending_provider';
         channels?: ChannelStatus;
         devOtpPreview?: string;
@@ -164,6 +172,7 @@ function RegisterFlow() {
           email: email.trim().toLowerCase(),
           mobile: mobile.trim(),
           channel: chosenChannel,
+          action,
         }),
       });
 
@@ -171,21 +180,31 @@ function RegisterFlow() {
       setVerificationId(res.data.verificationId);
       setMaskedTarget(res.data.maskedTarget);
       if (res.data.channels) setChannels(res.data.channels);
-      setDevOtpPreview(res.data.devOtpPreview || '');
-      setOtpDigits(['', '', '', '', '', '']);
       setExpiresCountdown(res.data.expiresInSeconds);
-      setResendCooldown(30);
       setStep('verify');
 
-      pushToast({
-        title: `Verification OTP sent to ${res.data.maskedTarget}`,
-        variant: 'success',
-      });
+      if (res.data.alreadySent) {
+        setResendCooldown(res.data.resendCooldownSeconds ?? 0);
+        pushToast({
+          title: `OTP already sent to ${res.data.maskedTarget}`,
+          description: 'Enter your current code or click Resend OTP if you want a new one.',
+          variant: 'default',
+        });
+      } else {
+        setDevOtpPreview(res.data.devOtpPreview || '');
+        setOtpDigits(['', '', '', '', '', '']);
+        setResendCooldown(30);
+        pushToast({
+          title: `Verification OTP sent to ${res.data.maskedTarget}`,
+          variant: 'success',
+        });
+      }
 
       setTimeout(() => digitRefs.current[0]?.focus(), 80);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send verification OTP');
     } finally {
+      sendingOtpRef.current = false;
       setLoading(false);
     }
   };
@@ -598,7 +617,7 @@ function RegisterFlow() {
               <Button
                 type="button"
                 disabled={loading}
-                onClick={() => void handleSendOtp(channel)}
+                onClick={() => void handleSendOtp(channel, 'send')}
                 className="flex-1 whitespace-nowrap px-3 sm:px-6"
               >
                 {loading ? 'Sending OTP...' : 'Send OTP'}
@@ -688,7 +707,7 @@ function RegisterFlow() {
               <button
                 type="button"
                 disabled={loading || resendCooldown > 0}
-                onClick={() => void handleSendOtp(channel)}
+                onClick={() => void handleSendOtp(channel, 'resend')}
                 className="inline-flex items-center gap-1 font-semibold text-brown disabled:text-brown-soft"
               >
                 <RefreshCw className="h-3.5 w-3.5" />

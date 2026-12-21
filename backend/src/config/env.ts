@@ -8,7 +8,9 @@ const candidateEnvPaths = [
   path.resolve(__dirname, '../../.env'),
 ];
 const envPath = candidateEnvPaths.find((p) => fs.existsSync(p));
-dotenv.config(envPath ? { path: envPath } : undefined);
+if (process.env.NODE_ENV !== 'test' && envPath) {
+  dotenv.config({ path: envPath });
+}
 
 const stripTrailingSlash = (url: string): string => url.trim().replace(/\/+$/, '');
 
@@ -102,7 +104,7 @@ export const env = {
   smsWebhookUrl: process.env.SMS_WEBHOOK_URL || '',
   smsWebhookSecret: process.env.SMS_WEBHOOK_SECRET || '',
 
-  otpExpiryMinutes: Number(process.env.OTP_EXPIRY_MINUTES || 10),
+  otpExpiryMinutes: Number(process.env.OTP_EXPIRY_MINUTES || 5),
 
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS || 10),
   reservationTimeoutMinutes: Number(process.env.RESERVATION_TIMEOUT_MINUTES || 20),

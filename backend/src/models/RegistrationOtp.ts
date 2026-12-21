@@ -9,6 +9,8 @@ export interface IRegistrationOtp extends Document {
   normalizedMobile: string;
   channel: OtpDeliveryChannel;
   otpHash?: string;
+  otpSalt?: string;
+  previousOtpDigests: string[];
   attempts: number;
   resendCount: number;
   lastSentAt: Date;
@@ -29,6 +31,8 @@ const registrationOtpSchema = new Schema<IRegistrationOtp>(
     normalizedMobile: { type: String, required: true, trim: true, index: true },
     channel: { type: String, enum: ['email', 'mobile'], required: true },
     otpHash: { type: String },
+    otpSalt: { type: String },
+    previousOtpDigests: { type: [String], default: [] },
     attempts: { type: Number, default: 0, min: 0 },
     resendCount: { type: Number, default: 0, min: 0 },
     lastSentAt: { type: Date, default: Date.now },
