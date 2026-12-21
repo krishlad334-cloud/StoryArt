@@ -32,11 +32,10 @@ const inferredAppUrl = stripTrailingSlash(
     process.env.RENDER_EXTERNAL_URL ||
     (isProduction ? 'https://storyart-backend.onrender.com' : 'http://localhost:5000')
 );
+const isRenderRuntime =
+  process.env.RENDER === 'true' || Boolean(process.env.RENDER_EXTERNAL_URL);
 const isHostedHttps =
-  isProduction ||
-  process.env.RENDER === 'true' ||
-  Boolean(process.env.RENDER_EXTERNAL_URL) ||
-  inferredAppUrl.startsWith('https://');
+  isProduction || isRenderRuntime || inferredAppUrl.startsWith('https://');
 const frontendUrl = stripTrailingSlash(
   process.env.FRONTEND_URL ||
     (isHostedHttps ? 'https://storyart-beta.vercel.app' : 'http://localhost:3000')
@@ -105,6 +104,12 @@ export const env = {
   smtpPort: Number(process.env.SMTP_PORT || 587),
   smtpUser: cleanedSmtpUser,
   smtpPass: cleanEnvValue(process.env.SMTP_PASS),
+  smtpRelaySecret: cleanEnvValue(process.env.SMTP_RELAY_SECRET),
+  smtpTransportUrl:
+    cleanEnvValue(process.env.SMTP_TRANSPORT_URL) ||
+    (isRenderRuntime && /^https:\/\//i.test(frontendUrl)
+      ? `${frontendUrl}/api/smtp-transport`
+      : ''),
   emailFrom:
     cleanEnvValue(process.env.EMAIL_FROM) ||
     (cleanedSmtpUser
@@ -146,6 +151,7 @@ export const integrationStatus = {
   emailConfigured: Boolean(
     (env.emailProvider === 'brevo' && env.brevoApiKey) ||
       (env.emailProvider === 'resend' && env.resendApiKey) ||
+      Boolean(env.smtpTransportUrl && (env.smtpRelaySecret || env.smtpPass)) ||
       Boolean(env.emailWebhookUrl) ||
       Boolean(env.brevoApiKey) ||
       Boolean(env.resendApiKey) ||

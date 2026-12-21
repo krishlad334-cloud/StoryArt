@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import nodemailer, { Transporter } from 'nodemailer';
 import { env, integrationStatus } from '../config/env';
 
@@ -235,6 +236,58 @@ const dispatchViaSmtp = async (
   return { status: 'sent' };
 };
 
+const dispatchViaSmtpTransport = async (
+  payload: EmailPayload
+): Promise<{ status: 'sent' }> => {
+  const signingKey = env.smtpRelaySecret || env.smtpPass;
+  if (!signingKey) {
+    throw new Error('SMTP_PASS is required for SMTP transport signing');
+  }
+  const ts = String(Date.now());
+  const rawBody = JSON.stringify({
+    to: payload.to,
+    subject: payload.subject,
+    html: payload.html,
+    text: payload.text,
+    attachments: payload.attachments?.map((attachment) => ({
+      filename: attachment.filename,
+      content: attachment.content.toString('base64'),
+      contentType: attachment.contentType,
+      ...(attachment.cid ? { cid: attachment.cid } : {}),
+    })),
+  });
+  const sig = crypto
+    .createHmac('sha256', signingKey)
+    .update(`${ts}.${rawBody}`)
+    .digest('hex');
+
+  const response = await fetch(env.smtpTransportUrl, {
+    method: 'POST',
+    signal: AbortSignal.timeout(22_000),
+    headers: {
+      'Content-Type': 'application/json',
+      'x-storyart-ts': ts,
+      'x-storyart-sig': sig,
+    },
+    body: rawBody,
+  });
+
+  const text = await response.text();
+  let parsed: { success?: boolean; message?: string; code?: string } | null = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text) as { success?: boolean; message?: string; code?: string };
+    } catch {
+      // Ignore non-JSON error text
+    }
+  }
+
+  if (!response.ok || parsed?.success === false) {
+    throw new Error(parsed?.message || `SMTP transport error ${response.status}`);
+  }
+  return { status: 'sent' };
+};
+
 export const sendEmail = async (
   payload: EmailPayload
 ): Promise<{ status: 'sent' | 'skipped' | 'failed'; reason?: string }> => {
@@ -255,6 +308,9 @@ export const sendEmail = async (
     }
 
     if (env.emailProvider === 'smtp') {
+      if (env.smtpTransportUrl && (env.smtpRelaySecret || env.smtpPass)) {
+        return await dispatchViaSmtpTransport(payload);
+      }
       if (env.isHostedHttps && env.emailWebhookUrl) {
         return await dispatchViaWebhook(payload);
       }
@@ -269,6 +325,10 @@ export const sendEmail = async (
 
     if (env.emailProvider === 'resend' && env.resendApiKey) {
       return await dispatchViaResendApi(payload);
+    }
+
+    if (env.smtpTransportUrl && (env.smtpRelaySecret || env.smtpPass)) {
+      return await dispatchViaSmtpTransport(payload);
     }
 
     if (env.emailWebhookUrl) {
@@ -294,6 +354,14 @@ export const sendEmail = async (
       msg
     );
     if (isSmtpNetworkBlock) {
+      if (env.smtpTransportUrl && (env.smtpRelaySecret || env.smtpPass)) {
+        try {
+          return await dispatchViaSmtpTransport(payload);
+        } catch (relayErr) {
+          const relayMsg = relayErr instanceof Error ? relayErr.message : 'SMTP transport failed';
+          return { status: 'failed', reason: relayMsg };
+        }
+      }
       if (env.emailWebhookUrl) {
         try {
           return await dispatchViaWebhook(payload);
@@ -302,14 +370,11 @@ export const sendEmail = async (
           return { status: 'failed', reason: wMsg };
         }
       }
-      const detailedReason = env.isHostedHttps
-        ? `SMTP port ${env.smtpPort} timed out (${msg}). Render Free Tier blocks outbound SMTP ports 465 & 587 — add EMAIL_WEBHOOK_URL (Gmail Apps Script over HTTPS 443) or use a Paid Render instance.`
-        : msg;
       console.error(
         `[Email] SMTP connection failed (host=${env.smtpHost}, port=${env.smtpPort}):`,
-        detailedReason
+        msg
       );
-      return { status: 'failed', reason: detailedReason };
+      return { status: 'failed', reason: msg };
     }
     console.error('[Email] Delivery error:', err);
     return { status: 'failed', reason: msg };

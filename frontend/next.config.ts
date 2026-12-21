@@ -2,6 +2,7 @@ import type { NextConfig } from 'next';
 import path from 'path';
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ['nodemailer'],
   distDir:
     process.env.NODE_ENV === 'development'
       ? 'next-dev'
