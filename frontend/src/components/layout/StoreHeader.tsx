@@ -68,7 +68,7 @@ export function StoreHeader() {
           </div>
 
           {/* Center: Clean Editorial Nav Links */}
-          <nav className="hidden items-center gap-4 lg:flex xl:gap-7 2xl:gap-8" aria-label="Main navigation">
+          <nav className="hidden items-center gap-4 lg:flex xl:gap-6 2xl:gap-8" aria-label="Main navigation">
             {NAV_LINKS.map((link) => {
               const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
               return (

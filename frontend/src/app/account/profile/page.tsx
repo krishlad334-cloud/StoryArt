@@ -115,9 +115,23 @@ export default function AccountProfilePage() {
           onSubmit={handleSaveProfile}
           className="min-w-0 space-y-4 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6"
         >
-          <h1 className="flex items-center gap-2 font-serif text-xl font-medium text-brown sm:text-2xl">
-            <UserIcon className="h-5 w-5 shrink-0 text-terracotta" /> Profile Details
-          </h1>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="flex items-center gap-2 font-serif text-xl font-medium text-brown sm:text-2xl">
+              <UserIcon className="h-5 w-5 shrink-0 text-terracotta" /> Profile Details
+            </h1>
+            <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold uppercase tracking-wider">
+              {user?.emailVerified && (
+                <span className="rounded-[2px] border border-sage/50 bg-sage/20 px-2 py-0.5 text-brown-deep">
+                  Email Verified
+                </span>
+              )}
+              {user?.mobileVerified && (
+                <span className="rounded-[2px] border border-sage/50 bg-sage/20 px-2 py-0.5 text-brown-deep">
+                  Mobile Verified
+                </span>
+              )}
+            </div>
+          </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-brown">Full Name</label>
             <Input required value={name} onChange={(e) => setName(e.target.value)} />

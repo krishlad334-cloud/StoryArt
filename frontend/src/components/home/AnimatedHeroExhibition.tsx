@@ -211,7 +211,7 @@ export function AnimatedHeroExhibition({
         </div>
 
         {/* Minimalist Live Slide Artwork Attribution */}
-        <div className="flex flex-wrap items-end justify-end gap-4 pt-6">
+        <div className="flex flex-wrap items-end justify-end gap-4 pr-14 pt-6 sm:pr-16">
           <div className="text-right">
             <AnimatePresence mode="wait">
               <motion.div

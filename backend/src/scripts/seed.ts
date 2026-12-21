@@ -17,6 +17,7 @@ import { Review } from '../models/Review';
 import { Setting } from '../models/Setting';
 import { User } from '../models/User';
 import { savePrivateDigitalFile } from '../services/digitalStorageService';
+import { ensureNormalizedUserMobiles } from '../services/adminBootstrapService';
 
 const createPrintableSvgMaster = (title: string, accentHex: string): Buffer => {
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
@@ -2992,7 +2993,8 @@ export const seedDatabase = async (skipDisconnect = false) => {
     await Setting.findOneAndUpdate({ key: s.key }, { $setOnInsert: s }, { upsert: true });
   }
 
-  // Ensure uploads dir exists
+  // Ensure uploads dir exists & mobile login indices are populated
+  await ensureNormalizedUserMobiles();
   await fs.mkdir(path.resolve(process.cwd(), 'uploads'), { recursive: true });
 
   console.log('[Seed] Completed successfully!');

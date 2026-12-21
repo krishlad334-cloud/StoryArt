@@ -252,10 +252,10 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     page,
   }) => {
     await page.goto('/login');
-    await page.getByPlaceholder('collector@storyart.gallery or admin ID').fill('collector@storyart.gallery');
+    await page.getByLabel(/Email Address, Mobile Number, or Login ID/i).fill('collector@storyart.gallery');
     await page.getByPlaceholder('••••••••').fill('WrongPass!999');
     await page.getByRole('button', { name: 'Sign In' }).click();
-    await expect(page.getByText(/Invalid email or password/i)).toBeVisible();
+    await expect(page.getByText(/Invalid email, mobile number, or password/i)).toBeVisible();
 
     await page.getByPlaceholder('••••••••').fill('Collector!2026');
     await page.getByRole('button', { name: 'Sign In' }).click();
@@ -403,7 +403,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
   }) => {
     await page.goto('/login');
     await page
-      .getByPlaceholder('collector@storyart.gallery or admin ID')
+      .getByLabel(/Email Address, Mobile Number, or Login ID/i)
       .fill(process.env.E2E_ADMIN_LOGIN_ID || 'admin@storyart.gallery');
     await page
       .getByPlaceholder('••••••••')
@@ -563,5 +563,69 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     ).toBeVisible();
     await assertNoOverflow(page);
     await assertVisibleImagesLoaded(page);
+  });
+
+  test('New collector completes multi-step OTP verification, sets password, and signs in with mobile number', async ({
+    page,
+  }) => {
+    const suffix = `${Date.now()}${Math.floor(100 + Math.random() * 899)}`;
+    const uniqueEmail = `patron.${suffix}@storyart.gallery`;
+    const uniqueTenDigits = `98${suffix.slice(-8)}`;
+    const otpPassword = 'PatronPass!2026';
+
+    await page.goto('/register');
+    await expect(page.getByRole('heading', { name: /Create Collector Account/i })).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.getByLabel(/Full Name/i).fill('Aarav Test Patron');
+    await page.getByLabel(/Email Address/i).fill(uniqueEmail);
+    await page.getByLabel(/Mobile Number/i).fill(uniqueTenDigits);
+    await page.getByRole('button', { name: /Continue to Verification/i }).click();
+
+    await expect(page.getByText(/Choose where to receive your 6-digit verification OTP/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Verify via Email Address/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Verify via Mobile Number/i })).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.getByRole('button', { name: /Verify via Email Address/i }).click();
+    const otpResponsePromise = page.waitForResponse(
+      (res) => res.url().includes('/api/v1/auth/register/send-otp') && res.request().method() === 'POST'
+    );
+    await page.getByRole('button', { name: /^Send OTP$/i }).click();
+    const otpResponse = await otpResponsePromise;
+    expect(otpResponse.ok()).toBe(true);
+    const otpPayload = (await otpResponse.json()) as { data: { devOtpPreview?: string } };
+    const code = otpPayload.data.devOtpPreview;
+    expect(code).toMatch(/^\d{6}$/);
+
+    await expect(page.getByText(/Enter the 6-digit OTP sent to/i)).toBeVisible();
+    await assertNoOverflow(page);
+    for (let i = 0; i < 6; i += 1) {
+      await page.getByLabel(`OTP digit ${i + 1}`).fill(code![i]);
+    }
+    await page.getByRole('button', { name: /Verify OTP & Continue/i }).click();
+
+    await expect(page.getByText(/Email Verified/i).first()).toBeVisible();
+    await page.getByLabel(/Create Password/i).fill(otpPassword);
+    await page.getByLabel(/Confirm Password/i).fill(otpPassword);
+    await assertNoOverflow(page);
+    await page.getByRole('button', { name: /Complete Registration/i }).click();
+
+    await page.waitForURL(/\/account\/profile/);
+    await expect(page.getByText(/Email Verified/i).first()).toBeVisible();
+
+    // Sign out and verify logging back in using Mobile Number + Password
+    const logoutPromise = page.waitForResponse(
+      (res) => res.url().includes('/api/v1/auth/logout') && res.request().method() === 'POST'
+    );
+    await page.locator('button:visible', { hasText: 'Sign Out' }).first().click();
+    await logoutPromise;
+    await page.goto('/login');
+
+    await page.getByLabel(/Email Address, Mobile Number, or Login ID/i).fill(uniqueTenDigits);
+    await page.getByLabel(/^Password$/i).fill(otpPassword);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await page.waitForURL(/\/account\/profile/);
+    await assertNoOverflow(page);
   });
 });

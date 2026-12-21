@@ -51,15 +51,119 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(res.body.data.service).toBe('story-art-backend');
   });
 
-  it('Authenticates customer, second customer, super_admin, and product_manager', async () => {
-    const reg = await request(app).post('/api/v1/auth/register').send({
+  it('Enforces mandatory OTP verification during registration and authenticates via Email, Mobile, or Username', async () => {
+    // 1. Direct /auth/register without OTP verification must be rejected
+    const unverifiedAttempt = await request(app).post('/api/v1/auth/register').send({
       name: 'Riya Sharma',
       email: 'riya.test@storyart.gallery',
       mobile: '+91 98100 12345',
       password: 'Password!123',
     });
-    expect(reg.status).toBe(201);
-    customerCookie = reg.headers['set-cookie'] as unknown as string[];
+    expect(unverifiedAttempt.status).toBe(400);
+    expect(unverifiedAttempt.body.code).toBe('OTP_VERIFICATION_REQUIRED');
+
+    // 2. Channels capability & details uniqueness check
+    const channelsRes = await request(app).get('/api/v1/auth/register/channels');
+    expect(channelsRes.status).toBe(200);
+    expect(typeof channelsRes.body.data.emailConfigured).toBe('boolean');
+
+    const checkRes = await request(app).post('/api/v1/auth/register/check').send({
+      name: 'Riya Sharma',
+      email: 'riya.test@storyart.gallery',
+      mobile: '9810012345',
+    });
+    expect(checkRes.status).toBe(200);
+    expect(checkRes.body.data.available).toBe(true);
+
+    // 3. Dispatch Email OTP & verify wrong-OTP protection + valid verification
+    const sendOtpRes = await request(app).post('/api/v1/auth/register/send-otp').send({
+      name: 'Riya Sharma',
+      email: 'riya.test@storyart.gallery',
+      mobile: '+91 98100 12345',
+      channel: 'email',
+    });
+    expect(sendOtpRes.status).toBe(200);
+    const { verificationId, devOtpPreview } = sendOtpRes.body.data;
+    expect(verificationId).toBeTruthy();
+    expect(devOtpPreview).toMatch(/^\d{6}$/);
+
+    const badOtp = devOtpPreview === '000000' ? '111111' : '000000';
+    const wrongVerifyRes = await request(app).post('/api/v1/auth/register/verify-otp').send({
+      verificationId,
+      otp: badOtp,
+    });
+    expect(wrongVerifyRes.status).toBe(400);
+    expect(wrongVerifyRes.body.code).toBe('INVALID_OTP');
+
+    const verifyRes = await request(app).post('/api/v1/auth/register/verify-otp').send({
+      verificationId,
+      otp: devOtpPreview,
+    });
+    expect(verifyRes.status).toBe(200);
+    const { completionToken } = verifyRes.body.data;
+    expect(completionToken).toBeTruthy();
+
+    // 4. Complete password setup & verify single-use token replay fails
+    const completeRes = await request(app).post('/api/v1/auth/register/complete').send({
+      verificationId,
+      completionToken,
+      password: 'Password!123',
+      confirmPassword: 'Password!123',
+    });
+    expect(completeRes.status).toBe(201);
+    expect(completeRes.body.data.user.emailVerified).toBe(true);
+    customerCookie = completeRes.headers['set-cookie'] as unknown as string[];
+
+    const replayRes = await request(app).post('/api/v1/auth/register/complete').send({
+      verificationId,
+      completionToken,
+      password: 'Password!123',
+      confirmPassword: 'Password!123',
+    });
+    expect(replayRes.status).toBe(400);
+
+    // 5. Authenticate via Mobile Number formats (10-digit, 0-prefix, +91 formatted)
+    const login10Digit = await request(app).post('/api/v1/auth/login').send({
+      loginId: '9810012345',
+      password: 'Password!123',
+    });
+    expect(login10Digit.status).toBe(200);
+    expect(login10Digit.body.data.user.email).toBe('riya.test@storyart.gallery');
+
+    const loginFormatted = await request(app).post('/api/v1/auth/login').send({
+      loginId: '+91 98100-12345',
+      password: 'Password!123',
+    });
+    expect(loginFormatted.status).toBe(200);
+
+    // 6. Second account can also verify via Mobile OTP channel and log in
+    const smsOtpRes = await request(app).post('/api/v1/auth/register/send-otp').send({
+      name: 'Kabir Verma',
+      email: 'kabir.sms@storyart.gallery',
+      mobile: '9820199887',
+      channel: 'mobile',
+    });
+    expect(smsOtpRes.status).toBe(200);
+    expect(smsOtpRes.body.data.channel).toBe('mobile');
+    const smsVerifyRes = await request(app).post('/api/v1/auth/register/verify-otp').send({
+      verificationId: smsOtpRes.body.data.verificationId,
+      otp: smsOtpRes.body.data.devOtpPreview,
+    });
+    expect(smsVerifyRes.status).toBe(200);
+    const smsCompleteRes = await request(app).post('/api/v1/auth/register/complete').send({
+      verificationId: smsOtpRes.body.data.verificationId,
+      completionToken: smsVerifyRes.body.data.completionToken,
+      password: 'Password!123',
+      confirmPassword: 'Password!123',
+    });
+    expect(smsCompleteRes.status).toBe(201);
+    expect(smsCompleteRes.body.data.user.mobileVerified).toBe(true);
+
+    const smsMobileLogin = await request(app).post('/api/v1/auth/login').send({
+      loginId: '09820199887',
+      password: 'Password!123',
+    });
+    expect(smsMobileLogin.status).toBe(200);
 
     const meRes = await request(app).get('/api/v1/auth/me').set('Cookie', customerCookie);
     expect(meRes.status).toBe(200);

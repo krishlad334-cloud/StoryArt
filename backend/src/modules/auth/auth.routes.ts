@@ -1,12 +1,16 @@
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
-import { Router } from 'express';
-import { env } from '../../config/env';
+import { Router, Request, Response } from 'express';
+import mongoose from 'mongoose';
+import { env, integrationStatus } from '../../config/env';
 import { authenticate, AuthenticatedRequest } from '../../middlewares/auth';
 import { authRateLimiter } from '../../middlewares/rateLimiter';
 import { validateRequest } from '../../middlewares/validateRequest';
-import { User } from '../../models/User';
+import { RegistrationOtp } from '../../models/RegistrationOtp';
+import { IUser, User } from '../../models/User';
+import { sendEmail, wrapStoryArtEmail } from '../../services/emailService';
 import { dispatchNotification } from '../../services/notificationService';
+import { sendSms } from '../../services/smsService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
@@ -20,15 +24,46 @@ import {
 } from '../../utils/jwt';
 import { getRolePermissions } from '../../utils/permissions';
 import {
+  isPhoneIdentifier,
+  maskEmailAddress,
+  maskMobileNumber,
+  normalizeMobileNumber,
+} from '../../utils/phone';
+import {
   changePasswordSchema,
+  checkRegistrationSchema,
+  completeRegistrationSchema,
   forgotSchema,
   loginSchema,
   registerSchema,
   resetSchema,
+  sendRegistrationOtpSchema,
   updateProfileSchema,
+  verifyRegistrationOtpSchema,
 } from '../../validators/auth.validators';
 
 const router = Router();
+
+const OTP_RESEND_COOLDOWN_MS = 30 * 1000;
+const MAX_OTP_ATTEMPTS = 5;
+const MAX_OTP_RESENDS = 5;
+const COMPLETION_WINDOW_MS = 15 * 60 * 1000;
+
+const escapeHtml = (input: string): string =>
+  input
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const timingSafeHashMatch = (rawCandidate: string, storedHash?: string): boolean => {
+  if (!storedHash) return false;
+  const candidateBuf = Buffer.from(hashToken(rawCandidate), 'hex');
+  const storedBuf = Buffer.from(storedHash, 'hex');
+  if (candidateBuf.length !== storedBuf.length) return false;
+  return crypto.timingSafeEqual(candidateBuf, storedBuf);
+};
 
 export const serializeUser = (user: {
   _id: unknown;
@@ -39,6 +74,7 @@ export const serializeUser = (user: {
   role: string;
   accountStatus: string;
   emailVerified: boolean;
+  mobileVerified?: boolean;
   createdAt: Date;
 }) => ({
   _id: user._id,
@@ -50,72 +86,436 @@ export const serializeUser = (user: {
   permissions: getRolePermissions(user.role),
   accountStatus: user.accountStatus,
   emailVerified: user.emailVerified,
+  mobileVerified: Boolean(user.mobileVerified),
   createdAt: user.createdAt,
 });
+
+const ensureIdentityAvailable = async (email: string, mobile: string, normalizedMobile: string) => {
+  const existing = await User.findOne({
+    $or: [
+      { email },
+      ...(normalizedMobile ? [{ normalizedMobile }] : []),
+      { mobile },
+    ],
+  }).select('email mobile normalizedMobile');
+
+  if (!existing) return;
+
+  if (existing.email === email) {
+    throw new AppError(
+      'An account with this email address already exists. Please sign in instead.',
+      409,
+      'EMAIL_EXISTS'
+    );
+  }
+  throw new AppError(
+    'An account with this mobile number already exists. Please sign in instead.',
+    409,
+    'MOBILE_EXISTS'
+  );
+};
+
+const issueUserSession = async (user: IUser, req: Request, res: Response) => {
+  const familyId = crypto.randomUUID();
+  const accessToken = signAccessToken({ userId: String(user._id), role: user.role });
+  const refreshToken = signRefreshToken({
+    userId: String(user._id),
+    role: user.role,
+    sessionId: familyId,
+  });
+
+  const now = new Date();
+  const entry = {
+    tokenHash: hashToken(refreshToken),
+    familyId,
+    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    createdAt: now,
+  };
+
+  await User.findByIdAndUpdate(user._id, {
+    $set: { lastLoginAt: now },
+    $push: { refreshTokens: { $each: [entry], $slice: -10 } },
+  });
+
+  setAuthCookies(res, accessToken, refreshToken, req);
+  return { accessToken, refreshToken };
+};
+
+const completeVerifiedRegistration = async (
+  params: { verificationId: string; completionToken: string; password: string },
+  req: Request,
+  res: Response
+) => {
+  if (!mongoose.Types.ObjectId.isValid(params.verificationId)) {
+    throw new AppError('Invalid verification session', 400, 'INVALID_VERIFICATION_ID');
+  }
+
+  const record = await RegistrationOtp.findOne({
+    _id: params.verificationId,
+    verifiedAt: { $ne: null },
+    completionExpiresAt: { $gt: new Date() },
+  });
+
+  if (!record || !timingSafeHashMatch(params.completionToken, record.completionTokenHash)) {
+    throw new AppError(
+      'Verification session has expired or is invalid. Please verify OTP again.',
+      400,
+      'VERIFICATION_EXPIRED'
+    );
+  }
+
+  await ensureIdentityAvailable(record.email, record.mobile, record.normalizedMobile);
+
+  const passwordHash = await bcrypt.hash(params.password, env.bcryptRounds);
+
+  // Atomically consume the verified token before creating the user so replays fail
+  const consumed = await RegistrationOtp.findOneAndDelete({
+    _id: record._id,
+    completionTokenHash: record.completionTokenHash,
+  });
+  if (!consumed) {
+    throw new AppError(
+      'Verification token has already been used. Please register again.',
+      409,
+      'VERIFICATION_CONSUMED'
+    );
+  }
+
+  const user = await User.create({
+    name: record.name,
+    email: record.email,
+    mobile: record.mobile,
+    normalizedMobile: record.normalizedMobile,
+    passwordHash,
+    role: 'customer',
+    emailVerified: record.channel === 'email',
+    mobileVerified: record.channel === 'mobile',
+    accountStatus: 'active',
+  });
+
+  const { accessToken, refreshToken } = await issueUserSession(user, req, res);
+
+  await dispatchNotification({
+    userId: user._id,
+    type: 'auth',
+    title: 'Welcome to STORY ART',
+    message:
+      'Your verified collector account is ready. Explore curated canvas works, custom framing, and our Seven Days Live Auction.',
+    link: '/shop',
+    emailTo: user.email,
+    emailSubject: 'Welcome to STORY ART — Every Frame Tells a Story',
+    emailBodyHtml: `<p>Welcome, ${escapeHtml(user.name)}.</p><p>Your Story Art collector account is verified and ready. You can sign in anytime using your email address or mobile number.</p>`,
+    ctaLabel: 'Explore Collections',
+    ctaUrl: `${env.frontendUrl}/shop`,
+  });
+
+  return sendSuccess(
+    res,
+    {
+      user: serializeUser(user),
+      accessToken,
+      refreshToken,
+    },
+    'Account created and verified successfully',
+    201
+  );
+};
+
+router.get(
+  '/register/channels',
+  asyncHandler(async (_req, res) => {
+    return sendSuccess(res, {
+      emailConfigured: integrationStatus.emailConfigured,
+      smsConfigured: integrationStatus.smsConfigured,
+      otpExpiryMinutes: env.otpExpiryMinutes,
+    });
+  })
+);
+
+router.post(
+  '/register/check',
+  authRateLimiter,
+  validateRequest({ body: checkRegistrationSchema }),
+  asyncHandler(async (req, res) => {
+    const { email, mobile } = req.body;
+    const normalizedMobile = normalizeMobileNumber(mobile);
+    if (!normalizedMobile) {
+      throw new AppError('Enter a valid mobile number', 400, 'INVALID_MOBILE');
+    }
+
+    await ensureIdentityAvailable(email, mobile, normalizedMobile);
+
+    return sendSuccess(res, {
+      available: true,
+      maskedEmail: maskEmailAddress(email),
+      maskedMobile: maskMobileNumber(normalizedMobile),
+      channels: {
+        emailConfigured: integrationStatus.emailConfigured,
+        smsConfigured: integrationStatus.smsConfigured,
+      },
+    });
+  })
+);
+
+router.post(
+  '/register/send-otp',
+  authRateLimiter,
+  validateRequest({ body: sendRegistrationOtpSchema }),
+  asyncHandler(async (req, res) => {
+    const { name, email, mobile, channel } = req.body;
+    const normalizedMobile = normalizeMobileNumber(mobile);
+    if (!normalizedMobile) {
+      throw new AppError('Enter a valid mobile number', 400, 'INVALID_MOBILE');
+    }
+
+    await ensureIdentityAvailable(email, mobile, normalizedMobile);
+
+    const existingPending = await RegistrationOtp.findOne({
+      email,
+      normalizedMobile,
+      verifiedAt: { $exists: false },
+    }).sort({ createdAt: -1 });
+
+    if (existingPending) {
+      const msSinceLast = Date.now() - existingPending.lastSentAt.getTime();
+      if (msSinceLast < OTP_RESEND_COOLDOWN_MS) {
+        const waitSec = Math.ceil((OTP_RESEND_COOLDOWN_MS - msSinceLast) / 1000);
+        throw new AppError(
+          `Please wait ${waitSec}s before requesting another OTP code.`,
+          429,
+          'OTP_RESEND_COOLDOWN'
+        );
+      }
+      if (existingPending.resendCount >= MAX_OTP_RESENDS) {
+        throw new AppError(
+          'Maximum OTP requests reached for this session. Please try again shortly.',
+          429,
+          'OTP_MAX_RESENDS'
+        );
+      }
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const expiryMinutes = Math.max(3, env.otpExpiryMinutes || 10);
+    const expiresAt = new Date(Date.now() + expiryMinutes * 60 * 1000);
+
+    let deliveryResult: { status: 'sent' | 'skipped' | 'failed'; reason?: string };
+
+    if (channel === 'email') {
+      if (env.isProd && !integrationStatus.emailConfigured) {
+        throw new AppError(
+          'Email verification service is pending server configuration (set SMTP or Resend credentials).',
+          503,
+          'EMAIL_PROVIDER_UNCONFIGURED'
+        );
+      }
+
+      const html = wrapStoryArtEmail(
+        'Verify Your Story Art Email',
+        `<p>Hello ${escapeHtml(name)},</p>
+         <p>Use the one-time verification code below to continue creating your Story Art collector account:</p>
+         <div style="margin:24px 0;padding:16px 20px;background:#F8F4EC;border:1px solid #E8D8C5;text-align:center;font-size:28px;font-weight:700;letter-spacing:0.35em;color:#183D34;">
+           ${otp}
+         </div>
+         <p>This code expires in ${expiryMinutes} minutes. If you did not request this code, you can safely ignore this email.</p>`
+      );
+
+      deliveryResult = await sendEmail({
+        to: email,
+        subject: `${otp} is your STORY ART verification code`,
+        html,
+        text: `Your STORY ART verification code is ${otp}. Valid for ${expiryMinutes} minutes.`,
+      });
+    } else {
+      if (env.isProd && !integrationStatus.smsConfigured) {
+        throw new AppError(
+          'SMS OTP gateway is pending server configuration. Please verify using your Email address or configure Twilio/Fast2SMS keys.',
+          503,
+          'SMS_PROVIDER_UNCONFIGURED'
+        );
+      }
+
+      deliveryResult = await sendSms({
+        to: normalizedMobile,
+        body: `Your STORY ART verification OTP is ${otp}. Valid for ${expiryMinutes} minutes. Never share this code with anyone.`,
+      });
+    }
+
+    if (deliveryResult.status === 'failed') {
+      throw new AppError(
+        `Could not deliver verification OTP via ${channel}: ${deliveryResult.reason || 'delivery failed'}`,
+        502,
+        'OTP_DELIVERY_FAILED'
+      );
+    }
+
+    const deliveryStatus =
+      deliveryResult.status === 'sent' ? 'sent' : 'pending_provider';
+
+    if (!env.isProd && deliveryStatus === 'pending_provider' && !env.isTest) {
+      console.info(
+        `[OTP:LocalPreview] ${channel.toUpperCase()} OTP for ${channel === 'email' ? email : normalizedMobile}: ${otp}`
+      );
+    }
+
+    await RegistrationOtp.deleteMany({
+      $or: [{ email }, { normalizedMobile }],
+      verifiedAt: { $exists: false },
+    });
+
+    const record = await RegistrationOtp.create({
+      name,
+      email,
+      mobile,
+      normalizedMobile,
+      channel,
+      otpHash: hashToken(otp),
+      attempts: 0,
+      resendCount: (existingPending?.resendCount ?? -1) + 1,
+      lastSentAt: new Date(),
+      expiresAt,
+      deliveryStatus,
+    });
+
+    const maskedTarget =
+      channel === 'email' ? maskEmailAddress(email) : maskMobileNumber(normalizedMobile);
+
+    return sendSuccess(
+      res,
+      {
+        verificationId: String(record._id),
+        channel,
+        maskedTarget,
+        expiresInSeconds: expiryMinutes * 60,
+        deliveryStatus,
+        channels: {
+          emailConfigured: integrationStatus.emailConfigured,
+          smsConfigured: integrationStatus.smsConfigured,
+        },
+        ...(!env.isProd && deliveryStatus === 'pending_provider'
+          ? { devOtpPreview: otp }
+          : {}),
+      },
+      deliveryStatus === 'sent'
+        ? `Verification OTP sent to ${maskedTarget}`
+        : `Verification OTP generated for ${maskedTarget}`,
+      200
+    );
+  })
+);
+
+router.post(
+  '/register/verify-otp',
+  authRateLimiter,
+  validateRequest({ body: verifyRegistrationOtpSchema }),
+  asyncHandler(async (req, res) => {
+    const { verificationId, otp } = req.body;
+    if (!mongoose.Types.ObjectId.isValid(verificationId)) {
+      throw new AppError('Invalid verification session ID', 400, 'INVALID_VERIFICATION_ID');
+    }
+
+    const record = await RegistrationOtp.findOne({
+      _id: verificationId,
+      verifiedAt: { $exists: false },
+    });
+
+    if (!record) {
+      throw new AppError(
+        'Verification session not found or already verified. Please request a new OTP.',
+        400,
+        'OTP_SESSION_NOT_FOUND'
+      );
+    }
+
+    if (record.expiresAt <= new Date()) {
+      await record.deleteOne();
+      throw new AppError('OTP code has expired. Please request a new code.', 400, 'OTP_EXPIRED');
+    }
+
+    if (record.attempts >= MAX_OTP_ATTEMPTS) {
+      await record.deleteOne();
+      throw new AppError(
+        'Too many incorrect OTP attempts. Please request a fresh verification code.',
+        429,
+        'OTP_MAX_ATTEMPTS'
+      );
+    }
+
+    if (!timingSafeHashMatch(otp, record.otpHash)) {
+      record.attempts += 1;
+      const remaining = Math.max(0, MAX_OTP_ATTEMPTS - record.attempts);
+      if (remaining === 0) {
+        await record.deleteOne();
+        throw new AppError(
+          'Too many incorrect OTP attempts. Please request a fresh code.',
+          429,
+          'OTP_MAX_ATTEMPTS'
+        );
+      }
+      await record.save();
+      throw new AppError(
+        `Incorrect OTP code. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`,
+        400,
+        'INVALID_OTP'
+      );
+    }
+
+    const completionToken = crypto.randomBytes(24).toString('hex');
+    const completionExpiresAt = new Date(Date.now() + COMPLETION_WINDOW_MS);
+
+    record.verifiedAt = new Date();
+    record.otpHash = undefined;
+    record.completionTokenHash = hashToken(completionToken);
+    record.completionExpiresAt = completionExpiresAt;
+    record.expiresAt = completionExpiresAt;
+    await record.save();
+
+    return sendSuccess(
+      res,
+      {
+        verified: true,
+        verificationId: String(record._id),
+        completionToken,
+        channel: record.channel,
+        emailVerified: record.channel === 'email',
+        mobileVerified: record.channel === 'mobile',
+      },
+      'OTP verified successfully. Please set your password.'
+    );
+  })
+);
+
+router.post(
+  '/register/complete',
+  authRateLimiter,
+  validateRequest({ body: completeRegistrationSchema }),
+  asyncHandler(async (req, res) => {
+    const { verificationId, completionToken, password } = req.body;
+    return completeVerifiedRegistration(
+      { verificationId, completionToken, password },
+      req,
+      res
+    );
+  })
+);
 
 router.post(
   '/register',
   authRateLimiter,
   validateRequest({ body: registerSchema }),
   asyncHandler(async (req, res) => {
-    const { name, email, mobile, password } = req.body;
-
-    const existing = await User.findOne({ email });
-    if (existing) {
-      throw new AppError('An account with this email already exists', 409, 'EMAIL_EXISTS');
+    const { verificationId, completionToken, password } = req.body;
+    if (!verificationId || !completionToken) {
+      throw new AppError(
+        'Mandatory email or mobile OTP verification is required before creating an account.',
+        400,
+        'OTP_VERIFICATION_REQUIRED'
+      );
     }
-
-    const passwordHash = await bcrypt.hash(password, env.bcryptRounds);
-    const verificationToken = crypto.randomBytes(24).toString('hex');
-
-    const user = await User.create({
-      name,
-      email,
-      mobile,
-      passwordHash,
-      role: 'customer',
-      emailVerified: false,
-      emailVerificationToken: hashToken(verificationToken),
-      emailVerificationExpires: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    });
-
-    const familyId = crypto.randomUUID();
-    const accessToken = signAccessToken({ userId: String(user._id), role: user.role });
-    const refreshToken = signRefreshToken({ userId: String(user._id), role: user.role, sessionId: familyId });
-
-    user.refreshTokens.push({
-      tokenHash: hashToken(refreshToken),
-      familyId,
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      createdAt: new Date(),
-    });
-    user.lastLoginAt = new Date();
-    await user.save();
-
-    setAuthCookies(res, accessToken, refreshToken, req);
-
-    await dispatchNotification({
-      userId: user._id,
-      type: 'auth',
-      title: 'Welcome to STORY ART',
-      message: 'Your collector account is ready. Explore curated frames, custom framing, and our Seven Days Live Auction.',
-      link: '/shop',
-      emailTo: user.email,
-      emailSubject: 'Welcome to STORY ART — Every Frame Tells a Story',
-      emailBodyHtml: `<p>Welcome, ${user.name}.</p><p>Thank you for joining STORY ART. Verify your email or begin exploring our curated collections.</p>`,
-      ctaLabel: 'Verify Email & Explore',
-      ctaUrl: `${env.frontendUrl}/login?verify=${verificationToken}`,
-    });
-
-    return sendSuccess(
-      res,
-      {
-        user: serializeUser(user),
-        accessToken,
-        refreshToken,
-      },
-      'Account registered successfully',
-      201
+    return completeVerifiedRegistration(
+      { verificationId, completionToken, password },
+      req,
+      res
     );
   })
 );
@@ -125,49 +525,62 @@ router.post(
   authRateLimiter,
   validateRequest({ body: loginSchema }),
   asyncHandler(async (req, res) => {
-    const { loginId, email, password } = req.body;
-    const identifier = String(loginId || email || '').trim().toLowerCase();
-    const user = identifier.includes('@')
-      ? await User.findOne({ email: identifier })
-      : await User.findOne({ username: identifier });
+    const { loginId, email, mobile, password } = req.body;
+    const rawIdentifier = String(loginId || email || mobile || '').trim();
+    const lowered = rawIdentifier.toLowerCase();
+
+    let user: IUser | null = null;
+
+    if (lowered.includes('@')) {
+      user = await User.findOne({ email: lowered });
+    } else if (isPhoneIdentifier(rawIdentifier)) {
+      const normalized = normalizeMobileNumber(rawIdentifier);
+      user = await User.findOne({
+        $or: [
+          ...(normalized ? [{ normalizedMobile: normalized }] : []),
+          { mobile: rawIdentifier },
+        ],
+      });
+    } else {
+      user = await User.findOne({ username: lowered });
+    }
 
     if (!user) {
-      throw new AppError('Invalid email or password', 401, 'INVALID_CREDENTIALS');
+      throw new AppError(
+        'Invalid email, mobile number, or password',
+        401,
+        'INVALID_CREDENTIALS'
+      );
     }
 
     if (user.accountStatus === 'blocked') {
-      throw new AppError('Your account has been suspended. Please contact support.', 403, 'ACCOUNT_BLOCKED');
+      throw new AppError(
+        'Your account has been suspended. Please contact support.',
+        403,
+        'ACCOUNT_BLOCKED'
+      );
     }
 
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
-      throw new AppError('Invalid email or password', 401, 'INVALID_CREDENTIALS');
+      throw new AppError(
+        'Invalid email, mobile number, or password',
+        401,
+        'INVALID_CREDENTIALS'
+      );
     }
 
-    const familyId = crypto.randomUUID();
-    const accessToken = signAccessToken({ userId: String(user._id), role: user.role });
-    const refreshToken = signRefreshToken({ userId: String(user._id), role: user.role, sessionId: familyId });
+    const { accessToken, refreshToken } = await issueUserSession(user, req, res);
 
-    const now = new Date();
-    const newEntry = {
-      tokenHash: hashToken(refreshToken),
-      familyId,
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      createdAt: now,
-    };
-
-    await User.findByIdAndUpdate(user._id, {
-      $set: { lastLoginAt: now },
-      $push: { refreshTokens: { $each: [newEntry], $slice: -10 } },
-    });
-
-    setAuthCookies(res, accessToken, refreshToken, req);
-
-    return sendSuccess(res, {
-      user: serializeUser(user),
-      accessToken,
-      refreshToken,
-    }, 'Signed in successfully');
+    return sendSuccess(
+      res,
+      {
+        user: serializeUser(user),
+        accessToken,
+        refreshToken,
+      },
+      'Signed in successfully'
+    );
   })
 );
 
@@ -203,7 +616,6 @@ router.post(
     );
 
     if (tokenIdx === -1) {
-      // Possible token reuse: revoke that family
       if (decoded.sessionId) {
         user.refreshTokens = user.refreshTokens.filter((t) => t.familyId !== decoded.sessionId);
         await user.save();
@@ -216,7 +628,11 @@ router.post(
     user.refreshTokens.splice(tokenIdx, 1);
 
     const newAccessToken = signAccessToken({ userId: String(user._id), role: user.role });
-    const newRefreshToken = signRefreshToken({ userId: String(user._id), role: user.role, sessionId: familyId });
+    const newRefreshToken = signRefreshToken({
+      userId: String(user._id),
+      role: user.role,
+      sessionId: familyId,
+    });
 
     user.refreshTokens.push({
       tokenHash: hashToken(newRefreshToken),
@@ -228,11 +644,15 @@ router.post(
 
     setAuthCookies(res, newAccessToken, newRefreshToken, req);
 
-    return sendSuccess(res, {
-      user: serializeUser(user),
-      accessToken: newAccessToken,
-      refreshToken: newRefreshToken,
-    }, 'Token refreshed');
+    return sendSuccess(
+      res,
+      {
+        user: serializeUser(user),
+        accessToken: newAccessToken,
+        refreshToken: newRefreshToken,
+      },
+      'Token refreshed'
+    );
   })
 );
 
@@ -277,7 +697,7 @@ router.post(
         message: 'A password reset link has been sent to your email address.',
         emailTo: user.email,
         emailSubject: 'Reset Your STORY ART Password',
-        emailBodyHtml: `<p>Hi ${user.name},</p><p>Use the button below to reset your password within 1 hour.</p>`,
+        emailBodyHtml: `<p>Hi ${escapeHtml(user.name)},</p><p>Use the button below to reset your password within 1 hour.</p>`,
         ctaLabel: 'Reset Password',
         ctaUrl: `${env.frontendUrl}/reset-password?token=${rawToken}`,
       });
@@ -362,7 +782,28 @@ router.patch(
     if (!user) throw new AppError('User not found', 404, 'USER_NOT_FOUND');
 
     if (req.body.name) user.name = req.body.name;
-    if (req.body.mobile) user.mobile = req.body.mobile;
+    if (req.body.mobile) {
+      const normalized = normalizeMobileNumber(req.body.mobile);
+      const conflict = await User.findOne({
+        _id: { $ne: user._id },
+        $or: [
+          ...(normalized ? [{ normalizedMobile: normalized }] : []),
+          { mobile: req.body.mobile },
+        ],
+      }).select('_id');
+      if (conflict) {
+        throw new AppError(
+          'This mobile number is already registered with another account.',
+          409,
+          'MOBILE_EXISTS'
+        );
+      }
+      if (normalized && normalized !== user.normalizedMobile) {
+        user.mobileVerified = false;
+      }
+      user.mobile = req.body.mobile;
+      user.normalizedMobile = normalized;
+    }
     await user.save();
 
     return sendSuccess(res, { user: serializeUser(user) }, 'Profile updated');

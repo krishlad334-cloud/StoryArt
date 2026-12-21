@@ -92,6 +92,17 @@ export const env = {
   emailFrom: process.env.EMAIL_FROM || 'STORY ART <concierge@storyart.gallery>',
   resendApiKey: process.env.RESEND_API_KEY || '',
 
+  smsProvider: (process.env.SMS_PROVIDER || 'twilio').toLowerCase(),
+  twilioAccountSid: process.env.TWILIO_ACCOUNT_SID || '',
+  twilioAuthToken: process.env.TWILIO_AUTH_TOKEN || '',
+  twilioFromNumber: process.env.TWILIO_FROM_NUMBER || '',
+  fast2smsApiKey: process.env.FAST2SMS_API_KEY || '',
+  fast2smsRoute: process.env.FAST2SMS_ROUTE || 'q',
+  smsWebhookUrl: process.env.SMS_WEBHOOK_URL || '',
+  smsWebhookSecret: process.env.SMS_WEBHOOK_SECRET || '',
+
+  otpExpiryMinutes: Number(process.env.OTP_EXPIRY_MINUTES || 10),
+
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS || 10),
   reservationTimeoutMinutes: Number(process.env.RESERVATION_TIMEOUT_MINUTES || 20),
   taxRatePercent: Number(process.env.TAX_RATE_PERCENT || 12),
@@ -112,6 +123,14 @@ export const integrationStatus = {
   emailConfigured: Boolean(
     (env.emailProvider === 'resend' && env.resendApiKey) ||
       (env.smtpHost && env.smtpUser && env.smtpPass)
+  ),
+  smsConfigured: Boolean(
+    (env.smsProvider === 'twilio' &&
+      env.twilioAccountSid &&
+      env.twilioAuthToken &&
+      env.twilioFromNumber) ||
+      (env.smsProvider === 'fast2sms' && env.fast2smsApiKey) ||
+      (env.smsProvider === 'webhook' && env.smsWebhookUrl)
   ),
   redisConfigured: Boolean(env.redisUrl),
 };

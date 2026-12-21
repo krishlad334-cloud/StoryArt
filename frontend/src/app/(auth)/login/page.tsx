@@ -92,8 +92,8 @@ function LoginForm() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-ivory px-4 py-12">
-      <div className="w-full max-w-md rounded-[4px] border border-border bg-white p-8 shadow-elevated sm:p-10">
+    <div className="flex min-h-screen items-center justify-center bg-ivory px-3.5 py-8 sm:px-4 sm:py-12">
+      <div className="w-full max-w-md rounded-[4px] border border-border bg-white p-5 shadow-elevated sm:p-10">
         <div className="text-center">
           <Link href="/" className="inline-block">
             <StoryArtLogo />
@@ -120,26 +120,32 @@ function LoginForm() {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-brown">Email or Login ID</label>
+            <label htmlFor="login-id" className="mb-1 block text-xs font-medium text-brown">
+              Email Address, Mobile Number, or Login ID
+            </label>
             <Input
+              id="login-id"
               type="text"
               required
               autoComplete="username"
               value={loginId}
               onChange={(e) => setLoginId(e.target.value)}
-              placeholder="collector@storyart.gallery or admin ID"
+              placeholder="name@example.com or +91 98XXXXXXXX"
             />
           </div>
 
           <div>
             <div className="mb-1 flex items-center justify-between text-xs">
-              <label className="font-medium text-brown">Password</label>
+              <label htmlFor="login-password" className="font-medium text-brown">
+                Password
+              </label>
               <Link href="/forgot-password" className="text-brown-muted hover:text-brown">
                 Forgot password?
               </Link>
             </div>
             <div className="relative">
               <Input
+                id="login-password"
                 type={showPassword ? 'text' : 'password'}
                 required
                 autoComplete="current-password"

@@ -1,6 +1,27 @@
 import bcrypt from 'bcryptjs';
 import { env } from '../config/env';
 import { User } from '../models/User';
+import { normalizeMobileNumber } from '../utils/phone';
+
+export const ensureNormalizedUserMobiles = async (): Promise<void> => {
+  const usersWithoutNormalized = await User.find({
+    mobile: { $exists: true, $ne: '' },
+    $or: [{ normalizedMobile: { $exists: false } }, { normalizedMobile: '' }],
+  });
+
+  for (const user of usersWithoutNormalized) {
+    const normalized = normalizeMobileNumber(user.mobile);
+    if (!normalized) continue;
+    const collision = await User.findOne({
+      _id: { $ne: user._id },
+      normalizedMobile: normalized,
+    }).select('_id');
+    if (collision) continue;
+
+    user.normalizedMobile = normalized;
+    await user.save().catch(() => undefined);
+  }
+};
 
 export const ensureInitialAdmin = async (): Promise<void> => {
   if (env.isTest) return;

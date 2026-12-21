@@ -15,6 +15,7 @@ export interface User {
   permissions: string[];
   accountStatus: 'active' | 'blocked';
   emailVerified: boolean;
+  mobileVerified?: boolean;
   createdAt: string;
 }
 

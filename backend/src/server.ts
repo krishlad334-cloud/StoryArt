@@ -4,13 +4,14 @@ import { connectDatabase, disconnectDatabase } from './config/database';
 import { env } from './config/env';
 import { closeRedis } from './config/redis';
 import { startBackgroundWorkers, stopBackgroundWorkers } from './jobs/queueService';
-import { ensureInitialAdmin } from './services/adminBootstrapService';
+import { ensureInitialAdmin, ensureNormalizedUserMobiles } from './services/adminBootstrapService';
 import { placeBid } from './services/auctionService';
 import { initSocketServer } from './sockets';
 
 const bootstrap = async () => {
   await connectDatabase();
   await ensureInitialAdmin();
+  await ensureNormalizedUserMobiles();
 
   const app = createApp();
   const httpServer = http.createServer(app);

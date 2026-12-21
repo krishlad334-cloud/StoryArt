@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
+import { normalizeMobileNumber } from '../utils/phone';
 import { UserRole } from '../utils/permissions';
 
 export interface IRefreshTokenEntry {
@@ -13,10 +14,12 @@ export interface IUser extends Document {
   username?: string;
   email: string;
   mobile: string;
+  normalizedMobile?: string;
   passwordHash: string;
   role: UserRole;
   accountStatus: 'active' | 'blocked';
   emailVerified: boolean;
+  mobileVerified: boolean;
   emailVerificationToken?: string;
   emailVerificationExpires?: Date;
   resetPasswordToken?: string;
@@ -60,6 +63,13 @@ const userSchema = new Schema<IUser>(
       index: true,
     },
     mobile: { type: String, required: true, trim: true, maxlength: 20 },
+    normalizedMobile: {
+      type: String,
+      trim: true,
+      unique: true,
+      sparse: true,
+      index: true,
+    },
     passwordHash: { type: String, required: true },
     role: {
       type: String,
@@ -80,6 +90,7 @@ const userSchema = new Schema<IUser>(
       index: true,
     },
     emailVerified: { type: Boolean, default: false },
+    mobileVerified: { type: Boolean, default: false },
     emailVerificationToken: { type: String },
     emailVerificationExpires: { type: Date },
     resetPasswordToken: { type: String },
@@ -90,6 +101,16 @@ const userSchema = new Schema<IUser>(
   },
   { timestamps: true, collection: 'users' }
 );
+
+userSchema.pre('validate', function normalizeMobileHook(next) {
+  if (this.mobile) {
+    const normalized = normalizeMobileNumber(this.mobile);
+    if (normalized) {
+      this.normalizedMobile = normalized;
+    }
+  }
+  next();
+});
 
 userSchema.index({ role: 1, accountStatus: 1 });
 userSchema.index({ createdAt: -1 });
