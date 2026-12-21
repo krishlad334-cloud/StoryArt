@@ -62,6 +62,8 @@ if (isProduction) {
   }
 }
 
+const cleanedSmtpUser = cleanEnvValue(process.env.SMTP_USER);
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProd: isProduction,
@@ -101,9 +103,13 @@ export const env = {
   emailProvider: cleanEnvValue(process.env.EMAIL_PROVIDER, 'smtp').toLowerCase(),
   smtpHost: cleanEnvValue(process.env.SMTP_HOST),
   smtpPort: Number(process.env.SMTP_PORT || 587),
-  smtpUser: cleanEnvValue(process.env.SMTP_USER),
+  smtpUser: cleanedSmtpUser,
   smtpPass: cleanEnvValue(process.env.SMTP_PASS),
-  emailFrom: cleanEnvValue(process.env.EMAIL_FROM, 'STORY ART <concierge@storyart.gallery>'),
+  emailFrom:
+    cleanEnvValue(process.env.EMAIL_FROM) ||
+    (cleanedSmtpUser
+      ? `STORY ART <${cleanedSmtpUser}>`
+      : 'STORY ART <concierge@storyart.gallery>'),
   resendApiKey: cleanEnvValue(process.env.RESEND_API_KEY),
   brevoApiKey: cleanEnvValue(process.env.BREVO_API_KEY),
 

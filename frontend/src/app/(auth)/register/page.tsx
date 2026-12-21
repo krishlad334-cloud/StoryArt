@@ -162,7 +162,7 @@ function RegisterFlow() {
     if (sendingOtpRef.current) return;
     if (chosenChannel === 'email' && channels.isProduction && !channels.emailAvailable) {
       setError(
-        'Email verification service is pending server configuration. Add EMAIL_PROVIDER=brevo, BREVO_API_KEY, and EMAIL_FROM in Render Environment Variables (Render Free Tier blocks SMTP ports 587/465).'
+        'Email verification service is pending server configuration. Set EMAIL_PROVIDER=smtp, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and EMAIL_FROM in your Render backend Environment Variables.'
       );
       return;
     }
@@ -609,10 +609,12 @@ function RegisterFlow() {
 
             {channels.isProduction && !channels.emailAvailable && (
               <div className="rounded-[3px] border border-terracotta/50 bg-champagne/55 px-3 py-2 text-xs text-brown">
-                Live email OTP requires{' '}
-                <code className="font-mono text-[11px]">BREVO_API_KEY</code> (HTTPS port 443) or{' '}
-                <code className="font-mono text-[11px]">RESEND_API_KEY</code> in your Render backend
-                Environment Variables.
+                Live email OTP requires <code className="font-mono text-[11px]">EMAIL_PROVIDER=smtp</code>,{' '}
+                <code className="font-mono text-[11px]">SMTP_HOST</code>,{' '}
+                <code className="font-mono text-[11px]">SMTP_PORT</code>,{' '}
+                <code className="font-mono text-[11px]">SMTP_USER</code>,{' '}
+                <code className="font-mono text-[11px]">SMTP_PASS</code>, and{' '}
+                <code className="font-mono text-[11px]">EMAIL_FROM</code> in your backend server Environment Variables.
               </div>
             )}
 

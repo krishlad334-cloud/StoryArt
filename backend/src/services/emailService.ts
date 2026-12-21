@@ -149,6 +149,28 @@ const dispatchViaResendApi = async (payload: EmailPayload): Promise<{ status: 's
   return { status: 'sent' };
 };
 
+const dispatchViaSmtp = async (
+  transporter: Transporter,
+  payload: EmailPayload
+): Promise<{ status: 'sent' }> => {
+  const mailAttachments = payload.attachments?.map((attachment) => ({
+    filename: attachment.filename,
+    content: attachment.content,
+    contentType: attachment.contentType,
+    ...(attachment.cid ? { cid: attachment.cid } : {}),
+  }));
+
+  await transporter.sendMail({
+    from: env.emailFrom,
+    to: payload.to,
+    subject: payload.subject,
+    html: payload.html,
+    text: payload.text,
+    attachments: mailAttachments,
+  });
+  return { status: 'sent' };
+};
+
 export const sendEmail = async (
   payload: EmailPayload
 ): Promise<{ status: 'sent' | 'skipped' | 'failed'; reason?: string }> => {
@@ -162,7 +184,13 @@ export const sendEmail = async (
   }
 
   try {
-    if ((env.emailProvider === 'brevo' || !env.resendApiKey) && env.brevoApiKey) {
+    const transporter = getSmtpTransporter();
+
+    if (env.emailProvider === 'smtp' && transporter) {
+      return await dispatchViaSmtp(transporter, payload);
+    }
+
+    if (env.emailProvider === 'brevo' && env.brevoApiKey) {
       return await dispatchViaBrevoApi(payload);
     }
 
@@ -170,36 +198,24 @@ export const sendEmail = async (
       return await dispatchViaResendApi(payload);
     }
 
-    if (!env.smtpHost && env.resendApiKey) {
+    if (transporter) {
+      return await dispatchViaSmtp(transporter, payload);
+    }
+
+    if (env.brevoApiKey) {
+      return await dispatchViaBrevoApi(payload);
+    }
+
+    if (env.resendApiKey) {
       return await dispatchViaResendApi(payload);
     }
 
-    const transporter = getSmtpTransporter();
-    if (!transporter) {
-      return { status: 'skipped', reason: 'SMTP credentials incomplete' };
-    }
-
-    const mailAttachments = payload.attachments?.map((attachment) => ({
-      filename: attachment.filename,
-      content: attachment.content,
-      contentType: attachment.contentType,
-      ...(attachment.cid ? { cid: attachment.cid } : {}),
-    }));
-
-    await transporter.sendMail({
-      from: env.emailFrom,
-      to: payload.to,
-      subject: payload.subject,
-      html: payload.html,
-      text: payload.text,
-      attachments: mailAttachments,
-    });
-    return { status: 'sent' };
+    return { status: 'skipped', reason: 'SMTP credentials incomplete' };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown email error';
     if (/ETIMEDOUT|ECONNREFUSED|ENETUNREACH/i.test(msg)) {
       console.error(
-        '[Email] SMTP connection failed (Render Free Tier blocks outbound SMTP ports 587/465; configure BREVO_API_KEY for HTTPS port 443 delivery):',
+        `[Email] SMTP connection failed (host=${env.smtpHost}, port=${env.smtpPort}):`,
         msg
       );
     } else {

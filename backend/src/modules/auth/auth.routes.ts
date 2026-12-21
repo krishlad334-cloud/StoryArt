@@ -446,7 +446,7 @@ router.post(
     } else if (channel === 'email') {
       if (!integrationStatus.emailConfigured) {
         throw new AppError(
-          'Email verification service is pending server configuration (set SMTP, Brevo, or Resend credentials).',
+          'Email verification service is pending server configuration (set EMAIL_PROVIDER=smtp, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and EMAIL_FROM in server environment variables).',
           503,
           'EMAIL_PROVIDER_UNCONFIGURED'
         );

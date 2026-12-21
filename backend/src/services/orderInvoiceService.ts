@@ -602,7 +602,10 @@ export const dispatchOrderConfirmationWithInvoice = async (
 
             const imageAsset = await loadProductImageAsset(item.image);
             let productImgSrc = '';
-            if (imageAsset && imageAsset.buffer.length > 0 && env.emailProvider === 'smtp' && !env.brevoApiKey && !env.resendApiKey) {
+            const useSmtpCid =
+              Boolean(env.smtpHost && env.smtpUser && env.smtpPass) &&
+              (env.emailProvider === 'smtp' || (!env.brevoApiKey && !env.resendApiKey));
+            if (imageAsset && imageAsset.buffer.length > 0 && useSmtpCid) {
               const prodCid = `product-img-${idx}-${claimedOrder.orderNumber}`;
               attachments.push({
                 filename: `product-${idx}.jpg`,
