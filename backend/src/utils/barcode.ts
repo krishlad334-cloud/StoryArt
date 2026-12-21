@@ -134,7 +134,7 @@ export function generateCode128Png(
 
 /**
  * Render an email-safe HTML table representation of a Code 128-B barcode.
- * Works consistently across Gmail, Outlook, Brevo API, Resend API, and SMTP without broken SVG/CID tags.
+ * Works consistently across Gmail, Outlook, and standard SMTP email clients without broken SVG/CID tags.
  */
 export function generateCode128EmailHtml(
   rawValue: string,
