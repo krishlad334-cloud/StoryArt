@@ -1546,4 +1546,176 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(refreshFallback.status).toBe(200);
     expect(refreshFallback.body.data.accessToken).toBeTruthy();
   });
+
+  it('15. Sends confirmation email with PDF invoice, barcodes, product photos, full COD/UPI status & RRN refs', async () => {
+    const emailService = await import('../src/services/emailService');
+    const { generateCode128Png } = await import('../src/utils/barcode');
+    const { confirmPaidOrder } = await import('../src/services/orderLifecycleService');
+    const { Order } = await import('../src/models/Order');
+    const { Payment } = await import('../src/models/Payment');
+
+    // 1. Validate Code 128B PNG encoder output header
+    const barcodePng = generateCode128Png('SA-20261221-BAR001');
+    expect(barcodePng.subarray(0, 4).equals(Buffer.from([137, 80, 78, 71]))).toBe(true);
+
+    const sendEmailSpy = vi
+      .spyOn(emailService, 'sendEmail')
+      .mockResolvedValue({ status: 'sent' });
+
+    const custLogin = await request(app).post('/api/v1/auth/login').send({
+      loginId: 'collector@storyart.gallery',
+      password: 'Collector!2026',
+    });
+    expect(custLogin.status).toBe(200);
+    const custToken = custLogin.body.data.accessToken as string;
+
+    const prodRes = await request(app).get('/api/v1/products?limit=2');
+    expect(prodRes.status).toBe(200);
+    const sampleProd = prodRes.body.data[0];
+    expect(sampleProd).toBeTruthy();
+
+    // 2. COD order dispatches confirmation email + PDF invoice + COD full status + barcode
+    const codOrderRes = await request(app)
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${custToken}`)
+      .send({
+        paymentMethod: 'cod',
+        shippingMethod: 'standard',
+        shippingAddress: {
+          fullName: 'Aarav Test',
+          phone: '+91 98111 22334',
+          email: 'collector@storyart.gallery',
+          line1: '18 Rope Walk Lane',
+          city: 'Mumbai',
+          state: 'Maharashtra',
+          postalCode: '400001',
+          country: 'India',
+        },
+        directItems: [
+          {
+            productId: sampleProd._id,
+            variantId: sampleProd.variants[0]._id,
+            quantity: 1,
+          },
+        ],
+      });
+    expect(codOrderRes.status).toBe(201);
+    const codOrder = codOrderRes.body.data;
+
+    expect(sendEmailSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'collector@storyart.gallery',
+        subject: expect.stringContaining(codOrder.orderNumber),
+        html: expect.stringMatching(/Cash on Delivery \(COD\).*Pay Upon Delivery/),
+        attachments: expect.arrayContaining([
+          expect.objectContaining({
+            filename: `STORYART-Invoice-${codOrder.orderNumber}.pdf`,
+            contentType: 'application/pdf',
+          }),
+          expect.objectContaining({
+            filename: `barcode-${codOrder.orderNumber}.png`,
+            contentType: 'image/png',
+          }),
+        ]),
+      })
+    );
+
+    const codCall = sendEmailSpy.mock.calls[0]?.[0];
+    const codPdfAtt = codCall?.attachments?.find((a) => a.filename.endsWith('.pdf'));
+    expect(codPdfAtt?.content.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+
+    // Downloadable PDF endpoint works for customer & admin
+    const pdfDownload = await request(app)
+      .get(`/api/v1/orders/${codOrder._id}/invoice/pdf`)
+      .set('Authorization', `Bearer ${custToken}`);
+    expect(pdfDownload.status).toBe(200);
+    expect(pdfDownload.headers['content-type']).toContain('application/pdf');
+
+    const jsonInvoice = await request(app)
+      .get(`/api/v1/orders/${codOrder._id}/invoice`)
+      .set('Authorization', `Bearer ${custToken}`);
+    expect(jsonInvoice.status).toBe(200);
+    expect(jsonInvoice.body.data.orderTime).toContain('IST');
+    expect(jsonInvoice.body.data.paymentDetails.fullStatusText).toContain('Pay Upon Delivery');
+
+    // 3. Verified UPI order sends confirmation email with UPI RRN, Transaction ID, PDF & barcode
+    sendEmailSpy.mockClear();
+    const upiOrder = await Order.create({
+      orderNumber: `SA-UPI-${Date.now().toString().slice(-6)}`,
+      orderType: 'physical',
+      user: codOrder.user,
+      guestEmail: 'collector@storyart.gallery',
+      items: [
+        {
+          product: sampleProd._id,
+          title: sampleProd.title,
+          slug: sampleProd.slug,
+          sku: sampleProd.variants[0].sku,
+          image: sampleProd.images?.[0]?.url,
+          productType: 'physical',
+          variantLabel: sampleProd.variants[0].label,
+          quantity: 1,
+          unitPrice: 4500,
+          effectiveUnitPrice: 4500,
+          lineTotal: 4500,
+          weightGrams: 1200,
+        },
+      ],
+      pricing: {
+        subtotal: 4500,
+        discountTotal: 0,
+        shippingFee: 0,
+        taxRatePercent: 12,
+        taxTotal: 540,
+        grandTotal: 5040,
+        currency: 'INR',
+      },
+      shippingAddressSnapshot: codOrder.shippingAddressSnapshot,
+      billingAddressSnapshot: codOrder.billingAddressSnapshot,
+      shippingMethod: 'standard',
+      paymentMethod: 'razorpay',
+      paymentStatus: 'pending',
+      fulfillmentStatus: 'order_placed',
+    });
+
+    const upiPayment = await Payment.create({
+      order: upiOrder._id,
+      user: codOrder.user,
+      amount: 5040,
+      currency: 'INR',
+      paymentMethod: 'upi (collector@okaxis)',
+      paymentSubMethod: 'UPI / Google Pay (collector@okaxis)',
+      upiVpa: 'collector@okaxis',
+      upiReferenceNumber: '435612987654',
+      gateway: 'razorpay',
+      gatewayOrderId: 'order_upi_test_99',
+      gatewayPaymentId: 'pay_upi_ref_test_01',
+      idempotencyKey: `upi-bill-${upiOrder.orderNumber}`,
+      status: 'captured',
+    });
+
+    await confirmPaidOrder({
+      orderId: upiOrder._id,
+      paymentId: upiPayment._id as mongoose.Types.ObjectId,
+      gatewayPaymentId: 'pay_upi_ref_test_01',
+    });
+
+    expect(sendEmailSpy).toHaveBeenCalledTimes(1);
+    const upiEmail = sendEmailSpy.mock.calls[0]?.[0];
+    expect(upiEmail?.html).toContain('Paid via UPI / Google Pay (collector@okaxis)');
+    expect(upiEmail?.html).toContain('pay_upi_ref_test_01');
+    expect(upiEmail?.html).toContain('435612987654');
+    expect(upiEmail?.html).toContain('IST');
+    expect(upiEmail?.attachments?.some((a) => a.filename === `STORYART-Invoice-${upiOrder.orderNumber}.pdf`)).toBe(true);
+
+    // Confirming again does not send a duplicate bill email
+    await confirmPaidOrder({
+      orderId: upiOrder._id,
+      paymentId: upiPayment._id as mongoose.Types.ObjectId,
+      gatewayPaymentId: 'pay_upi_ref_test_01',
+    });
+    expect(sendEmailSpy).toHaveBeenCalledTimes(1);
+
+    sendEmailSpy.mockRestore();
+  });
 });

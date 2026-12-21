@@ -6,7 +6,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BarChart3,
-  Bell,
   Box,
   ChevronLeft,
   ChevronRight,
@@ -28,11 +27,10 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
+import { NotificationBellMenu } from '@/components/layout/NotificationBellMenu';
 import { Badge, Skeleton } from '@/components/ui/primitives';
-import { apiFetch } from '@/lib/api';
 import { cn, formatStatusLabel } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
-import { NotificationItem } from '@/types';
 
 const ADMIN_NAV = [
   { href: '/admin/dashboard', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard, perm: 'dashboard:read' },
@@ -70,7 +68,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const isLoginPage = pathname === '/admin/login';
 
   useEffect(() => {
@@ -78,14 +75,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       router.replace(`/admin/login?redirect=${encodeURIComponent(pathname)}`);
     }
   }, [isLoginPage, authLoaded, user, pathname, router]);
-
-  useEffect(() => {
-    if (!isLoginPage && user && user.role !== 'customer') {
-      apiFetch<{ items: NotificationItem[] }>('/notifications')
-        .then((res) => setNotifications(res.data.items))
-        .catch(() => undefined);
-    }
-  }, [isLoginPage, user]);
 
   if (isLoginPage) {
     return <>{children}</>;
@@ -323,45 +312,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <span className="hidden min-[380px]:inline">Store</span>
               </Link>
 
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setNotifOpen((v) => !v)}
-                  className="relative flex h-9 w-9 items-center justify-center rounded-[3px] border border-border bg-ivory/60 text-brown hover:bg-champagne/40 sm:h-10 sm:w-10"
-                  aria-label="Admin notifications"
-                >
-                  <Bell className="h-4 w-4" />
-                  {notifications.some((n) => !n.isRead) && (
-                    <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-terracotta" />
-                  )}
-                </button>
-                {notifOpen && (
-                  <div className="fixed inset-x-3 top-[68px] z-50 rounded-[4px] border border-border bg-white p-4 shadow-elevated sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
-                    <div className="flex items-center justify-between border-b border-border pb-2 text-xs font-semibold text-brown">
-                      <span>Notifications</span>
-                      <button
-                        type="button"
-                        onClick={() => setNotifOpen(false)}
-                        className="text-brown-muted hover:text-brown"
-                      >
-                        Close
-                      </button>
-                    </div>
-                    <div className="mt-2 max-h-60 space-y-2 overflow-y-auto text-xs">
-                      {notifications.length === 0 ? (
-                        <p className="py-3 text-brown-muted">No recent alerts.</p>
-                      ) : (
-                        notifications.slice(0, 6).map((n) => (
-                          <div key={n._id} className="border-b border-border/50 pb-2">
-                            <div className="font-medium text-brown">{n.title}</div>
-                            <div className="text-brown-muted">{n.message}</div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <NotificationBellMenu
+                isOpen={notifOpen}
+                onOpenChange={setNotifOpen}
+                variant="admin"
+              />
 
               <div className="hidden items-center gap-2 border-l border-border pl-3 sm:flex">
                 <div className="text-right">

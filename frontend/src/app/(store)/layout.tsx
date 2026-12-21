@@ -6,7 +6,7 @@ import { WhatsAppContactButton } from '@/components/layout/WhatsAppContactButton
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col pb-24 lg:pb-0">
+    <div className="flex min-h-screen flex-col pb-24 lg:pb-0 print:pb-0">
       <StoreHeader />
       <main id="main-content" className="flex-1">{children}</main>
       <StoreFooter />

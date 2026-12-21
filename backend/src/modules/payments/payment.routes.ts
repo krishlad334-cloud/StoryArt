@@ -280,16 +280,33 @@ router.post(
     payment.gatewaySignature = razorpay_signature;
     payment.status = 'captured';
     if (gatewayMeta?.method) {
+      payment.upiVpa = gatewayMeta.vpa || payment.upiVpa;
+      payment.upiReferenceNumber = gatewayMeta.rrn || payment.upiReferenceNumber;
       payment.paymentMethod =
         gatewayMeta.method === 'upi' && gatewayMeta.vpa
           ? `upi (${gatewayMeta.vpa})`
           : gatewayMeta.method;
+      payment.paymentSubMethod =
+        gatewayMeta.method === 'upi'
+          ? gatewayMeta.vpa
+            ? `UPI (${gatewayMeta.vpa})`
+            : req.body.paymentSubLabel || 'UPI / Google Pay'
+          : gatewayMeta.method === 'card'
+            ? req.body.paymentSubLabel || 'Credit / Debit Card'
+            : gatewayMeta.method === 'netbanking'
+              ? gatewayMeta.bank
+                ? `Net Banking (${gatewayMeta.bank})`
+                : req.body.paymentSubLabel || 'Net Banking'
+              : gatewayMeta.wallet
+                ? `Wallet (${gatewayMeta.wallet})`
+                : req.body.paymentSubLabel || gatewayMeta.method;
       payment.rawGatewayPayload = {
         ...(payment.rawGatewayPayload || {}),
         gatewayMeta,
       };
     } else if (req.body.paymentSubLabel) {
       payment.paymentMethod = req.body.paymentSubLabel;
+      payment.paymentSubMethod = req.body.paymentSubLabel;
     }
     await payment.save();
 
@@ -410,10 +427,28 @@ router.post(
 
       const duplicate = payment.webhookEventIds.includes(eventId);
       if (!duplicate) payment.webhookEventIds.push(eventId);
+      const acquirerData = paymentEntity?.acquirer_data as
+        | { rrn?: string; upi_transaction_id?: string; bank_transaction_id?: string }
+        | undefined;
       payment.rawGatewayPayload = req.body as Record<string, unknown>;
       payment.status = 'captured';
       payment.gatewayPaymentId = gatewayPaymentId;
-      payment.paymentMethod = paymentEntity?.method || payment.paymentMethod;
+      payment.upiVpa = paymentEntity?.vpa ? String(paymentEntity.vpa) : payment.upiVpa;
+      payment.upiReferenceNumber =
+        acquirerData?.rrn ||
+        acquirerData?.upi_transaction_id ||
+        acquirerData?.bank_transaction_id ||
+        payment.upiReferenceNumber;
+      payment.paymentMethod =
+        paymentEntity?.method === 'upi' && payment.upiVpa
+          ? `upi (${payment.upiVpa})`
+          : paymentEntity?.method || payment.paymentMethod;
+      payment.paymentSubMethod =
+        paymentEntity?.method === 'upi'
+          ? payment.upiVpa
+            ? `UPI (${payment.upiVpa})`
+            : 'UPI'
+          : paymentEntity?.method || payment.paymentSubMethod;
       await payment.save();
 
       const order = await Order.findById(payment.order).select('+guestSessionId');

@@ -6,8 +6,7 @@ import { User } from '../models/User';
 import { AppError } from '../utils/AppError';
 import { releaseDigitalDownloadsForOrder } from './digitalGrantService';
 import { finalizeOrderStock, releaseOrderStock } from './inventoryService';
-import { dispatchNotification } from './notificationService';
-import { env } from '../config/env';
+import { dispatchOrderConfirmationWithInvoice } from './orderInvoiceService';
 
 const ALLOWED_STATUS_TRANSITIONS: Record<FulfillmentStatus, FulfillmentStatus[]> = {
   order_placed: ['payment_confirmed', 'processing', 'cancelled'],
@@ -86,22 +85,10 @@ export const confirmPaidOrder = async (params: {
     });
   }
 
-  if (!wasAlreadyPaid && order.user) {
-    const user = await User.findById(order.user).select('email name');
-    if (user) {
-      await dispatchNotification({
-        userId: user._id,
-        type: 'payment',
-        title: `Payment Confirmed — ${order.orderNumber}`,
-        message: `Your payment of ₹${order.pricing.grandTotal.toLocaleString('en-IN')} has been verified.`,
-        link: `/account/orders/${order._id}`,
-        emailTo: user.email,
-        emailSubject: `Order Confirmed — ${order.orderNumber}`,
-        emailBodyHtml: `<p>Hi ${user.name}, thank you for collecting with STORY ART. Your order <strong>${order.orderNumber}</strong> (₹${order.pricing.grandTotal.toLocaleString('en-IN')}) is confirmed.</p>`,
-        ctaLabel: 'View Order Details',
-        ctaUrl: `${env.frontendUrl}/account/orders/${order._id}`,
-      });
-    }
+  if (!wasAlreadyPaid) {
+    await dispatchOrderConfirmationWithInvoice(order._id, {
+      trigger: 'payment_confirmed',
+    });
   }
 
   return (await Order.findById(order._id)) || order;

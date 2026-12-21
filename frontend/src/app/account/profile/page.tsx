@@ -185,41 +185,53 @@ export default function AccountProfilePage() {
       </div>
 
       {/* Notifications */}
-      <div className="min-w-0 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex min-w-0 items-center gap-2 font-serif text-xl font-medium text-brown sm:text-2xl">
-            <Bell className="h-5 w-5 shrink-0 text-terracotta" /> Notifications ({notifications.length})
-          </h2>
+      <div className="min-w-0 rounded-xl border border-border bg-white p-4 shadow-card sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FAF4E8] text-brown">
+              <Bell className="h-4 w-4" />
+            </span>
+            <h2 className="font-serif text-xl font-medium text-brown sm:text-2xl">
+              Notifications ({notifications.length})
+            </h2>
+          </div>
           {notifications.some((n) => !n.isRead) && (
             <button
               type="button"
               onClick={handleMarkAllRead}
-              className="text-xs font-semibold text-terracotta hover:underline"
+              className="rounded-full border border-border bg-[#FAF6ED] px-3 py-1 text-xs font-medium text-brown transition-colors hover:border-brown/40 hover:bg-champagne/60"
             >
               Mark all read
             </button>
           )}
         </div>
         {notifications.length === 0 ? (
-          <p className="mt-3 text-sm text-brown-muted">No notifications yet.</p>
+          <p className="mt-4 text-sm text-brown-muted">No notifications yet.</p>
         ) : (
-          <div className="mt-4 divide-y divide-border">
+          <div className="mt-4 space-y-2.5">
             {notifications.slice(0, 8).map((n) => (
-              <div key={n._id} className="flex items-start justify-between gap-4 py-3 text-sm">
-                <div>
-                  <p className="font-medium text-brown">
+              <div
+                key={n._id}
+                className={
+                  !n.isRead
+                    ? 'flex items-start justify-between gap-4 rounded-lg border border-terracotta/25 bg-[#F6EFE0]/75 p-3.5 text-sm'
+                    : 'flex items-start justify-between gap-4 rounded-lg border border-border/70 bg-ivory/25 p-3.5 text-sm'
+                }
+              >
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 font-semibold text-brown">
                     {!n.isRead && (
-                      <span className="mr-2 inline-block h-2 w-2 rounded-full bg-terracotta" />
+                      <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-terracotta" />
                     )}
-                    {n.title}
+                    <span className="truncate">{n.title}</span>
                   </p>
-                  <p className="mt-0.5 break-words text-xs text-brown-muted">{n.message}</p>
+                  <p className="mt-1 break-words text-xs leading-relaxed text-brown-muted">{n.message}</p>
                 </div>
                 {n.link && (
                   <Link
                     href={n.link}
                     prefetch={false}
-                    className="shrink-0 text-xs font-semibold text-brown underline"
+                    className="shrink-0 rounded-full border border-border bg-white px-3 py-1 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/40"
                   >
                     Open
                   </Link>

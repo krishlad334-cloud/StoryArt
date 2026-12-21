@@ -9,6 +9,7 @@ import { User } from '../../models/User';
 import { recordAuditLog } from '../../services/auditService';
 import { releaseOrderStock } from '../../services/inventoryService';
 import { dispatchNotification } from '../../services/notificationService';
+import { generateOrderInvoicePdf } from '../../services/orderInvoiceService';
 import { assertValidOrderStatusTransition } from '../../services/orderLifecycleService';
 import { initiateRazorpayRefund } from '../../services/razorpayService';
 import { createShiprocketOrder } from '../../services/shiprocketService';
@@ -89,6 +90,27 @@ router.get(
       .lean();
     if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
     return sendSuccess(res, order);
+  })
+);
+
+router.get(
+  '/orders/:id/invoice/pdf',
+  requirePermission('orders:read'),
+  asyncHandler(async (req, res) => {
+    const order = await Order.findById(req.params.id);
+    if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
+
+    const payment = order.paymentRef
+      ? await Payment.findById(order.paymentRef).lean()
+      : await Payment.findOne({ order: order._id }).sort({ createdAt: -1 }).lean();
+    const pdfBuffer = await generateOrderInvoicePdf(order, payment);
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="STORYART-Invoice-${order.orderNumber}.pdf"`
+    );
+    return res.send(pdfBuffer);
   })
 );
 

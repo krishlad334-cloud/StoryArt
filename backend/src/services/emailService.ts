@@ -10,6 +10,7 @@ export interface EmailPayload {
     filename: string;
     content: Buffer;
     contentType?: string;
+    cid?: string;
   }>;
 }
 
@@ -166,13 +167,20 @@ export const sendEmail = async (
       return { status: 'skipped', reason: 'SMTP credentials incomplete' };
     }
 
+    const mailAttachments = payload.attachments?.map((attachment) => ({
+      filename: attachment.filename,
+      content: attachment.content,
+      contentType: attachment.contentType,
+      ...(attachment.cid ? { cid: attachment.cid } : {}),
+    }));
+
     await transporter.sendMail({
       from: env.emailFrom,
       to: payload.to,
       subject: payload.subject,
       html: payload.html,
       text: payload.text,
-      attachments: payload.attachments,
+      attachments: mailAttachments,
     });
     return { status: 'sent' };
   } catch (err) {

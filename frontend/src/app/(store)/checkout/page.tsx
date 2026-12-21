@@ -345,6 +345,9 @@ function CheckoutContent() {
             payment?: {
               gatewayPaymentId?: string;
               gatewayOrderId?: string;
+              upiVpa?: string;
+              upiReferenceNumber?: string;
+              paymentSubMethod?: string;
               paymentMethod?: string;
             };
           }>('/payments/verify', {
@@ -361,6 +364,9 @@ function CheckoutContent() {
             gatewayPaymentId:
               verified.data.payment?.gatewayPaymentId || response.razorpay_payment_id,
             gatewayOrderId: verified.data.payment?.gatewayOrderId || response.razorpay_order_id,
+            upiVpa: verified.data.payment?.upiVpa,
+            upiReferenceNumber: verified.data.payment?.upiReferenceNumber,
+            paymentSubMethod: verified.data.payment?.paymentSubMethod,
             paymentMethod: verified.data.payment?.paymentMethod || paymentSubLabel,
           });
           setPaymentFailure(null);

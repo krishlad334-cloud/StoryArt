@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Printer, Truck, RefreshCcw } from 'lucide-react';
+import { FileDown, Printer, Truck, RefreshCcw } from 'lucide-react';
 import { OrderTaxInvoice } from '@/components/orders/OrderTaxInvoice';
 import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
+import { downloadOrderInvoicePdf } from '@/lib/invoice';
 import {
   formatDate,
   formatINR,
@@ -271,6 +272,23 @@ export default function AdminOrdersPage() {
                   onClick={() => window.print()}
                 >
                   <Printer className="h-3.5 w-3.5" /> Print Bill / Invoice
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full sm:w-auto"
+                  onClick={() => {
+                    downloadOrderInvoicePdf(selected._id, selected.orderNumber, true).catch(
+                      (err) =>
+                        pushToast({
+                          title: 'Could not download PDF bill',
+                          description: err instanceof Error ? err.message : undefined,
+                          variant: 'error',
+                        })
+                    );
+                  }}
+                >
+                  <FileDown className="h-3.5 w-3.5" /> Download PDF
                 </Button>
                 {selected.orderType !== 'digital' && (
                   <Button

@@ -3,10 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Printer } from 'lucide-react';
+import { FileDown, Printer } from 'lucide-react';
 import { OrderTaxInvoice } from '@/components/orders/OrderTaxInvoice';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
+import { buildOrderPaymentDisplay, downloadOrderInvoicePdf } from '@/lib/invoice';
 import { formatDateTime, formatINR, formatStatusLabel, resolveImageUrl } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { OrderRecord } from '@/types';
@@ -80,6 +81,7 @@ export default function OrderDetailPage() {
     order.fulfillmentStatus
   );
   const canReturn = order.fulfillmentStatus === 'delivered' && order.orderType !== 'digital';
+  const paymentDisplay = buildOrderPaymentDisplay(order);
 
   return (
     <>
@@ -88,9 +90,17 @@ export default function OrderDetailPage() {
           <div>
             <h1 className="font-serif text-3xl font-medium text-brown">{order.orderNumber}</h1>
             <p className="text-xs text-brown-muted">
-              Placed {formatDateTime(order.createdAt)} · Method:{' '}
-              {order.paymentMethod.toUpperCase()}
+              Placed {formatDateTime(order.createdAt)} · {paymentDisplay.fullStatusText}
             </p>
+            {(paymentDisplay.transactionId || paymentDisplay.upiReferenceNumber) && (
+              <p className="mt-0.5 font-mono text-[11px] text-brown-muted">
+                {paymentDisplay.transactionId ? `TXN: ${paymentDisplay.transactionId}` : ''}
+                {paymentDisplay.transactionId && paymentDisplay.upiReferenceNumber ? ' · ' : ''}
+                {paymentDisplay.upiReferenceNumber
+                  ? `UPI Ref: ${paymentDisplay.upiReferenceNumber}`
+                  : ''}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="terracotta">{formatStatusLabel(order.fulfillmentStatus)}</Badge>
@@ -106,6 +116,21 @@ export default function OrderDetailPage() {
             </Link>
             <Button variant="secondary" size="sm" onClick={() => window.print()}>
               <Printer className="h-3.5 w-3.5" /> Print Bill / Invoice
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                downloadOrderInvoicePdf(order._id, order.orderNumber).catch((err) =>
+                  pushToast({
+                    title: 'PDF download failed',
+                    description: err instanceof Error ? err.message : undefined,
+                    variant: 'error',
+                  })
+                );
+              }}
+            >
+              <FileDown className="h-3.5 w-3.5" /> Download PDF
             </Button>
           </div>
         </div>

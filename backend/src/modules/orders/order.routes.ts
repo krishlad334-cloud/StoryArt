@@ -11,7 +11,12 @@ import { Payment } from '../../models/Payment';
 import { Product } from '../../models/Product';
 import { Shipment } from '../../models/Shipment';
 import { releaseOrderStock, reserveVariantStock } from '../../services/inventoryService';
-import { dispatchNotification } from '../../services/notificationService';
+import {
+  buildOrderPaymentPresentation,
+  dispatchOrderConfirmationWithInvoice,
+  formatOrderDateTimeIst,
+  generateOrderInvoicePdf,
+} from '../../services/orderInvoiceService';
 import { confirmPaidOrder } from '../../services/orderLifecycleService';
 import { prepareCheckoutItems } from '../../services/orderPreparationService';
 import { AppError } from '../../utils/AppError';
@@ -294,20 +299,7 @@ router.post(
         await userCart.save();
       }
 
-      if (req.user) {
-        await dispatchNotification({
-          userId: req.user._id,
-          type: 'order',
-          title: `Order Placed — ${order.orderNumber}`,
-          message: `Your Cash on Delivery order of ₹${order.pricing.grandTotal.toLocaleString('en-IN')} has been received.`,
-          link: `/account/orders/${order._id}`,
-          emailTo: req.user.email,
-          emailSubject: `Order Received — ${order.orderNumber}`,
-          emailBodyHtml: `<p>Thank you, ${req.user.name}. Your order <strong>${order.orderNumber}</strong> is being prepared at our framing atelier.</p>`,
-          ctaLabel: 'Track Order',
-          ctaUrl: `${env.frontendUrl}/orders/${order._id}/track`,
-        });
-      }
+      await dispatchOrderConfirmationWithInvoice(order, { trigger: 'cod_placed' });
     }
 
     if (!req.user) order.guestSessionId = undefined;
@@ -326,6 +318,7 @@ router.post(
     }
 
     const order = await Order.findOne({ orderNumber })
+      .populate('paymentRef')
       .populate('shipmentRef')
       .populate('user', 'email')
       .lean();
@@ -365,6 +358,7 @@ router.get(
 
     const [orders, total] = await Promise.all([
       Order.find({ user: req.user!._id })
+        .populate('paymentRef')
         .populate('shipmentRef')
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
@@ -429,9 +423,18 @@ router.get(
     }).lean();
     if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
 
+    const payment = order.paymentRef
+      ? await Payment.findById(order.paymentRef).lean()
+      : await Payment.findOne({ order: order._id }).sort({ createdAt: -1 }).lean();
+    const { dateLabel, timeLabel, fullLabel } = formatOrderDateTimeIst(order.createdAt);
+    const paymentPresentation = buildOrderPaymentPresentation(order, payment);
+
     return sendSuccess(res, {
       invoiceNumber: `INV-${order.orderNumber}`,
       issuedAt: order.createdAt,
+      orderDate: dateLabel,
+      orderTime: timeLabel,
+      orderDateTime: fullLabel,
       seller: {
         brand: 'STORY ART Gallery & Framing Atelier',
         tagline: 'Every Frame Tells a Story',
@@ -444,7 +447,31 @@ router.get(
       pricing: order.pricing,
       paymentMethod: order.paymentMethod,
       paymentStatus: order.paymentStatus,
+      paymentDetails: paymentPresentation,
     });
+  })
+);
+
+router.get(
+  '/:orderId/invoice/pdf',
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const order = await Order.findOne({
+      _id: req.params.orderId,
+      user: req.user!._id,
+    });
+    if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
+
+    const payment = order.paymentRef
+      ? await Payment.findById(order.paymentRef).lean()
+      : await Payment.findOne({ order: order._id }).sort({ createdAt: -1 }).lean();
+    const pdfBuffer = await generateOrderInvoicePdf(order, payment);
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="STORYART-Invoice-${order.orderNumber}.pdf"`
+    );
+    return res.send(pdfBuffer);
   })
 );
 

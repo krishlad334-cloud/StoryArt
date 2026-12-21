@@ -2,17 +2,21 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, MapPin, Printer } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileDown, MapPin, Printer } from 'lucide-react';
+import { BarcodeSvg } from '@/components/orders/BarcodeSvg';
 import { OrderTaxInvoice } from '@/components/orders/OrderTaxInvoice';
 import { Badge, Button } from '@/components/ui/primitives';
+import {
+  buildOrderPaymentDisplay,
+  downloadOrderInvoicePdf,
+  formatOrderDateAndTime,
+  OrderPaymentDetailsInput,
+} from '@/lib/invoice';
 import { formatINR, getCanvasArtworkImageUrl } from '@/lib/utils';
+import { useStoryArtStore } from '@/store/useStore';
 import { OrderRecord } from '@/types';
 
-export interface VerifiedPaymentSummary {
-  gatewayPaymentId?: string;
-  gatewayOrderId?: string;
-  paymentMethod?: string;
-}
+export type VerifiedPaymentSummary = OrderPaymentDetailsInput;
 
 interface Props {
   order: OrderRecord;
@@ -21,10 +25,9 @@ interface Props {
 }
 
 export function CheckoutConfirmation({ order, gatewayPendingConfig, paymentDetails }: Props) {
-  const methodLabel =
-    paymentDetails?.paymentMethod && paymentDetails.paymentMethod !== 'razorpay'
-      ? paymentDetails.paymentMethod
-      : order.paymentMethod.toUpperCase();
+  const pushToast = useStoryArtStore((s) => s.pushToast);
+  const paymentDisplay = buildOrderPaymentDisplay(order, paymentDetails);
+  const { dateLabel, timeLabel } = formatOrderDateAndTime(order.createdAt);
 
   return (
     <>
@@ -60,35 +63,53 @@ export function CheckoutConfirmation({ order, gatewayPendingConfig, paymentDetai
             <p className="text-xs font-semibold uppercase tracking-wider text-brown-muted">
               Payment &amp; Order Details
             </p>
-            <div className="flex justify-between">
-              <span className="text-brown-muted">Order Number</span>
-              <span className="font-semibold text-brown">{order.orderNumber}</span>
+            <div className="flex justify-between gap-2">
+              <span className="text-brown-muted">Order ID</span>
+              <span className="font-mono font-semibold text-brown">{order.orderNumber}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-2">
+              <span className="text-brown-muted">Order Date &amp; Time</span>
+              <span className="text-right text-xs font-medium text-brown">
+                {dateLabel} · {timeLabel}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
               <span className="text-brown-muted">Payment Method</span>
-              <span className="font-medium text-brown">{methodLabel}</span>
+              <span className="text-right font-medium text-brown">{paymentDisplay.modeLabel}</span>
             </div>
-            {paymentDetails?.gatewayPaymentId && (
-              <div className="flex justify-between">
+            {paymentDisplay.transactionId && (
+              <div className="flex justify-between gap-2">
                 <span className="text-brown-muted">Transaction ID</span>
-                <span className="font-mono text-xs text-brown">
-                  {paymentDetails.gatewayPaymentId}
+                <span className="break-all text-right font-mono text-xs text-brown">
+                  {paymentDisplay.transactionId}
                 </span>
               </div>
             )}
-            {paymentDetails?.gatewayOrderId && (
-              <div className="flex justify-between">
-                <span className="text-brown-muted">Gateway Reference</span>
-                <span className="font-mono text-xs text-brown-muted">
-                  {paymentDetails.gatewayOrderId}
+            {paymentDisplay.upiReferenceNumber && (
+              <div className="flex justify-between gap-2">
+                <span className="text-brown-muted">UPI Reference No. (RRN)</span>
+                <span className="break-all text-right font-mono text-xs font-semibold text-brown">
+                  {paymentDisplay.upiReferenceNumber}
                 </span>
               </div>
             )}
-            <div className="flex justify-between">
+            {paymentDisplay.gatewayOrderId &&
+              paymentDisplay.gatewayOrderId !== paymentDisplay.transactionId && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-brown-muted">Gateway Reference</span>
+                  <span className="break-all text-right font-mono text-xs text-brown-muted">
+                    {paymentDisplay.gatewayOrderId}
+                  </span>
+                </div>
+              )}
+            <div className="flex items-start justify-between gap-2">
               <span className="text-brown-muted">Payment Status</span>
-              <Badge variant={order.paymentStatus === 'paid' ? 'sage' : 'terracotta'}>
-                {order.paymentStatus}
+              <Badge variant={order.paymentStatus === 'paid' ? 'sage' : 'terracotta'} className="text-right">
+                {paymentDisplay.fullStatusText}
               </Badge>
+            </div>
+            <div className="pt-1">
+              <BarcodeSvg value={order.orderNumber} height={30} className="w-48" />
             </div>
             <div className="space-y-1.5 border-t border-border/70 pt-2.5 text-xs">
               <div className="flex justify-between text-brown-muted">
@@ -176,6 +197,23 @@ export function CheckoutConfirmation({ order, gatewayPendingConfig, paymentDetai
           <Button type="button" variant="secondary" onClick={() => window.print()}>
             <Printer className="h-4 w-4" /> Print Tax Invoice / Bill
           </Button>
+          {order.user?._id && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                downloadOrderInvoicePdf(order._id, order.orderNumber).catch((err) =>
+                  pushToast({
+                    title: 'Could not download PDF',
+                    description: err instanceof Error ? err.message : undefined,
+                    variant: 'error',
+                  })
+                );
+              }}
+            >
+              <FileDown className="h-4 w-4" /> Download PDF Bill
+            </Button>
+          )}
           {order.digitalFulfillmentStatus === 'released' && (
             <Link href="/account/downloads">
               <Button variant="terracotta">Access Digital Downloads</Button>

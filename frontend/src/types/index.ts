@@ -282,6 +282,9 @@ export interface OrderRecord {
     gateway?: string;
     gatewayOrderId?: string;
     gatewayPaymentId?: string;
+    upiVpa?: string;
+    upiReferenceNumber?: string;
+    paymentSubMethod?: string;
     paymentMethod?: string;
     status?: string;
     paidAt?: string;

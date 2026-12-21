@@ -87,6 +87,7 @@ export interface IOrder extends Document {
   reservationExpiresAt?: Date;
   inventoryReserved: boolean;
   inventoryFinalized: boolean;
+  confirmationEmailSentAt?: Date;
   statusHistory: IOrderStatusHistoryEntry[];
   cancellationReason?: string;
   returnReason?: string;
@@ -201,6 +202,7 @@ const orderSchema = new Schema<IOrder>(
     reservationExpiresAt: { type: Date, index: true },
     inventoryReserved: { type: Boolean, default: false },
     inventoryFinalized: { type: Boolean, default: false },
+    confirmationEmailSentAt: { type: Date },
     statusHistory: {
       type: [
         {

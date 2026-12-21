@@ -10,6 +10,9 @@ export interface IPayment extends Document {
   gatewayOrderId?: string;
   gatewayPaymentId?: string;
   gatewaySignature?: string;
+  upiVpa?: string;
+  upiReferenceNumber?: string;
+  paymentSubMethod?: string;
   idempotencyKey: string;
   status: 'created' | 'authorized' | 'captured' | 'failed' | 'refunded' | 'partially_refunded';
   webhookEventIds: string[];
@@ -37,6 +40,9 @@ const paymentSchema = new Schema<IPayment>(
     gatewayOrderId: { type: String, sparse: true, index: true },
     gatewayPaymentId: { type: String, sparse: true, index: true },
     gatewaySignature: { type: String },
+    upiVpa: { type: String, trim: true },
+    upiReferenceNumber: { type: String, trim: true, index: true },
+    paymentSubMethod: { type: String, trim: true },
     idempotencyKey: { type: String, required: true, unique: true },
     status: {
       type: String,

@@ -128,4 +128,8 @@
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+
+  .whatsapp-contact-button {
+    display: none !important;
+  }
 }
