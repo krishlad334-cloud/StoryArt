@@ -25,9 +25,12 @@ const getSmtpTransporter = (): Transporter | null => {
       host: env.smtpHost,
       port: env.smtpPort,
       secure: env.smtpPort === 465,
-      connectionTimeout: 10_000,
-      greetingTimeout: 10_000,
-      socketTimeout: 15_000,
+      pool: true,
+      maxConnections: 3,
+      maxMessages: 100,
+      connectionTimeout: 4_500,
+      greetingTimeout: 4_500,
+      socketTimeout: 10_000,
       auth: {
         user: env.smtpUser,
         pass: env.smtpPass,
@@ -149,6 +152,67 @@ const dispatchViaResendApi = async (payload: EmailPayload): Promise<{ status: 's
   return { status: 'sent' };
 };
 
+const dispatchViaWebhook = async (payload: EmailPayload): Promise<{ status: 'sent' }> => {
+  const sender = parseEmailFrom(env.emailFrom);
+  const fileAttachments = payload.attachments?.filter((a) => !a.cid) ?? [];
+  const response = await fetch(env.emailWebhookUrl, {
+    method: 'POST',
+    redirect: 'follow',
+    signal: AbortSignal.timeout(12_000),
+    headers: {
+      'Content-Type': 'application/json',
+      ...(env.emailWebhookSecret ? { 'x-webhook-secret': env.emailWebhookSecret } : {}),
+    },
+    body: JSON.stringify({
+      ...(env.emailWebhookSecret ? { secret: env.emailWebhookSecret } : {}),
+      to: payload.to,
+      from: env.emailFrom,
+      fromName: sender.name,
+      fromEmail: sender.email,
+      subject: payload.subject,
+      html: payload.html,
+      text: payload.text || '',
+      attachments: fileAttachments.map((attachment) => ({
+        filename: attachment.filename,
+        contentType: attachment.contentType || 'application/octet-stream',
+        content: attachment.content.toString('base64'),
+      })),
+    }),
+  });
+  if (!response.ok) {
+    const errBody = await response.text();
+    throw new Error(`Email webhook error ${response.status}: ${errBody}`);
+  }
+  const rawBody = await response.text();
+  if (rawBody) {
+    if (/accounts\.google\.com|ServiceLogin|Authorization required/i.test(rawBody)) {
+      throw new Error(
+        'Email webhook returned a login page (for Google Apps Script, set Web App access to "Anyone")'
+      );
+    }
+    let parsed: {
+      ok?: boolean;
+      status?: string;
+      error?: string;
+      message?: string;
+    } | null = null;
+    try {
+      parsed = JSON.parse(rawBody) as {
+        ok?: boolean;
+        status?: string;
+        error?: string;
+        message?: string;
+      };
+    } catch {
+      // Allow plain-text 200 OK responses
+    }
+    if (parsed && (parsed.ok === false || parsed.status === 'error')) {
+      throw new Error(parsed.error || parsed.message || 'Email webhook returned failure');
+    }
+  }
+  return { status: 'sent' };
+};
+
 const dispatchViaSmtp = async (
   transporter: Transporter,
   payload: EmailPayload
@@ -186,8 +250,17 @@ export const sendEmail = async (
   try {
     const transporter = getSmtpTransporter();
 
-    if (env.emailProvider === 'smtp' && transporter) {
-      return await dispatchViaSmtp(transporter, payload);
+    if (env.emailProvider === 'webhook' && env.emailWebhookUrl) {
+      return await dispatchViaWebhook(payload);
+    }
+
+    if (env.emailProvider === 'smtp') {
+      if (env.isHostedHttps && env.emailWebhookUrl) {
+        return await dispatchViaWebhook(payload);
+      }
+      if (transporter) {
+        return await dispatchViaSmtp(transporter, payload);
+      }
     }
 
     if (env.emailProvider === 'brevo' && env.brevoApiKey) {
@@ -196,6 +269,10 @@ export const sendEmail = async (
 
     if (env.emailProvider === 'resend' && env.resendApiKey) {
       return await dispatchViaResendApi(payload);
+    }
+
+    if (env.emailWebhookUrl) {
+      return await dispatchViaWebhook(payload);
     }
 
     if (transporter) {
@@ -213,14 +290,28 @@ export const sendEmail = async (
     return { status: 'skipped', reason: 'SMTP credentials incomplete' };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown email error';
-    if (/ETIMEDOUT|ECONNREFUSED|ENETUNREACH/i.test(msg)) {
+    const isSmtpNetworkBlock = /ETIMEDOUT|ECONNREFUSED|ENETUNREACH|Connection timeout|Greeting never received/i.test(
+      msg
+    );
+    if (isSmtpNetworkBlock) {
+      if (env.emailWebhookUrl) {
+        try {
+          return await dispatchViaWebhook(payload);
+        } catch (webhookErr) {
+          const wMsg = webhookErr instanceof Error ? webhookErr.message : 'Webhook fallback failed';
+          return { status: 'failed', reason: wMsg };
+        }
+      }
+      const detailedReason = env.isHostedHttps
+        ? `SMTP port ${env.smtpPort} timed out (${msg}). Render Free Tier blocks outbound SMTP ports 465 & 587 — add EMAIL_WEBHOOK_URL (Gmail Apps Script over HTTPS 443) or use a Paid Render instance.`
+        : msg;
       console.error(
         `[Email] SMTP connection failed (host=${env.smtpHost}, port=${env.smtpPort}):`,
-        msg
+        detailedReason
       );
-    } else {
-      console.error('[Email] Delivery error:', err);
+      return { status: 'failed', reason: detailedReason };
     }
+    console.error('[Email] Delivery error:', err);
     return { status: 'failed', reason: msg };
   }
 };

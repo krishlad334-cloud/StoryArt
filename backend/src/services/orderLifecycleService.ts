@@ -1,4 +1,5 @@
 import { Types } from 'mongoose';
+import { env } from '../config/env';
 import { Auction } from '../models/Auction';
 import { FulfillmentStatus, IOrder, Order } from '../models/Order';
 import { Payment } from '../models/Payment';
@@ -86,9 +87,14 @@ export const confirmPaidOrder = async (params: {
   }
 
   if (!wasAlreadyPaid) {
-    await dispatchOrderConfirmationWithInvoice(order._id, {
+    const invoiceTask = dispatchOrderConfirmationWithInvoice(order._id, {
       trigger: 'payment_confirmed',
+    }).catch((err) => {
+      console.error('[Order] Background paid invoice dispatch error:', err);
     });
+    if (env.isTest) {
+      await invoiceTask;
+    }
   }
 
   return (await Order.findById(order._id)) || order;

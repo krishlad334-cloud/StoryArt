@@ -299,7 +299,14 @@ router.post(
         await userCart.save();
       }
 
-      await dispatchOrderConfirmationWithInvoice(order, { trigger: 'cod_placed' });
+      const invoiceTask = dispatchOrderConfirmationWithInvoice(order, {
+        trigger: 'cod_placed',
+      }).catch((err) => {
+        console.error('[Order] Background invoice dispatch error:', err);
+      });
+      if (env.isTest) {
+        await invoiceTask;
+      }
     }
 
     if (!req.user) order.guestSessionId = undefined;

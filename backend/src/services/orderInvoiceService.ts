@@ -604,7 +604,10 @@ export const dispatchOrderConfirmationWithInvoice = async (
             let productImgSrc = '';
             const useSmtpCid =
               Boolean(env.smtpHost && env.smtpUser && env.smtpPass) &&
-              (env.emailProvider === 'smtp' || (!env.brevoApiKey && !env.resendApiKey));
+              env.emailProvider !== 'webhook' &&
+              !(env.isHostedHttps && env.emailWebhookUrl) &&
+              (env.emailProvider === 'smtp' ||
+                (!env.brevoApiKey && !env.resendApiKey && !env.emailWebhookUrl));
             if (imageAsset && imageAsset.buffer.length > 0 && useSmtpCid) {
               const prodCid = `product-img-${idx}-${claimedOrder.orderNumber}`;
               attachments.push({
