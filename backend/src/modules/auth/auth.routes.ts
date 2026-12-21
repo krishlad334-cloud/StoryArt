@@ -221,12 +221,19 @@ const completeVerifiedRegistration = async (
   );
 };
 
+const getChannelCapabilities = () => ({
+  emailConfigured: integrationStatus.emailConfigured,
+  smsConfigured: integrationStatus.smsConfigured,
+  emailAvailable: !env.isProd || integrationStatus.emailConfigured,
+  smsAvailable: !env.isProd || integrationStatus.smsConfigured,
+  isProduction: env.isProd,
+});
+
 router.get(
   '/register/channels',
   asyncHandler(async (_req, res) => {
     return sendSuccess(res, {
-      emailConfigured: integrationStatus.emailConfigured,
-      smsConfigured: integrationStatus.smsConfigured,
+      ...getChannelCapabilities(),
       otpExpiryMinutes: env.otpExpiryMinutes,
     });
   })
@@ -249,10 +256,7 @@ router.post(
       available: true,
       maskedEmail: maskEmailAddress(email),
       maskedMobile: maskMobileNumber(normalizedMobile),
-      channels: {
-        emailConfigured: integrationStatus.emailConfigured,
-        smsConfigured: integrationStatus.smsConfigured,
-      },
+      channels: getChannelCapabilities(),
     });
   })
 );
@@ -388,10 +392,7 @@ router.post(
         maskedTarget,
         expiresInSeconds: expiryMinutes * 60,
         deliveryStatus,
-        channels: {
-          emailConfigured: integrationStatus.emailConfigured,
-          smsConfigured: integrationStatus.smsConfigured,
-        },
+        channels: getChannelCapabilities(),
         ...(!env.isProd && deliveryStatus === 'pending_provider'
           ? { devOtpPreview: otp }
           : {}),

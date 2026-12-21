@@ -173,6 +173,12 @@ export default function AdminDashboardPage() {
           <Badge variant={data.integrations.shiprocketConfigured ? 'sage' : 'champagne'}>
             Shiprocket: {data.integrations.shiprocketConfigured ? 'Configured' : 'Manual Mode'}
           </Badge>
+          <Badge variant={data.integrations.emailConfigured ? 'sage' : 'champagne'}>
+            Email OTP: {data.integrations.emailConfigured ? 'Ready' : 'Pending Config'}
+          </Badge>
+          <Badge variant={data.integrations.smsConfigured ? 'sage' : 'champagne'}>
+            SMS OTP: {data.integrations.smsConfigured ? 'Ready' : 'Optional / Pending'}
+          </Badge>
         </div>
       </div>
 

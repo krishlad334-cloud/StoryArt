@@ -66,6 +66,8 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     const channelsRes = await request(app).get('/api/v1/auth/register/channels');
     expect(channelsRes.status).toBe(200);
     expect(typeof channelsRes.body.data.emailConfigured).toBe('boolean');
+    expect(channelsRes.body.data.emailAvailable).toBe(true);
+    expect(channelsRes.body.data.smsAvailable).toBe(true);
 
     const checkRes = await request(app).post('/api/v1/auth/register/check').send({
       name: 'Riya Sharma',
@@ -1318,5 +1320,54 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
 
     const { User } = await import('../src/models/User');
     await User.deleteOne({ email: 'updated.manager@storyart.gallery' });
+  });
+
+  it('12. Handles concurrent cart item mutations without Mongoose VersionError', async () => {
+    const custLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ loginId: 'collector@storyart.gallery', password: 'Collector!2026' });
+    expect(custLogin.status).toBe(200);
+    const custToken = custLogin.body.data.accessToken as string;
+
+    const productsRes = await request(app).get('/api/v1/products?limit=4');
+    expect(productsRes.status).toBe(200);
+    const candidates = (productsRes.body.data as Array<{
+      _id: string;
+      variants: Array<{ _id: string; availableStock: number }>;
+    }>).filter((p) => p.variants?.[0]?.availableStock >= 2);
+    expect(candidates.length).toBeGreaterThanOrEqual(2);
+
+    await request(app).delete('/api/v1/cart').set('Authorization', `Bearer ${custToken}`);
+
+    const [firstAdd, secondAdd, thirdAdd] = await Promise.all([
+      request(app)
+        .post('/api/v1/cart/items')
+        .set('Authorization', `Bearer ${custToken}`)
+        .send({ productId: candidates[0]._id, variantId: candidates[0].variants[0]._id, quantity: 1 }),
+      request(app)
+        .post('/api/v1/cart/items')
+        .set('Authorization', `Bearer ${custToken}`)
+        .send({ productId: candidates[1]._id, variantId: candidates[1].variants[0]._id, quantity: 1 }),
+      request(app)
+        .post('/api/v1/cart/items')
+        .set('Authorization', `Bearer ${custToken}`)
+        .send({ productId: candidates[0]._id, variantId: candidates[0].variants[0]._id, quantity: 1 }),
+    ]);
+
+    expect(firstAdd.status).toBe(201);
+    expect(secondAdd.status).toBe(201);
+    expect(thirdAdd.status).toBe(201);
+
+    const cartAfter = await request(app)
+      .get('/api/v1/cart')
+      .set('Authorization', `Bearer ${custToken}`);
+    expect(cartAfter.status).toBe(200);
+    const totalQty = (cartAfter.body.data.items as Array<{ quantity: number }>).reduce(
+      (sum, item) => sum + item.quantity,
+      0
+    );
+    expect(totalQty).toBe(3);
+
+    await request(app).delete('/api/v1/cart').set('Authorization', `Bearer ${custToken}`);
   });
 });

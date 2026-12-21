@@ -24,6 +24,9 @@ const getSmtpTransporter = (): Transporter | null => {
       host: env.smtpHost,
       port: env.smtpPort,
       secure: env.smtpPort === 465,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
       auth: {
         user: env.smtpUser,
         pass: env.smtpPass,
@@ -33,7 +36,22 @@ const getSmtpTransporter = (): Transporter | null => {
   return smtpTransporter;
 };
 
-export const wrapStoryArtEmail = (title: string, bodyHtml: string, cta?: { label: string; url: string }): string => {
+const parseEmailFrom = (rawFrom: string): { name: string; email: string } => {
+  const match = /^(.*?)\s*<([^>]+)>$/.exec(rawFrom.trim());
+  if (match) {
+    return {
+      name: match[1].replace(/^["']|["']$/g, '').trim() || 'STORY ART',
+      email: match[2].trim(),
+    };
+  }
+  return { name: 'STORY ART', email: rawFrom.trim() || 'concierge@storyart.gallery' };
+};
+
+export const wrapStoryArtEmail = (
+  title: string,
+  bodyHtml: string,
+  cta?: { label: string; url: string }
+): string => {
   return `
   <div style="background:#F8F4EC;padding:36px 16px;font-family:Georgia,serif;color:#675548;">
     <div style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #E8D8C5;padding:36px;">
@@ -59,7 +77,68 @@ export const wrapStoryArtEmail = (title: string, bodyHtml: string, cta?: { label
   </div>`;
 };
 
-export const sendEmail = async (payload: EmailPayload): Promise<{ status: 'sent' | 'skipped' | 'failed'; reason?: string }> => {
+const dispatchViaBrevoApi = async (payload: EmailPayload): Promise<{ status: 'sent' }> => {
+  const sender = parseEmailFrom(env.emailFrom);
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': env.brevoApiKey,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      sender,
+      to: [{ email: payload.to }],
+      subject: payload.subject,
+      htmlContent: payload.html,
+      ...(payload.text ? { textContent: payload.text } : {}),
+      ...(payload.attachments?.length
+        ? {
+            attachment: payload.attachments.map((attachment) => ({
+              name: attachment.filename,
+              content: attachment.content.toString('base64'),
+            })),
+          }
+        : {}),
+    }),
+  });
+  if (!response.ok) {
+    const errBody = await response.text();
+    throw new Error(`Brevo API error ${response.status}: ${errBody}`);
+  }
+  return { status: 'sent' };
+};
+
+const dispatchViaResendApi = async (payload: EmailPayload): Promise<{ status: 'sent' }> => {
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.resendApiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: env.emailFrom,
+      to: [payload.to],
+      subject: payload.subject,
+      html: payload.html,
+      text: payload.text,
+      attachments: payload.attachments?.map((attachment) => ({
+        filename: attachment.filename,
+        content: attachment.content.toString('base64'),
+        content_type: attachment.contentType,
+      })),
+    }),
+  });
+  if (!response.ok) {
+    const errBody = await response.text();
+    throw new Error(`Resend API error ${response.status}: ${errBody}`);
+  }
+  return { status: 'sent' };
+};
+
+export const sendEmail = async (
+  payload: EmailPayload
+): Promise<{ status: 'sent' | 'skipped' | 'failed'; reason?: string }> => {
   if (!integrationStatus.emailConfigured) {
     if (!env.isTest) {
       console.info(
@@ -70,31 +149,16 @@ export const sendEmail = async (payload: EmailPayload): Promise<{ status: 'sent'
   }
 
   try {
+    if ((env.emailProvider === 'brevo' || !env.resendApiKey) && env.brevoApiKey) {
+      return await dispatchViaBrevoApi(payload);
+    }
+
     if (env.emailProvider === 'resend' && env.resendApiKey) {
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${env.resendApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: env.emailFrom,
-          to: [payload.to],
-          subject: payload.subject,
-          html: payload.html,
-          text: payload.text,
-          attachments: payload.attachments?.map((attachment) => ({
-            filename: attachment.filename,
-            content: attachment.content.toString('base64'),
-            content_type: attachment.contentType,
-          })),
-        }),
-      });
-      if (!response.ok) {
-        const errBody = await response.text();
-        throw new Error(`Resend API error ${response.status}: ${errBody}`);
-      }
-      return { status: 'sent' };
+      return await dispatchViaResendApi(payload);
+    }
+
+    if (!env.smtpHost && env.resendApiKey) {
+      return await dispatchViaResendApi(payload);
     }
 
     const transporter = getSmtpTransporter();

@@ -29,6 +29,9 @@ type OtpChannel = 'email' | 'mobile';
 interface ChannelStatus {
   emailConfigured: boolean;
   smsConfigured: boolean;
+  emailAvailable: boolean;
+  smsAvailable: boolean;
+  isProduction: boolean;
 }
 
 const STEP_LABELS = [
@@ -53,6 +56,9 @@ function RegisterFlow() {
   const [channels, setChannels] = useState<ChannelStatus>({
     emailConfigured: true,
     smsConfigured: false,
+    emailAvailable: true,
+    smsAvailable: true,
+    isProduction: false,
   });
 
   const [verificationId, setVerificationId] = useState('');
@@ -77,13 +83,13 @@ function RegisterFlow() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
-    apiFetch<{ emailConfigured: boolean; smsConfigured: boolean }>('/auth/register/channels')
+    apiFetch<ChannelStatus>('/auth/register/channels')
       .then((res) => {
         if (res.data) {
-          setChannels({
-            emailConfigured: res.data.emailConfigured,
-            smsConfigured: res.data.smsConfigured,
-          });
+          setChannels(res.data);
+          if (!res.data.smsAvailable) {
+            setChannel('email');
+          }
         }
       })
       .catch(() => undefined);
@@ -128,6 +134,9 @@ function RegisterFlow() {
       setMaskedEmail(res.data.maskedEmail);
       setMaskedMobile(res.data.maskedMobile);
       setChannels(res.data.channels);
+      if (!res.data.channels.smsAvailable) {
+        setChannel('email');
+      }
       setStep('channel');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to validate registration details');
@@ -492,7 +501,11 @@ function RegisterFlow() {
                         Verify via Email Address
                       </span>
                       <span className="rounded-[2px] bg-sage/25 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-brown-deep">
-                        {channels.emailConfigured ? 'Instant Email' : 'Email OTP'}
+                        {channels.emailConfigured
+                          ? 'Recommended · Instant'
+                          : channels.isProduction
+                          ? 'Setup Pending'
+                          : 'Recommended'}
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-brown-muted truncate">
@@ -503,13 +516,17 @@ function RegisterFlow() {
 
                 <button
                   type="button"
+                  disabled={!channels.smsAvailable}
                   onClick={() => {
+                    if (!channels.smsAvailable) return;
                     setChannel('mobile');
                     setError('');
                   }}
                   className={cn(
                     'flex w-full items-start gap-3 rounded-[4px] border p-3.5 text-left transition-all',
-                    channel === 'mobile'
+                    !channels.smsAvailable
+                      ? 'cursor-not-allowed border-border/60 bg-ivory/60 opacity-75'
+                      : channel === 'mobile'
                       ? 'border-brown bg-champagne/35 ring-1 ring-brown/20'
                       : 'border-border bg-white hover:border-brown/45'
                   )}
@@ -517,7 +534,9 @@ function RegisterFlow() {
                   <div
                     className={cn(
                       'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
-                      channel === 'mobile' ? 'bg-brown text-ivory' : 'bg-ivory text-brown'
+                      channel === 'mobile' && channels.smsAvailable
+                        ? 'bg-brown text-ivory'
+                        : 'bg-ivory text-brown'
                     )}
                   >
                     <Smartphone className="h-4 w-4" />
@@ -535,16 +554,28 @@ function RegisterFlow() {
                             : 'bg-champagne text-brown-muted'
                         )}
                       >
-                        {channels.smsConfigured ? 'SMS Ready' : 'SMS OTP'}
+                        {channels.smsConfigured
+                          ? 'SMS Ready'
+                          : channels.smsAvailable
+                          ? 'SMS OTP'
+                          : 'Offline'}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-brown-muted truncate">
-                      Send 6-digit SMS code to {maskedMobile}
+                    <p className="mt-0.5 text-xs text-brown-muted">
+                      {channels.smsAvailable
+                        ? `Send 6-digit SMS code to ${maskedMobile}`
+                        : 'SMS gateway not enabled on server — verify instantly via Email above (mobile login still works afterwards).'}
                     </p>
                   </div>
                 </button>
               </div>
             </div>
+
+            {channels.isProduction && !channels.emailAvailable && (
+              <div className="rounded-[3px] border border-terracotta/50 bg-champagne/55 px-3 py-2 text-xs text-brown">
+                Email delivery requires Brevo / Resend / SMTP environment configuration on the backend server.
+              </div>
+            )}
 
             {error && (
               <p className="rounded-[3px] bg-[#F8E4E4] px-3 py-2 text-xs text-[#8E3535]">

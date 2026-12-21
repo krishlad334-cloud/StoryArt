@@ -84,13 +84,14 @@ export const env = {
   shiprocketWebhookToken: process.env.SHIPROCKET_WEBHOOK_TOKEN || '',
   shiprocketPickupLocation: process.env.SHIPROCKET_PICKUP_LOCATION || 'Primary',
 
-  emailProvider: process.env.EMAIL_PROVIDER || 'smtp',
+  emailProvider: (process.env.EMAIL_PROVIDER || 'smtp').toLowerCase(),
   smtpHost: process.env.SMTP_HOST || '',
   smtpPort: Number(process.env.SMTP_PORT || 587),
   smtpUser: process.env.SMTP_USER || '',
   smtpPass: process.env.SMTP_PASS || '',
   emailFrom: process.env.EMAIL_FROM || 'STORY ART <concierge@storyart.gallery>',
   resendApiKey: process.env.RESEND_API_KEY || '',
+  brevoApiKey: process.env.BREVO_API_KEY || '',
 
   smsProvider: (process.env.SMS_PROVIDER || 'twilio').toLowerCase(),
   twilioAccountSid: process.env.TWILIO_ACCOUNT_SID || '',
@@ -121,7 +122,10 @@ export const integrationStatus = {
   razorpayWebhookConfigured: Boolean(env.razorpayWebhookSecret),
   shiprocketConfigured: Boolean(env.shiprocketEmail && env.shiprocketPassword),
   emailConfigured: Boolean(
-    (env.emailProvider === 'resend' && env.resendApiKey) ||
+    (env.emailProvider === 'brevo' && env.brevoApiKey) ||
+      (env.emailProvider === 'resend' && env.resendApiKey) ||
+      Boolean(env.brevoApiKey) ||
+      Boolean(env.resendApiKey) ||
       (env.smtpHost && env.smtpUser && env.smtpPass)
   ),
   smsConfigured: Boolean(
