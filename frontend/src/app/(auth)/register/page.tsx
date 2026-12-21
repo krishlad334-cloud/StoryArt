@@ -96,6 +96,16 @@ function RegisterFlow() {
   }, []);
 
   useEffect(() => {
+    if (step !== 'verify') return;
+    const raf = window.requestAnimationFrame(() => {
+      if (!digitRefs.current.some((el) => el === document.activeElement)) {
+        digitRefs.current[0]?.focus();
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [step]);
+
+  useEffect(() => {
     if (expiresCountdown <= 0 && resendCooldown <= 0) return;
     const timer = setInterval(() => {
       setExpiresCountdown((prev) => (prev > 0 ? prev - 1 : 0));
@@ -202,8 +212,6 @@ function RegisterFlow() {
           variant: 'success',
         });
       }
-
-      setTimeout(() => digitRefs.current[0]?.focus(), 80);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send verification OTP');
     } finally {

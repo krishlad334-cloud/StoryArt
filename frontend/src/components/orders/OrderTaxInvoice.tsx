@@ -202,7 +202,7 @@ export function OrderTaxInvoice({ order, paymentDetails }: OrderTaxInvoiceProps)
           <p className="text-[9px] font-semibold uppercase tracking-wider text-[#6B7280]">
             Transaction &amp; UPI Ref ID
           </p>
-          <p className="mt-0.5 break-all font-mono font-semibold text-[#111827]">
+          <p className="mt-0.5 break-words font-mono font-semibold text-[#111827]">
             {paymentDisplay.transactionId
               ? `TXN: ${paymentDisplay.transactionId}`
               : order.paymentMethod === 'cod'
