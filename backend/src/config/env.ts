@@ -14,6 +14,18 @@ if (process.env.NODE_ENV !== 'test' && envPath) {
 
 const stripTrailingSlash = (url: string): string => url.trim().replace(/\/+$/, '');
 
+const cleanEnvValue = (value: string | undefined, fallback = ''): string => {
+  const trimmed = (value ?? fallback).trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+};
+
 const isProduction = process.env.NODE_ENV === 'production';
 const inferredAppUrl = stripTrailingSlash(
   process.env.APP_URL ||
@@ -86,14 +98,14 @@ export const env = {
   shiprocketWebhookToken: process.env.SHIPROCKET_WEBHOOK_TOKEN || '',
   shiprocketPickupLocation: process.env.SHIPROCKET_PICKUP_LOCATION || 'Primary',
 
-  emailProvider: (process.env.EMAIL_PROVIDER || 'smtp').toLowerCase(),
-  smtpHost: process.env.SMTP_HOST || '',
+  emailProvider: cleanEnvValue(process.env.EMAIL_PROVIDER, 'smtp').toLowerCase(),
+  smtpHost: cleanEnvValue(process.env.SMTP_HOST),
   smtpPort: Number(process.env.SMTP_PORT || 587),
-  smtpUser: process.env.SMTP_USER || '',
-  smtpPass: process.env.SMTP_PASS || '',
-  emailFrom: process.env.EMAIL_FROM || 'STORY ART <concierge@storyart.gallery>',
-  resendApiKey: process.env.RESEND_API_KEY || '',
-  brevoApiKey: process.env.BREVO_API_KEY || '',
+  smtpUser: cleanEnvValue(process.env.SMTP_USER),
+  smtpPass: cleanEnvValue(process.env.SMTP_PASS),
+  emailFrom: cleanEnvValue(process.env.EMAIL_FROM, 'STORY ART <concierge@storyart.gallery>'),
+  resendApiKey: cleanEnvValue(process.env.RESEND_API_KEY),
+  brevoApiKey: cleanEnvValue(process.env.BREVO_API_KEY),
 
   smsProvider: (process.env.SMS_PROVIDER || 'twilio').toLowerCase(),
   twilioAccountSid: process.env.TWILIO_ACCOUNT_SID || '',

@@ -38,14 +38,18 @@ const getSmtpTransporter = (): Transporter | null => {
 };
 
 const parseEmailFrom = (rawFrom: string): { name: string; email: string } => {
-  const match = /^(.*?)\s*<([^>]+)>$/.exec(rawFrom.trim());
+  const cleaned = rawFrom
+    .trim()
+    .replace(/^["'](.*)["']$/, '$1')
+    .trim();
+  const match = /^(.*?)\s*<([^>]+)>$/.exec(cleaned);
   if (match) {
     return {
       name: match[1].replace(/^["']|["']$/g, '').trim() || 'STORY ART',
       email: match[2].trim(),
     };
   }
-  return { name: 'STORY ART', email: rawFrom.trim() || 'concierge@storyart.gallery' };
+  return { name: 'STORY ART', email: cleaned || 'concierge@storyart.gallery' };
 };
 
 export const wrapStoryArtEmail = (

@@ -308,7 +308,7 @@ const getChannelCapabilities = () => ({
   smsConfigured: integrationStatus.smsConfigured,
   emailAvailable: integrationStatus.emailConfigured || env.isTest,
   smsAvailable: integrationStatus.smsConfigured || env.isTest,
-  isProduction: env.isProd,
+  isProduction: env.isProd || env.isHostedHttps,
 });
 
 router.get(

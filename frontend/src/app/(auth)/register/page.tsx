@@ -160,6 +160,12 @@ function RegisterFlow() {
     action: 'send' | 'resend' = 'send'
   ) => {
     if (sendingOtpRef.current) return;
+    if (chosenChannel === 'email' && channels.isProduction && !channels.emailAvailable) {
+      setError(
+        'Email verification service is pending server configuration. Add EMAIL_PROVIDER=brevo, BREVO_API_KEY, and EMAIL_FROM in Render Environment Variables (Render Free Tier blocks SMTP ports 587/465).'
+      );
+      return;
+    }
     if (chosenChannel === 'mobile' && !channels.smsAvailable) {
       setError(
         'Mobile SMS OTP service is currently pending gateway setup. Please select Verify via Email Address to receive your OTP — your mobile number is saved and works for sign-in.'
@@ -603,7 +609,10 @@ function RegisterFlow() {
 
             {channels.isProduction && !channels.emailAvailable && (
               <div className="rounded-[3px] border border-terracotta/50 bg-champagne/55 px-3 py-2 text-xs text-brown">
-                Email delivery requires Brevo / Resend / SMTP environment configuration on the backend server.
+                Live email OTP requires{' '}
+                <code className="font-mono text-[11px]">BREVO_API_KEY</code> (HTTPS port 443) or{' '}
+                <code className="font-mono text-[11px]">RESEND_API_KEY</code> in your Render backend
+                Environment Variables.
               </div>
             )}
 
