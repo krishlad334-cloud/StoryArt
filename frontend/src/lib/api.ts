@@ -102,7 +102,7 @@ export class ApiClientError extends Error {
 
 let refreshPromise: Promise<boolean> | null = null;
 
-async function tryRefreshSession(): Promise<boolean> {
+export async function tryRefreshSession(): Promise<boolean> {
   if (!refreshPromise) {
     const storedRefresh = getStoredRefreshToken();
     refreshPromise = fetch(`${getApiBaseUrl()}/auth/refresh`, {

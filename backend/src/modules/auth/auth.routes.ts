@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { Router, Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { env, integrationStatus } from '../../config/env';
-import { authenticate, AuthenticatedRequest } from '../../middlewares/auth';
+import { authenticate, AuthenticatedRequest, optionalAuth } from '../../middlewares/auth';
 import { authRateLimiter } from '../../middlewares/rateLimiter';
 import { validateRequest } from '../../middlewares/validateRequest';
 import { RegistrationOtp } from '../../models/RegistrationOtp';
@@ -306,8 +306,8 @@ const completeVerifiedRegistration = async (
 const getChannelCapabilities = () => ({
   emailConfigured: integrationStatus.emailConfigured,
   smsConfigured: integrationStatus.smsConfigured,
-  emailAvailable: !env.isProd || integrationStatus.emailConfigured,
-  smsAvailable: !env.isProd || integrationStatus.smsConfigured,
+  emailAvailable: integrationStatus.emailConfigured || env.isTest,
+  smsAvailable: integrationStatus.smsConfigured || env.isTest,
   isProduction: env.isProd,
 });
 
@@ -444,9 +444,9 @@ router.post(
     if (suppressLiveOtpDispatch) {
       deliveryResult = { status: 'skipped', reason: 'Suppressed live dispatch in automated test mode' };
     } else if (channel === 'email') {
-      if (env.isProd && !integrationStatus.emailConfigured) {
+      if (!integrationStatus.emailConfigured) {
         throw new AppError(
-          'Email verification service is pending server configuration (set SMTP or Resend credentials).',
+          'Email verification service is pending server configuration (set SMTP, Brevo, or Resend credentials).',
           503,
           'EMAIL_PROVIDER_UNCONFIGURED'
         );
@@ -469,9 +469,9 @@ router.post(
         text: `Your STORY ART verification code is ${otp}. Valid for ${expiryMinutes} minutes.`,
       });
     } else {
-      if (env.isProd && !integrationStatus.smsConfigured) {
+      if (!integrationStatus.smsConfigured) {
         throw new AppError(
-          'SMS OTP gateway is pending server configuration. Please verify using your Email address or configure Twilio/Fast2SMS keys.',
+          'SMS OTP gateway is currently not configured on the server. Please select Email verification to receive your OTP.',
           503,
           'SMS_PROVIDER_UNCONFIGURED'
         );
@@ -493,12 +493,6 @@ router.post(
 
     const deliveryStatus =
       deliveryResult.status === 'sent' ? 'sent' : 'pending_provider';
-
-    if (!env.isProd && deliveryStatus === 'pending_provider' && !env.isTest) {
-      console.info(
-        `[OTP:LocalPreview] ${channel.toUpperCase()} OTP for ${channel === 'email' ? email : normalizedMobile}: ${otp}`
-      );
-    }
 
     await RegistrationOtp.deleteMany({
       $or: [{ email }, { normalizedMobile }],
@@ -533,9 +527,7 @@ router.post(
         expiresInSeconds: expiryMinutes * 60,
         deliveryStatus,
         channels: getChannelCapabilities(),
-        ...(!env.isProd && deliveryStatus === 'pending_provider'
-          ? { devOtpPreview: otp }
-          : {}),
+        ...(suppressLiveOtpDispatch ? { devOtpPreview: otp } : {}),
       },
       deliveryStatus === 'sent'
         ? `Verification OTP sent to ${maskedTarget}`
@@ -733,6 +725,25 @@ router.post(
   })
 );
 
+router.get(
+  '/session',
+  optionalAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    if (req.user) {
+      return sendSuccess(res, {
+        authenticated: true,
+        user: serializeUser(req.user),
+        hasRefreshCookie: Boolean(req.cookies?.refreshToken),
+      });
+    }
+    return sendSuccess(res, {
+      authenticated: false,
+      user: null,
+      hasRefreshCookie: Boolean(req.cookies?.refreshToken),
+    });
+  })
+);
+
 router.post(
   '/refresh',
   asyncHandler(async (req, res) => {
@@ -740,63 +751,89 @@ router.post(
       typeof req.body?.refreshToken === 'string' && req.body.refreshToken.trim()
         ? req.body.refreshToken.trim()
         : null;
-    const incomingToken = bodyToken || req.cookies?.refreshToken;
-    if (!incomingToken) {
+    const cookieToken =
+      typeof req.cookies?.refreshToken === 'string' && req.cookies.refreshToken.trim()
+        ? req.cookies.refreshToken.trim()
+        : null;
+
+    const candidates = Array.from(new Set([bodyToken, cookieToken].filter((v): v is string => Boolean(v))));
+    if (candidates.length === 0) {
       throw new AppError('Refresh token missing', 401, 'REFRESH_MISSING');
     }
 
-    let decoded;
-    try {
-      decoded = verifyRefreshToken(incomingToken);
-    } catch {
+    let matchedUser: IUser | null = null;
+    let matchedTokenIdx = -1;
+    let lastDecodedSessionId: string | undefined;
+    let lastDecodedUserId: string | undefined;
+    let anyDecoded = false;
+
+    for (const candidateToken of candidates) {
+      try {
+        const decoded = verifyRefreshToken(candidateToken);
+        anyDecoded = true;
+        lastDecodedUserId = decoded.userId;
+        lastDecodedSessionId = decoded.sessionId;
+
+        const candidateUser = await User.findById(decoded.userId);
+        if (!candidateUser || candidateUser.accountStatus === 'blocked') {
+          clearAuthCookies(res, req);
+          throw new AppError('Account unavailable', 401, 'UNAUTHORIZED');
+        }
+
+        const candidateHash = hashToken(candidateToken);
+        const idx = candidateUser.refreshTokens.findIndex(
+          (t) => t.tokenHash === candidateHash && t.expiresAt > new Date()
+        );
+        if (idx > -1) {
+          matchedUser = candidateUser;
+          matchedTokenIdx = idx;
+          break;
+        }
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+      }
+    }
+
+    if (!anyDecoded) {
       clearAuthCookies(res, req);
       throw new AppError('Invalid or expired refresh token', 401, 'REFRESH_INVALID');
     }
 
-    const incomingHash = hashToken(incomingToken);
-    const user = await User.findById(decoded.userId);
-    if (!user || user.accountStatus === 'blocked') {
-      clearAuthCookies(res, req);
-      throw new AppError('Account unavailable', 401, 'UNAUTHORIZED');
-    }
-
-    const tokenIdx = user.refreshTokens.findIndex(
-      (t) => t.tokenHash === incomingHash && t.expiresAt > new Date()
-    );
-
-    if (tokenIdx === -1) {
-      if (decoded.sessionId) {
-        user.refreshTokens = user.refreshTokens.filter((t) => t.familyId !== decoded.sessionId);
-        await user.save();
+    if (!matchedUser || matchedTokenIdx === -1) {
+      if (lastDecodedUserId && lastDecodedSessionId) {
+        await User.updateOne(
+          { _id: lastDecodedUserId },
+          { $pull: { refreshTokens: { familyId: lastDecodedSessionId } } }
+        );
       }
       clearAuthCookies(res, req);
       throw new AppError('Refresh session expired or revoked', 401, 'REFRESH_REVOKED');
     }
 
-    const familyId = user.refreshTokens[tokenIdx].familyId;
-    user.refreshTokens.splice(tokenIdx, 1);
+    const familyId = matchedUser.refreshTokens[matchedTokenIdx].familyId;
+    matchedUser.refreshTokens.splice(matchedTokenIdx, 1);
 
-    const newAccessToken = signAccessToken({ userId: String(user._id), role: user.role });
+    const newAccessToken = signAccessToken({ userId: String(matchedUser._id), role: matchedUser.role });
     const newRefreshToken = signRefreshToken({
-      userId: String(user._id),
-      role: user.role,
+      userId: String(matchedUser._id),
+      role: matchedUser.role,
       sessionId: familyId,
     });
 
-    user.refreshTokens.push({
+    matchedUser.refreshTokens.push({
       tokenHash: hashToken(newRefreshToken),
       familyId,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       createdAt: new Date(),
     });
-    await user.save();
+    await matchedUser.save();
 
     setAuthCookies(res, newAccessToken, newRefreshToken, req);
 
     return sendSuccess(
       res,
       {
-        user: serializeUser(user),
+        user: serializeUser(matchedUser),
         accessToken: newAccessToken,
         refreshToken: newRefreshToken,
       },

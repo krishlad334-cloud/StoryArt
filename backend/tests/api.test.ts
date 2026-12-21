@@ -1517,4 +1517,33 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(completeOk.status).toBe(201);
     expect(await RegistrationOtp.findById(id5)).toBeNull();
   });
+
+  it('14. Exposes non-error /api/v1/auth/session check for guest refresh and falls back to valid cookie on /refresh', async () => {
+    const guestSession = await request(app).get('/api/v1/auth/session');
+    expect(guestSession.status).toBe(200);
+    expect(guestSession.body.data.authenticated).toBe(false);
+    expect(guestSession.body.data.user).toBeNull();
+
+    const loginRes = await request(app).post('/api/v1/auth/login').send({
+      loginId: 'collector@storyart.gallery',
+      password: 'Collector!2026',
+    });
+    expect(loginRes.status).toBe(200);
+    const cookies = loginRes.headers['set-cookie'] as unknown as string[];
+
+    const authSession = await request(app)
+      .get('/api/v1/auth/session')
+      .set('Cookie', cookies);
+    expect(authSession.status).toBe(200);
+    expect(authSession.body.data.authenticated).toBe(true);
+    expect(authSession.body.data.user.email).toBe('collector@storyart.gallery');
+
+    // Stale body refreshToken still succeeds cleanly if HttpOnly cookie holds a valid refresh token
+    const refreshFallback = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookies)
+      .send({ refreshToken: 'stale.body.token' });
+    expect(refreshFallback.status).toBe(200);
+    expect(refreshFallback.body.data.accessToken).toBeTruthy();
+  });
 });

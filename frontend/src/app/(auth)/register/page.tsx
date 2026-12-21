@@ -64,7 +64,6 @@ function RegisterFlow() {
   const [verificationId, setVerificationId] = useState('');
   const [maskedTarget, setMaskedTarget] = useState('');
   const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
-  const [devOtpPreview, setDevOtpPreview] = useState('');
   const [expiresCountdown, setExpiresCountdown] = useState(0);
   const [resendCooldown, setResendCooldown] = useState(0);
 
@@ -151,6 +150,12 @@ function RegisterFlow() {
     action: 'send' | 'resend' = 'send'
   ) => {
     if (sendingOtpRef.current) return;
+    if (chosenChannel === 'mobile' && !channels.smsAvailable) {
+      setError(
+        'Mobile SMS OTP service is currently pending gateway setup. Please select Verify via Email Address to receive your OTP — your mobile number is saved and works for sign-in.'
+      );
+      return;
+    }
     sendingOtpRef.current = true;
     setLoading(true);
     setError('');
@@ -164,7 +169,6 @@ function RegisterFlow() {
         alreadySent?: boolean;
         deliveryStatus: 'sent' | 'pending_provider';
         channels?: ChannelStatus;
-        devOtpPreview?: string;
       }>('/auth/register/send-otp', {
         method: 'POST',
         body: JSON.stringify({
@@ -191,7 +195,6 @@ function RegisterFlow() {
           variant: 'default',
         });
       } else {
-        setDevOtpPreview(res.data.devOtpPreview || '');
         setOtpDigits(['', '', '', '', '', '']);
         setResendCooldown(30);
         pushToast({
@@ -535,17 +538,19 @@ function RegisterFlow() {
 
                 <button
                   type="button"
-                  disabled={!channels.smsAvailable}
                   onClick={() => {
-                    if (!channels.smsAvailable) return;
                     setChannel('mobile');
-                    setError('');
+                    if (!channels.smsAvailable) {
+                      setError(
+                        'Mobile SMS OTP service is currently pending gateway setup. Please select Verify via Email Address to receive your 6-digit OTP.'
+                      );
+                    } else {
+                      setError('');
+                    }
                   }}
                   className={cn(
                     'flex w-full items-start gap-3 rounded-[4px] border p-3.5 text-left transition-all',
-                    !channels.smsAvailable
-                      ? 'cursor-not-allowed border-border/60 bg-ivory/60 opacity-75'
-                      : channel === 'mobile'
+                    channel === 'mobile'
                       ? 'border-brown bg-champagne/35 ring-1 ring-brown/20'
                       : 'border-border bg-white hover:border-brown/45'
                   )}
@@ -553,9 +558,7 @@ function RegisterFlow() {
                   <div
                     className={cn(
                       'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
-                      channel === 'mobile' && channels.smsAvailable
-                        ? 'bg-brown text-ivory'
-                        : 'bg-ivory text-brown'
+                      channel === 'mobile' ? 'bg-brown text-ivory' : 'bg-ivory text-brown'
                     )}
                   >
                     <Smartphone className="h-4 w-4" />
@@ -577,13 +580,13 @@ function RegisterFlow() {
                           ? 'SMS Ready'
                           : channels.smsAvailable
                           ? 'SMS OTP'
-                          : 'Offline'}
+                          : 'SMS Gateway Pending'}
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-brown-muted">
                       {channels.smsAvailable
                         ? `Send 6-digit SMS code to ${maskedMobile}`
-                        : 'SMS gateway not enabled on server — verify instantly via Email above (mobile login still works afterwards).'}
+                        : `Mobile number ${maskedMobile} works for sign-in; SMS OTP requires Twilio/Fast2SMS configuration — use Email OTP above for now.`}
                     </p>
                   </div>
                 </button>
@@ -641,24 +644,6 @@ function RegisterFlow() {
                   : 'Code expired — please request a new OTP'}
               </p>
             </div>
-
-            {devOtpPreview && (
-              <div className="flex items-center justify-between gap-2 rounded-[3px] border border-terracotta/40 bg-champagne/45 px-3 py-2 text-xs">
-                <div className="min-w-0">
-                  <p className="font-semibold text-brown">Dev Verification Preview</p>
-                  <p className="font-mono text-sm font-bold tracking-widest text-terracotta">
-                    {devOtpPreview}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setOtpDigits(devOtpPreview.split(''))}
-                  className="shrink-0 rounded-[3px] border border-brown/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-brown hover:bg-ivory"
-                >
-                  Fill Code
-                </button>
-              </div>
-            )}
 
             <div className="flex justify-center gap-1.5 sm:gap-2.5">
               {otpDigits.map((digit, index) => (

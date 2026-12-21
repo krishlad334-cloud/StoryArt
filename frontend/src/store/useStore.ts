@@ -1,7 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
-import { apiFetch, clearStoredAccessToken } from '@/lib/api';
+import { apiFetch, clearStoredAccessToken, getStoredRefreshToken, tryRefreshSession } from '@/lib/api';
 import { getOrCreateGuestSessionId } from '@/lib/utils';
 import { CartSummary, CustomFrameConfig, NotificationItem, Product, User } from '@/types';
 
@@ -100,9 +100,37 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
 
   fetchMe: async () => {
     try {
-      const res = await apiFetch<{ user: User }>('/auth/me', { skipAuthRefresh: false });
-      set({ user: res.data.user, authLoaded: true });
-      return res.data.user;
+      let res = await apiFetch<{
+        authenticated: boolean;
+        user: User | null;
+        hasRefreshCookie?: boolean;
+      }>('/auth/session', { skipAuthRefresh: true });
+
+      if (!res.data.authenticated && (res.data.hasRefreshCookie || getStoredRefreshToken())) {
+        const refreshed = await tryRefreshSession();
+        if (refreshed) {
+          res = await apiFetch<{
+            authenticated: boolean;
+            user: User | null;
+            hasRefreshCookie?: boolean;
+          }>('/auth/session', { skipAuthRefresh: true });
+        }
+      }
+
+      if (res.data.authenticated && res.data.user) {
+        set({ user: res.data.user, authLoaded: true });
+        return res.data.user;
+      }
+
+      clearStoredAccessToken();
+      set({
+        user: null,
+        authLoaded: true,
+        notifications: [],
+        unreadNotificationsCount: 0,
+        notificationsError: null,
+      });
+      return null;
     } catch (err) {
       const status =
         typeof err === 'object' && err !== null && 'status' in err
