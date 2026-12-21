@@ -26,6 +26,16 @@ const cleanEnvValue = (value: string | undefined, fallback = ''): string => {
   return trimmed;
 };
 
+const isLocalHostname = (url: string): boolean => {
+  try {
+    const { hostname } = new URL(url);
+    return hostname === 'localhost' || hostname === '127.0.0.1';
+  } catch {
+    return true;
+  }
+};
+
+const productionFrontendOrigin = 'https://storyart-beta.vercel.app';
 const isProduction = process.env.NODE_ENV === 'production';
 const inferredAppUrl = stripTrailingSlash(
   process.env.APP_URL ||
@@ -36,10 +46,13 @@ const isRenderRuntime =
   process.env.RENDER === 'true' || Boolean(process.env.RENDER_EXTERNAL_URL);
 const isHostedHttps =
   isProduction || isRenderRuntime || inferredAppUrl.startsWith('https://');
-const frontendUrl = stripTrailingSlash(
-  process.env.FRONTEND_URL ||
-    (isHostedHttps ? 'https://storyart-beta.vercel.app' : 'http://localhost:3000')
-);
+const rawFrontendUrl = stripTrailingSlash(process.env.FRONTEND_URL || '');
+const frontendUrl =
+  rawFrontendUrl && (!isHostedHttps || !isLocalHostname(rawFrontendUrl))
+    ? rawFrontendUrl
+    : isHostedHttps
+    ? productionFrontendOrigin
+    : 'http://localhost:3000';
 
 if (isProduction) {
   const requiredSecrets = [
@@ -107,8 +120,8 @@ export const env = {
   smtpRelaySecret: cleanEnvValue(process.env.SMTP_RELAY_SECRET),
   smtpTransportUrl:
     cleanEnvValue(process.env.SMTP_TRANSPORT_URL) ||
-    (isRenderRuntime && /^https:\/\//i.test(frontendUrl)
-      ? `${frontendUrl}/api/smtp-transport`
+    (isHostedHttps
+      ? `${/^https:\/\//i.test(frontendUrl) ? frontendUrl : productionFrontendOrigin}/api/smtp-transport`
       : ''),
   emailFrom:
     cleanEnvValue(process.env.EMAIL_FROM) ||
