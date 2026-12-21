@@ -80,8 +80,10 @@ export const wrapStoryArtEmail = (
 
 const dispatchViaBrevoApi = async (payload: EmailPayload): Promise<{ status: 'sent' }> => {
   const sender = parseEmailFrom(env.emailFrom);
+  const fileAttachments = payload.attachments?.filter((a) => !a.cid) ?? [];
   const response = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
+    signal: AbortSignal.timeout(15_000),
     headers: {
       'api-key': env.brevoApiKey,
       'Content-Type': 'application/json',
@@ -93,9 +95,9 @@ const dispatchViaBrevoApi = async (payload: EmailPayload): Promise<{ status: 'se
       subject: payload.subject,
       htmlContent: payload.html,
       ...(payload.text ? { textContent: payload.text } : {}),
-      ...(payload.attachments?.length
+      ...(fileAttachments.length
         ? {
-            attachment: payload.attachments.map((attachment) => ({
+            attachment: fileAttachments.map((attachment) => ({
               name: attachment.filename,
               content: attachment.content.toString('base64'),
             })),
@@ -111,8 +113,10 @@ const dispatchViaBrevoApi = async (payload: EmailPayload): Promise<{ status: 'se
 };
 
 const dispatchViaResendApi = async (payload: EmailPayload): Promise<{ status: 'sent' }> => {
+  const fileAttachments = payload.attachments?.filter((a) => !a.cid) ?? [];
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
+    signal: AbortSignal.timeout(15_000),
     headers: {
       Authorization: `Bearer ${env.resendApiKey}`,
       'Content-Type': 'application/json',
@@ -123,11 +127,15 @@ const dispatchViaResendApi = async (payload: EmailPayload): Promise<{ status: 's
       subject: payload.subject,
       html: payload.html,
       text: payload.text,
-      attachments: payload.attachments?.map((attachment) => ({
-        filename: attachment.filename,
-        content: attachment.content.toString('base64'),
-        content_type: attachment.contentType,
-      })),
+      ...(fileAttachments.length
+        ? {
+            attachments: fileAttachments.map((attachment) => ({
+              filename: attachment.filename,
+              content: attachment.content.toString('base64'),
+              content_type: attachment.contentType,
+            })),
+          }
+        : {}),
     }),
   });
   if (!response.ok) {
@@ -184,7 +192,15 @@ export const sendEmail = async (
     });
     return { status: 'sent' };
   } catch (err) {
-    console.error('[Email] Delivery error:', err);
-    return { status: 'failed', reason: err instanceof Error ? err.message : 'Unknown email error' };
+    const msg = err instanceof Error ? err.message : 'Unknown email error';
+    if (/ETIMEDOUT|ECONNREFUSED|ENETUNREACH/i.test(msg)) {
+      console.error(
+        '[Email] SMTP connection failed (Render Free Tier blocks outbound SMTP ports 587/465; configure BREVO_API_KEY for HTTPS port 443 delivery):',
+        msg
+      );
+    } else {
+      console.error('[Email] Delivery error:', err);
+    }
+    return { status: 'failed', reason: msg };
   }
 };

@@ -131,3 +131,40 @@ export function generateCode128Png(
     pngChunk('IEND', Buffer.alloc(0)),
   ]);
 }
+
+/**
+ * Render an email-safe HTML table representation of a Code 128-B barcode.
+ * Works consistently across Gmail, Outlook, Brevo API, Resend API, and SMTP without broken SVG/CID tags.
+ */
+export function generateCode128EmailHtml(
+  rawValue: string,
+  options?: { modulePx?: number; heightPx?: number }
+): string {
+  const { value, modules } = encodeCode128BModules(rawValue);
+  const modulePx = Math.max(1, Math.min(3, options?.modulePx ?? 1));
+  const heightPx = Math.max(18, Math.min(60, options?.heightPx ?? 28));
+
+  const runs: Array<{ dark: boolean; count: number }> = [];
+  for (const bit of modules) {
+    const dark = bit === 1;
+    const prev = runs[runs.length - 1];
+    if (prev && prev.dark === dark) {
+      prev.count += 1;
+    } else {
+      runs.push({ dark, count: 1 });
+    }
+  }
+
+  const cells = runs
+    .map(
+      (run) =>
+        `<td width="${run.count * modulePx}" height="${heightPx}" bgcolor="${
+          run.dark ? '#111827' : '#FFFFFF'
+        }" style="width:${run.count * modulePx}px;height:${heightPx}px;background:${
+          run.dark ? '#111827' : '#FFFFFF'
+        };padding:0;margin:0;font-size:0;line-height:0;">&nbsp;</td>`
+    )
+    .join('');
+
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" aria-label="Barcode ${value}" style="border-collapse:collapse;background:#FFFFFF;border:1px solid #EAE2D3;display:inline-table;"><tr><td style="padding:4px 8px;background:#FFFFFF;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;"><tr>${cells}</tr></table></td></tr></table>`;
+}

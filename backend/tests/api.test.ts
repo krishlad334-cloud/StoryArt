@@ -1612,15 +1612,12 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
             filename: `STORYART-Invoice-${codOrder.orderNumber}.pdf`,
             contentType: 'application/pdf',
           }),
-          expect.objectContaining({
-            filename: `barcode-${codOrder.orderNumber}.png`,
-            contentType: 'image/png',
-          }),
         ]),
       })
     );
 
     const codCall = sendEmailSpy.mock.calls[0]?.[0];
+    expect(codCall?.html).toContain(`Barcode ${codOrder.orderNumber}`);
     const codPdfAtt = codCall?.attachments?.find((a) => a.filename.endsWith('.pdf'));
     expect(codPdfAtt?.content.subarray(0, 5).toString('ascii')).toBe('%PDF-');
 

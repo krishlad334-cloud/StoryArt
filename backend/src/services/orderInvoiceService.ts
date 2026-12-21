@@ -8,7 +8,7 @@ import { IOrder, Order } from '../models/Order';
 import { Payment } from '../models/Payment';
 import { User } from '../models/User';
 import { emitToUser } from '../sockets';
-import { generateCode128Png } from '../utils/barcode';
+import { generateCode128EmailHtml, generateCode128Png } from '../utils/barcode';
 import { EmailPayload, sendEmail, wrapStoryArtEmail } from './emailService';
 
 export interface PaymentSnapshot {
@@ -579,12 +579,10 @@ export const dispatchOrderConfirmationWithInvoice = async (
   const runEmailTask = async () => {
     try {
       const pdfBuffer = await generateOrderInvoicePdf(claimedOrder, payment);
-      const orderBarcodePng = generateCode128Png(claimedOrder.orderNumber, {
-        moduleWidth: 2,
-        height: 44,
-        marginModules: 6,
+      const orderBarcodeHtml = generateCode128EmailHtml(claimedOrder.orderNumber, {
+        modulePx: 1,
+        heightPx: 34,
       });
-      const orderBarcodeCid = `order-barcode-${claimedOrder.orderNumber}`;
 
       const attachments: NonNullable<EmailPayload['attachments']> = [
         {
@@ -592,28 +590,14 @@ export const dispatchOrderConfirmationWithInvoice = async (
           content: pdfBuffer,
           contentType: 'application/pdf',
         },
-        {
-          filename: `barcode-${claimedOrder.orderNumber}.png`,
-          content: orderBarcodePng,
-          contentType: 'image/png',
-          cid: orderBarcodeCid,
-        },
       ];
 
       const itemRowsHtml = (
         await Promise.all(
           claimedOrder.items.map(async (item, idx) => {
-            const skuBarcodeCid = `sku-barcode-${idx}-${claimedOrder.orderNumber}`;
-            const skuBarcodePng = generateCode128Png(item.sku || claimedOrder.orderNumber, {
-              moduleWidth: 1,
-              height: 24,
-              marginModules: 4,
-            });
-            attachments.push({
-              filename: `sku-${idx}.png`,
-              content: skuBarcodePng,
-              contentType: 'image/png',
-              cid: skuBarcodeCid,
+            const skuBarcodeHtml = generateCode128EmailHtml(item.sku || claimedOrder.orderNumber, {
+              modulePx: 1,
+              heightPx: 20,
             });
 
             const imageAsset = await loadProductImageAsset(item.image);
@@ -649,7 +633,7 @@ export const dispatchOrderConfirmationWithInvoice = async (
                         ${item.variantLabel ? `${escapeHtml(item.variantLabel)} &middot; ` : ''}SKU: ${escapeHtml(item.sku)} &middot; Qty: ${item.quantity}
                       </div>
                       <div style="margin-top:6px;">
-                        <img src="cid:${skuBarcodeCid}" alt="Barcode ${escapeHtml(item.sku)}" height="22" style="display:block;" />
+                        ${skuBarcodeHtml}
                       </div>
                     </td>
                     <td align="right" valign="top" style="font-weight:bold;color:#183D34;font-size:13px;white-space:nowrap;">
@@ -679,8 +663,8 @@ export const dispatchOrderConfirmationWithInvoice = async (
           </tr>
           <tr>
             <td align="center" style="padding:0 16px 14px 16px;">
-              <img src="cid:${orderBarcodeCid}" alt="Order Barcode ${escapeHtml(claimedOrder.orderNumber)}" height="38" style="display:block;margin:0 auto;" />
-              <div style="font-family:monospace;font-size:10px;color:#4D5A52;margin-top:3px;">${escapeHtml(claimedOrder.orderNumber)}</div>
+              ${orderBarcodeHtml}
+              <div style="font-family:monospace;font-size:10px;color:#4D5A52;margin-top:4px;">${escapeHtml(claimedOrder.orderNumber)}</div>
             </td>
           </tr>
         </table>
