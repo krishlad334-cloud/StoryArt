@@ -1,18 +1,53 @@
 'use client';
 
 import React from 'react';
+import { usePathname } from 'next/navigation';
 
-const whatsappUrl =
-  'https://wa.me/919924440196?text=Hello%20STORY%20ART%2C%20I%20would%20like%20some%20help.';
+const WHATSAPP_NUMBER = '919924440196';
+
+/** Build a polite, context-aware WhatsApp inquiry URL tailored to the current gallery page. */
+function buildWhatsAppInquiryUrl(pathname: string): string {
+  let message =
+    "Hello STORY ART Team, I'm exploring your gallery collection and would love help choosing a canvas artwork or roller blind for my space.";
+
+  if (pathname.startsWith('/product/')) {
+    const slug = pathname.replace('/product/', '').split('/')[0] || '';
+    const title = slug
+      .split('-')
+      .filter(Boolean)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+    if (title) {
+      message = `Hello STORY ART Team, I'm interested in "${title}" and would like details on available sizes, finish, and delivery.`;
+    }
+  } else if (pathname.startsWith('/auction')) {
+    message =
+      "Hello STORY ART Team, I'd like curator assistance regarding an artwork in your Seven Days Live Auction.";
+  } else if (
+    pathname.startsWith('/cart') ||
+    pathname.startsWith('/checkout') ||
+    pathname.startsWith('/track-order') ||
+    pathname.startsWith('/orders') ||
+    pathname.startsWith('/account/orders')
+  ) {
+    message =
+      'Hello STORY ART Team, I need assistance with my order or delivery status. Could you please help?';
+  }
+
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+}
 
 export function WhatsAppContactButton() {
+  const pathname = usePathname() || '/';
+  const whatsappUrl = buildWhatsAppInquiryUrl(pathname);
+
   return (
     <a
       href={whatsappUrl}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Contact the STORY ART owner on WhatsApp"
-      title="Chat with us on WhatsApp"
+      aria-label="Message STORY ART Curator on WhatsApp"
+      title="Chat with STORY ART Curator on WhatsApp"
       className="whatsapp-contact-button fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-50 inline-flex h-16 w-16 items-center justify-center rounded-full border-[3px] border-[#168F49] bg-[radial-gradient(circle_at_32%_24%,#51D477_0%,#25BC5D_52%,#079447_100%)] text-white transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F8F53] focus-visible:ring-offset-2 lg:bottom-6"
     >
       <svg aria-hidden="true" viewBox="0 0 448 512" className="h-9 w-9 fill-current">
