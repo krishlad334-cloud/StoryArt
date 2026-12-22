@@ -39,7 +39,7 @@ export default function AdminCategoriesPage() {
           name,
           description,
           displayOrder: Number(displayOrder),
-          image: '/images/canvas-art/abstract-earth.svg',
+          image: '/images/canvas-earth-horizon.jpg',
         }),
       });
       setName('');

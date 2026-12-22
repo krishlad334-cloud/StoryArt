@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     description: 'Unframed, gallery-wrapped canvas artwork for the spaces you call home.',
     images: [
       {
-        url: '/images/canvas-art/hero-room.svg',
+        url: '/images/hero-gallery.jpg',
         width: 1800,
         height: 1100,
         alt: 'Unframed canvas artwork in a bright living room',

@@ -349,7 +349,7 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
         productType: 'physical',
         category: String(canvasCategory!._id),
         tags: ['canvas'],
-        images: [{ url: '/images/canvas-art/abstract-earth.svg', alt: 'Canvas test artwork' }],
+        images: [{ url: '/images/canvas-earth-horizon.jpg', alt: 'Canvas test artwork' }],
         basePrice: 4000,
         sku: `SA-TEST-${Date.now()}`,
         variants: [

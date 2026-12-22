@@ -36,10 +36,10 @@ const FALLBACK_QUOTES = [
 ];
 
 const FALLBACK_SOCIAL_IMAGES = [
-  { src: '/images/canvas-art/terracotta-horizon.svg', caption: 'Terracotta, texture, and warm light' },
-  { src: '/images/canvas-art/abstract-earth.svg', caption: 'Earth tones on gallery-wrapped canvas' },
-  { src: '/images/canvas-art/botanical.svg', caption: 'A quiet botanical canvas study' },
-  { src: '/images/canvas-art/meadow.svg', caption: 'Soft colour inspired by the outdoors' },
+  { src: '/images/impasto-terracotta-oak.jpg', caption: 'Terracotta, texture, and warm light' },
+  { src: '/images/canvas-earth-horizon.jpg', caption: 'Earth tones on gallery-wrapped canvas' },
+  { src: '/images/canvas-art/eucalyptus-diptych-canvas.jpg', caption: 'A quiet botanical canvas study' },
+  { src: '/images/canvas-art/wildflower-meadow-canvas.jpg', caption: 'Soft colour inspired by the outdoors' },
 ];
 
 export function CountdownClock({ endTime }: { endTime: string }) {
@@ -192,8 +192,8 @@ export function WallArtSection({ section }: { section: HomepageSection }) {
 
         <div className="relative min-h-[300px] overflow-hidden bg-[#e8dccb] sm:min-h-[420px] lg:min-h-full">
           <img
-            src="/images/canvas-art/hero-room.svg"
-            alt="Unframed canvas artworks styled in a bright living room"
+            src={resolveImageUrl(section.content?.image || '/images/canvas-art/wall-art-living-room.jpg')}
+            alt="Unframed canvas artworks styled in a sunlit modern living room"
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
           />
           <div className="absolute bottom-4 left-4 bg-ivory/95 px-3.5 py-1.5 text-[11px] font-medium text-brown shadow-sm backdrop-blur-xs sm:bottom-6 sm:left-6">

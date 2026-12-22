@@ -9,7 +9,7 @@ export default function AboutPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 lg:min-h-[560px] xl:min-h-[620px]">
           <div className="relative min-h-[320px] overflow-hidden bg-[#e8dccb] sm:min-h-[420px] lg:min-h-full">
             <img
-              src="/images/canvas-art/hero-room.svg"
+              src="/images/canvas-art/wall-art-living-room.jpg"
               alt="Unframed canvas artwork styled in a warm, sunlit living room"
               className="absolute inset-0 h-full w-full object-cover"
             />

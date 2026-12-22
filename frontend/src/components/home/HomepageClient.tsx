@@ -65,7 +65,7 @@ const FALLBACK_COLLECTION_ITEMS = [
     title: 'Abstract in warm earth tones',
     description: 'Layered texture and soft terracotta for a room that feels grounded.',
     href: '/shop?category=abstract-art',
-    image: '/images/canvas-art/terracotta-horizon.svg',
+    image: '/images/impasto-terracotta-oak.jpg',
   },
   {
     title: 'Designer printed roller blinds',
@@ -77,15 +77,15 @@ const FALLBACK_COLLECTION_ITEMS = [
     title: 'Linen, sienna & quiet neutrals',
     description: 'Natural colour and tactile canvas artwork for calmer corners.',
     href: '/shop?category=canvas-art',
-    image: '/images/canvas-art/abstract-earth.svg',
+    image: '/images/canvas-earth-horizon.jpg',
   },
 ];
 
 const FALLBACK_CATEGORIES: Category[] = [
-  ['canvas-art', 'Canvas Art', '/images/canvas-art/abstract-earth.svg'],
+  ['canvas-art', 'Canvas Art', '/images/canvas-earth-horizon.jpg'],
   ['roller-blinds', 'Roller Blinds', '/images/roller-blinds/emerald-leaf-trellis-blind.jpg'],
-  ['abstract-art', 'Abstract Canvas', '/images/canvas-art/terracotta-horizon.svg'],
-  ['wall-art', 'Wall Canvas', '/images/canvas-art/hero-room.svg'],
+  ['abstract-art', 'Abstract Canvas', '/images/impasto-terracotta-oak.jpg'],
+  ['wall-art', 'Wall Canvas', '/images/canvas-art/wall-art-living-room.jpg'],
 ].map(([slug, name, image], index) => ({
   _id: `fallback-category-${slug}`,
   slug,
@@ -156,7 +156,7 @@ const FALLBACK_BESTSELLER_ARTWORKS: FallbackArtwork[] = [
     slug: 'terracotta-horizon-impasto-canvas',
     category: 'Abstract Canvas',
     description: 'Hand-textured terracotta and warm ivory impasto on gallery-wrapped canvas.',
-    image: '/images/canvas-art/terracotta-horizon.svg',
+    image: '/images/impasto-terracotta-oak.jpg',
     price: 5490,
     compareAtPrice: 6490,
     badge: 'Bestseller',
@@ -229,7 +229,7 @@ const FALLBACK_NEW_ARRIVAL_ARTWORKS: FallbackArtwork[] = [
     slug: 'raw-linen-sienna-earth-canvas',
     category: 'Canvas Art',
     description: 'Minimal raw-linen texture and warm sienna relief on unframed canvas.',
-    image: '/images/canvas-art/abstract-earth.svg',
+    image: '/images/canvas-earth-horizon.jpg',
     price: 6490,
     compareAtPrice: 7490,
     badge: 'New Canvas',

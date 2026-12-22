@@ -36,15 +36,20 @@ const assertVisibleImagesLoaded = async (page: import('@playwright/test').Page) 
     .toEqual([]);
 };
 
-const assertCanvasCropAssetsAreSelfContained = async (
+const assertCanvasPhotoAssetsAreHealthy = async (
   page: import('@playwright/test').Page
 ) => {
-  for (const asset of ['terracotta-horizon', 'abstract-earth', 'botanical', 'meadow']) {
-    const response = await page.request.get(
-      new URL(`/images/canvas-art/${asset}.svg`, page.url()).toString()
-    );
+  for (const assetPath of [
+    '/images/hero-gallery.jpg',
+    '/images/canvas-art/wall-art-living-room.jpg',
+    '/images/impasto-terracotta-oak.jpg',
+    '/images/canvas-earth-horizon.jpg',
+    '/images/canvas-art/eucalyptus-diptych-canvas.jpg',
+    '/images/canvas-art/wildflower-meadow-canvas.jpg',
+  ]) {
+    const response = await page.request.get(new URL(assetPath, page.url()).toString());
     expect(response.ok()).toBe(true);
-    expect(await response.text()).toMatch(/href="data:image\/jpeg;base64,/);
+    expect(response.headers()['content-type']).toMatch(/image\/jpeg/i);
   }
 };
 
@@ -65,7 +70,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
       page.getByRole('link', { name: /Raw Linen & Sienna Earth Gallery Canvas/i }).first()
     ).toBeVisible();
     await assertNoOverflow(page);
-    await assertCanvasCropAssetsAreSelfContained(page);
+    await assertCanvasPhotoAssetsAreHealthy(page);
     await assertVisibleImagesLoaded(page);
 
     await page.goto('/landing');

@@ -15,23 +15,23 @@ interface HeroSlide {
 
 const DEFAULT_HERO_SLIDES: HeroSlide[] = [
   {
-    src: '/images/canvas-art/hero-room.svg',
+    src: '/images/hero-gallery.jpg',
     title: 'Canvas art, made to feel at home',
     credit: 'Unframed canvas collection',
   },
   {
-    src: '/images/canvas-art/terracotta-horizon.svg',
-    title: 'Terracotta Horizon',
+    src: '/images/canvas-art/wall-art-living-room.jpg',
+    title: 'Architectural Living Space Diptych',
     credit: 'Gallery-wrapped canvas',
   },
   {
-    src: '/images/canvas-art/abstract-earth.svg',
-    title: 'Sienna Earth',
+    src: '/images/canvas-art/travertine-arches-canvas.jpg',
+    title: 'Travertine Arches Impasto',
     credit: 'Linen-textured canvas',
   },
   {
-    src: '/images/canvas-art/botanical.svg',
-    title: 'Quiet Botanical',
+    src: '/images/canvas-art/eucalyptus-diptych-canvas.jpg',
+    title: 'Quiet Botanical Diptych',
     credit: 'Canvas art for calm spaces',
   },
 ];
@@ -70,10 +70,11 @@ export function AnimatedHeroExhibition({
 
   const slides = useMemo(() => {
     if (!primaryImg) return DEFAULT_HERO_SLIDES;
-    const withoutDuplicate = DEFAULT_HERO_SLIDES.filter((s) => s.src !== primaryImg);
+    const normalizedPrimary = resolveImageUrl(primaryImg);
+    const withoutDuplicate = DEFAULT_HERO_SLIDES.filter((s) => s.src !== normalizedPrimary);
     return [
       {
-        src: primaryImg,
+        src: normalizedPrimary,
         title: section.content?.heroCaption || 'Atelier Exhibition',
         credit: 'Story Art Curated Gallery',
       },

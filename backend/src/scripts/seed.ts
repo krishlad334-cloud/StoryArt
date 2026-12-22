@@ -134,20 +134,20 @@ export const seedDatabase = async (skipDisconnect = false) => {
 
   // Categories
   const categoryDefinitions = [
-    { name: 'Wall Art', slug: 'wall-art', image: '/images/canvas-art/hero-room.svg', displayOrder: 1, description: 'Unframed, gallery-wrapped canvas art made to bring warmth and character to your walls.' },
+    { name: 'Wall Art', slug: 'wall-art', image: '/images/canvas-art/wall-art-living-room.jpg', displayOrder: 1, description: 'Unframed, gallery-wrapped canvas art made to bring warmth and character to your walls.' },
     { name: 'Wooden Frames', slug: 'wooden-frames', image: '/images/impasto-terracotta-oak.jpg', displayOrder: 2, description: 'Hand-finished American walnut, white oak, and ash timber frames.' },
     { name: 'Metal Frames', slug: 'metal-frames', image: '/images/botanical-sage-brass.jpg', displayOrder: 3, description: 'Brushed champagne brass and architectural anodized aluminum profiles.' },
     { name: 'Acrylic Frames', slug: 'acrylic-frames', image: '/images/acrylic-geometric-brass.jpg', displayOrder: 4, description: 'Museum-grade optical crystal acrylic floating frames with brass standoffs.' },
-    { name: 'Canvas Art', slug: 'canvas-art', image: '/images/canvas-art/abstract-earth.svg', displayOrder: 5, description: 'Gallery-wrapped canvas prints on a sturdy timber stretcher, with no external frame.' },
+    { name: 'Canvas Art', slug: 'canvas-art', image: '/images/canvas-earth-horizon.jpg', displayOrder: 5, description: 'Gallery-wrapped canvas prints on a sturdy timber stretcher, with no external frame.' },
     { name: 'Roller Blinds', slug: 'roller-blinds', image: '/images/roller-blinds/emerald-leaf-trellis-blind.jpg', displayOrder: 6, description: 'Architectural printed blackout and light-filtering canvas window roller blinds with smooth chain-pull hardware.' },
-    { name: 'Abstract Canvas', slug: 'abstract-art', image: '/images/canvas-art/terracotta-horizon.svg', displayOrder: 7, description: 'Expressive abstract canvas art in earthy terracotta, raw umber, and warm ivory.' },
-    { name: 'Nature Art', slug: 'nature-art', image: '/images/canvas-art/meadow.svg', displayOrder: 7, description: 'Botanical olive studies and tranquil mist-covered landscapes.' },
-    { name: 'Vintage Art', slug: 'vintage-art', image: '/images/canvas-art/meadow.svg', displayOrder: 8, description: 'Quiet landscapes and nostalgic tones on gallery-wrapped canvas.' },
-    { name: 'Modern Art', slug: 'modern-art', image: '/images/canvas-art/abstract-earth.svg', displayOrder: 9, description: 'Contemporary geometry, warm minimalism, and spatial forms on canvas.' },
+    { name: 'Abstract Canvas', slug: 'abstract-art', image: '/images/impasto-terracotta-oak.jpg', displayOrder: 7, description: 'Expressive abstract canvas art in earthy terracotta, raw umber, and warm ivory.' },
+    { name: 'Nature Art', slug: 'nature-art', image: '/images/canvas-art/wildflower-meadow-canvas.jpg', displayOrder: 7, description: 'Botanical olive studies and tranquil mist-covered landscapes.' },
+    { name: 'Vintage Art', slug: 'vintage-art', image: '/images/canvas-art/tuscan-triptych-canvas.jpg', displayOrder: 8, description: 'Quiet landscapes and nostalgic tones on gallery-wrapped canvas.' },
+    { name: 'Modern Art', slug: 'modern-art', image: '/images/canvas-art/bauhaus-gallery-canvas.jpg', displayOrder: 9, description: 'Contemporary geometry, warm minimalism, and spatial forms on canvas.' },
     { name: 'Digital Templates', slug: 'digital-templates', image: '/images/digital-templates-flatlay.jpg', displayOrder: 10, description: 'Instant high-resolution 300 DPI printable gallery artworks and templates.' },
     { name: 'Personalized Frames', slug: 'personalized-frames', image: '/images/custom-frame-studio.jpg', displayOrder: 11, description: 'Upload your cherished memories and bespoke-frame them with museum mats.' },
-    { name: 'Premium Collection', slug: 'premium-collection', image: '/images/canvas-art/terracotta-horizon.svg', displayOrder: 12, description: 'Flagship canvas artworks selected by our lead curators.' },
-    { name: 'Limited Edition Collection', slug: 'limited-edition', image: '/images/canvas-art/botanical.svg', displayOrder: 13, description: 'Small-batch canvas artworks selected by our curators.' },
+    { name: 'Premium Collection', slug: 'premium-collection', image: '/images/canvas-art/travertine-arches-canvas.jpg', displayOrder: 12, description: 'Flagship canvas artworks selected by our lead curators.' },
+    { name: 'Limited Edition Collection', slug: 'limited-edition', image: '/images/canvas-art/eucalyptus-diptych-canvas.jpg', displayOrder: 13, description: 'Small-batch canvas artworks selected by our curators.' },
   ];
 
   const categoryMap = new Map<string, any>();
@@ -242,7 +242,7 @@ export const seedDatabase = async (skipDisconnect = false) => {
       subcategory: categoryMap.get('canvas-art')._id,
       tags: ['impasto', 'terracotta', 'canvas', 'gallery wrap', 'bestseller'],
       images: [
-        { url: '/images/canvas-art/terracotta-horizon.svg', alt: 'Unframed Terracotta Horizon impasto canvas artwork', isPrimary: true },
+        { url: '/images/impasto-terracotta-oak.jpg', alt: 'Unframed Terracotta Horizon impasto canvas artwork', isPrimary: true },
       ],
       basePrice: 6490,
       discountPrice: 5490,
@@ -564,7 +564,7 @@ export const seedDatabase = async (skipDisconnect = false) => {
       subcategory: categoryMap.get('wall-art')._id,
       tags: ['canvas', 'linen', 'sienna', 'minimalist'],
       images: [
-        { url: '/images/canvas-art/abstract-earth.svg', alt: 'Unframed raw linen and sienna abstract canvas artwork', isPrimary: true },
+        { url: '/images/canvas-earth-horizon.jpg', alt: 'Unframed raw linen and sienna abstract canvas artwork', isPrimary: true },
       ],
       basePrice: 7490,
       discountPrice: 6490,

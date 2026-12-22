@@ -105,28 +105,37 @@ export function formatBytes(bytes: number): string {
   return `${val.toFixed(1)} ${units[idx]}`;
 }
 
-export function resolveImageUrl(url?: string | null): string {
-  if (!url) return '/images/canvas-art/abstract-earth.svg';
+const LEGACY_SVG_REPLACEMENTS: Record<string, string> = {
+  '/images/canvas-art/hero-room.svg': '/images/canvas-art/wall-art-living-room.jpg',
+  '/images/canvas-art/terracotta-horizon.svg': '/images/impasto-terracotta-oak.jpg',
+  '/images/canvas-art/abstract-earth.svg': '/images/canvas-earth-horizon.jpg',
+  '/images/canvas-art/botanical.svg': '/images/canvas-art/eucalyptus-diptych-canvas.jpg',
+  '/images/canvas-art/meadow.svg': '/images/canvas-art/wildflower-meadow-canvas.jpg',
+};
 
+export function resolveImageUrl(url?: string | null): string {
+  if (!url) return '/images/canvas-earth-horizon.jpg';
+
+  const normalized = LEGACY_SVG_REPLACEMENTS[url] || url;
   const backendOrigin = getBackendOrigin();
 
-  if (url.startsWith('/images/')) {
-    return url;
+  if (normalized.startsWith('/images/')) {
+    return normalized;
   }
 
-  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/uploads\//i.test(url)) {
-    const uploadPath = url.replace(/^https?:\/\/[^/]+/i, '');
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/uploads\//i.test(normalized)) {
+    const uploadPath = normalized.replace(/^https?:\/\/[^/]+/i, '');
     return `${backendOrigin}${uploadPath}`;
   }
 
-  if (url.startsWith('http://') || url.startsWith('https://')) {
-    return url;
+  if (normalized.startsWith('http://') || normalized.startsWith('https://')) {
+    return normalized;
   }
 
-  if (url.startsWith('/uploads/')) {
-    return `${backendOrigin}${url}`;
+  if (normalized.startsWith('/uploads/')) {
+    return `${backendOrigin}${normalized}`;
   }
-  return url;
+  return normalized;
 }
 
 export function getAuctionArtworkImage(auction: {
@@ -145,20 +154,20 @@ export function getAuctionArtworkImage(auction: {
 }
 
 const CANVAS_ARTWORK_IMAGES: Record<string, string> = {
-  'terracotta-horizon-impasto-canvas': '/images/canvas-art/terracotta-horizon.svg',
-  'raw-linen-sienna-earth-canvas': '/images/canvas-art/abstract-earth.svg',
+  'terracotta-horizon-impasto-canvas': '/images/impasto-terracotta-oak.jpg',
+  'raw-linen-sienna-earth-canvas': '/images/canvas-earth-horizon.jpg',
 };
 
 const CANVAS_CATEGORY_IMAGES: Record<string, string> = {
-  'abstract-art': '/images/canvas-art/terracotta-horizon.svg',
-  'canvas-art': '/images/canvas-art/abstract-earth.svg',
-  'limited-edition': '/images/canvas-art/botanical.svg',
-  'modern-art': '/images/canvas-art/abstract-earth.svg',
-  'nature-art': '/images/canvas-art/meadow.svg',
-  'premium-collection': '/images/canvas-art/terracotta-horizon.svg',
+  'abstract-art': '/images/impasto-terracotta-oak.jpg',
+  'canvas-art': '/images/canvas-earth-horizon.jpg',
+  'limited-edition': '/images/canvas-art/eucalyptus-diptych-canvas.jpg',
+  'modern-art': '/images/canvas-art/bauhaus-gallery-canvas.jpg',
+  'nature-art': '/images/canvas-art/wildflower-meadow-canvas.jpg',
+  'premium-collection': '/images/canvas-art/travertine-arches-canvas.jpg',
   'roller-blinds': '/images/roller-blinds/emerald-leaf-trellis-blind.jpg',
-  'vintage-art': '/images/canvas-art/meadow.svg',
-  'wall-art': '/images/canvas-art/hero-room.svg',
+  'vintage-art': '/images/canvas-art/tuscan-triptych-canvas.jpg',
+  'wall-art': '/images/canvas-art/wall-art-living-room.jpg',
 };
 
 const CANVAS_CATEGORY_LABELS: Record<string, string> = {

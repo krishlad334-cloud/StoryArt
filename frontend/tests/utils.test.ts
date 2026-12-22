@@ -88,11 +88,14 @@ describe('STORY ART Frontend Utilities', () => {
     expect(
       getCanvasArtworkImageUrl(
         'terracotta-horizon-impasto-canvas',
-        '/images/impasto-terracotta-oak.jpg'
+        '/images/canvas-art/terracotta-horizon.svg'
       )
-    ).toBe('/images/canvas-art/terracotta-horizon.svg');
-    expect(getCanvasCategoryImageUrl('wall-art', '/images/hero-gallery.jpg')).toBe(
-      '/images/canvas-art/hero-room.svg'
+    ).toBe('/images/impasto-terracotta-oak.jpg');
+    expect(getCanvasCategoryImageUrl('wall-art', '/images/canvas-art/hero-room.svg')).toBe(
+      '/images/canvas-art/wall-art-living-room.jpg'
+    );
+    expect(resolveImageUrl('/images/canvas-art/hero-room.svg')).toBe(
+      '/images/canvas-art/wall-art-living-room.jpg'
     );
     expect(getCanvasCategoryLabel('wall-art', 'Wall Art')).toBe('Canvas Wall Art');
     expect(getCanvasCategoryDescription('wall-art', 'Framed compositions.')).toContain(
