@@ -18,6 +18,10 @@ const createReviewSchema = z.object({
   rating: z.number().int().min(1).max(5),
   title: z.string().trim().min(3).max(120),
   comment: z.string().trim().min(5).max(1500),
+  images: z
+    .array(z.string().trim().min(1).max(600))
+    .max(3)
+    .optional(),
 });
 
 export const recalculateProductRating = async (productId: Types.ObjectId | string) => {
@@ -68,7 +72,7 @@ router.post(
   '/',
   validateRequest({ body: createReviewSchema }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const { productId, orderId, rating, title, comment } = req.body;
+    const { productId, orderId, rating, title, comment, images } = req.body;
 
     // Verify customer has an eligible paid/delivered purchase of this product
     const eligibleOrder = await Order.findOne({
@@ -103,6 +107,7 @@ router.post(
       rating,
       title,
       comment,
+      images: Array.isArray(images) ? images.slice(0, 3) : [],
       isVerifiedPurchase: true,
       moderationStatus: 'approved',
     });

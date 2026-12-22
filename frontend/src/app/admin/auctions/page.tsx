@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { Gavel, Plus, Users, XCircle, CheckCircle } from 'lucide-react';
+import { Gavel, Plus, Users, XCircle, CheckCircle, RotateCcw } from 'lucide-react';
 import { GalleryDatePicker } from '@/components/ui/GalleryDatePicker';
 import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input, Textarea } from '@/components/ui/primitives';
@@ -159,6 +159,34 @@ export default function AdminAuctionsPage() {
     });
     load();
     pushToast({ title: 'Auction cancelled & participants notified' });
+  };
+
+  const handleRelist = (auction: Auction) => {
+    const productObj =
+      typeof auction.product === 'object' && auction.product !== null ? auction.product : null;
+    const resolvedProductId =
+      productObj?._id || (typeof auction.product === 'string' ? auction.product : '');
+    setForm({
+      productId: resolvedProductId,
+      title: auction.title,
+      description: auction.description || productObj?.description || '',
+      artist: auction.artworkDetails?.artist || 'Story Art Atelier',
+      medium: auction.artworkDetails?.medium || 'Canvas',
+      dimensions: auction.artworkDetails?.dimensions || '',
+      startingBid: String(auction.startingBid),
+      reservePrice: auction.reservePrice != null ? String(auction.reservePrice) : '',
+      minimumIncrement: String(auction.minimumIncrement),
+      startTime: getLocalDateTimeValue(),
+      durationDays: 7,
+      antiSnipingEnabled: auction.antiSnipingEnabled ?? true,
+      publishImmediately: true,
+    });
+    setShowCreate(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    pushToast({
+      title: 'Lot pre-filled for 7-day relist',
+      description: 'Review opening bid & schedule above, then click Create Auction.',
+    });
   };
 
   const loadParticipants = async (auction: Auction) => {
@@ -447,6 +475,11 @@ export default function AdminAuctionsPage() {
                 <Button size="sm" variant="outline" className="flex-1" onClick={() => void loadParticipants(a)}>
                   <Users className="h-3.5 w-3.5" /> Bids ({a.totalBidsCount})
                 </Button>
+                {['awaiting_payment', 'ended_unsold', 'completed', 'cancelled'].includes(a.status) && (
+                  <Button size="sm" variant="secondary" className="flex-1" onClick={() => handleRelist(a)}>
+                    <RotateCcw className="h-3.5 w-3.5" /> Relist (7D)
+                  </Button>
+                )}
                 {['live', 'scheduled', 'draft'].includes(a.status) && (
                   <Button size="sm" variant="danger" className="flex-1" onClick={() => void handleCancel(a._id)}>
                     <XCircle className="h-3.5 w-3.5" /> Cancel
@@ -542,6 +575,11 @@ export default function AdminAuctionsPage() {
                       <Button size="sm" variant="outline" onClick={() => void loadParticipants(a)}>
                         <Users className="h-3.5 w-3.5" /> Bids
                       </Button>
+                      {['awaiting_payment', 'ended_unsold', 'completed', 'cancelled'].includes(a.status) && (
+                        <Button size="sm" variant="secondary" onClick={() => handleRelist(a)}>
+                          <RotateCcw className="h-3.5 w-3.5" /> Relist (7D)
+                        </Button>
+                      )}
                       {['live', 'scheduled', 'draft'].includes(a.status) && (
                         <Button size="sm" variant="danger" onClick={() => void handleCancel(a._id)}>
                           <XCircle className="h-3.5 w-3.5" /> Cancel

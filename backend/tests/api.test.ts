@@ -807,6 +807,17 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
   });
 
   it('Enforces Live Auction bidding rules, anti-sniping, simultaneous race safety, and automatic closure', async () => {
+    const allBeforeClose = await request(app).get('/api/v1/auctions');
+    expect(allBeforeClose.status).toBe(200);
+    const statusesBeforeClose = allBeforeClose.body.data.map(
+      (auction: { status: string }) => auction.status
+    );
+    expect(statusesBeforeClose).toContain('live');
+    const firstNonLiveIdx = statusesBeforeClose.findIndex((status: string) => status !== 'live');
+    if (firstNonLiveIdx !== -1) {
+      expect(statusesBeforeClose.lastIndexOf('live')).toBeLessThan(firstNonLiveIdx);
+    }
+
     const auctionsRes = await request(app).get('/api/v1/auctions?status=live');
     expect(auctionsRes.status).toBe(200);
     const liveAuction = auctionsRes.body.data[0];

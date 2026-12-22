@@ -43,15 +43,29 @@ function ResetForm() {
           <h1 className="mt-6 font-serif text-3xl font-medium text-brown">Choose New Password</h1>
         </div>
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          {!token && (
+            <div className="rounded-[3px] bg-[#F8E4E4] px-3 py-2.5 text-xs text-[#8E3535]">
+              Reset token missing or expired. Please{' '}
+              <Link href="/forgot-password" className="font-semibold underline">
+                request a new password reset link
+              </Link>
+              .
+            </div>
+          )}
           <Input
             type="password"
             required
             minLength={8}
+            disabled={!token}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="New password (min 8 chars)"
           />
-          {error && <p className="text-xs text-[#9E4747]">{error}</p>}
+          {error && (
+            <p className="rounded-[3px] bg-[#F8E4E4] px-3 py-2 text-xs text-[#8E3535]">
+              {error}
+            </p>
+          )}
           <Button type="submit" disabled={loading || !token} className="w-full">
             {loading ? 'Updating...' : 'Update Password'}
           </Button>

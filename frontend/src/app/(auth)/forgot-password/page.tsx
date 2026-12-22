@@ -10,16 +10,24 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setError('');
     try {
       await apiFetch('/auth/forgot-password', {
         method: 'POST',
         body: JSON.stringify({ email }),
       });
       setSent(true);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to process password reset request right now.'
+      );
     } finally {
       setLoading(false);
     }
@@ -56,6 +64,11 @@ export default function ForgotPasswordPage() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter your registered email"
             />
+            {error && (
+              <p className="rounded-[3px] bg-[#F8E4E4] px-3 py-2 text-xs text-[#8E3535]">
+                {error}
+              </p>
+            )}
             <Button type="submit" disabled={loading} className="w-full">
               {loading ? 'Sending...' : 'Send Reset Link'}
             </Button>

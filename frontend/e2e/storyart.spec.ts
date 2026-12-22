@@ -513,11 +513,20 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.goto('/admin/orders');
     await expect(page.getByPlaceholder('Search order number or customer email...')).toBeVisible();
     await expect(page.getByText('Update Fulfillment Status')).toBeVisible();
+    const labelPrintBtn = page.getByRole('button', { name: /Print 4×6 Label/i });
+    if (await labelPrintBtn.count()) {
+      await expect(labelPrintBtn.first()).toBeVisible();
+    }
     await assertNoOverflow(page);
 
     await page.goto('/admin/auctions');
     await expect(page.getByRole('button', { name: /Create Canvas Auction/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Bids/i }).first()).toBeVisible();
+    const relistButtons = page.getByRole('button', { name: /Relist \(7D\)/i });
+    if (await relistButtons.count()) {
+      await relistButtons.first().click();
+      await expect(page.getByRole('button', { name: /Create Auction/i })).toBeVisible();
+    }
     await assertNoOverflow(page);
 
     await page.goto('/admin/inventory');
@@ -698,5 +707,52 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.getByRole('button', { name: 'Sign In' }).click();
     await page.waitForURL(/\/account\/profile/);
     await assertNoOverflow(page);
+
+    await page.goto('/account/downloads');
+    const shopArtLink = page.getByRole('link', { name: /Shop Canvas Art/i });
+    if (await shopArtLink.count()) {
+      await expect(shopArtLink.first()).toHaveAttribute('href', '/shop');
+    }
+    await assertNoOverflow(page);
+  });
+
+  test('Product room scale visualizer, share actions, live auction priority, and reset-password guard work cleanly', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const firstProductLink = page
+      .getByRole('link', { name: /Terracotta Horizon Impasto Canvas/i })
+      .first();
+    await expect(firstProductLink).toBeVisible();
+    await firstProductLink.click();
+    await page.waitForURL(/\/product\/.+/);
+
+    await expect(page.getByText(/Room Scale Preview/i)).toBeVisible();
+    await expect(page.getByText(/Scaled proportionally above an 84/i)).toBeVisible();
+    await page.getByRole('button', { name: /Preview on Sage Plaster wall/i }).click();
+    await expect(page.getByRole('button', { name: /Share Link/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Share on WhatsApp/i })).toBeVisible();
+    await assertNoOverflow(page);
+    await assertVisibleImagesLoaded(page);
+
+    await page.goto('/reset-password');
+    await expect(page.getByText(/Reset token missing or expired\./i)).toBeVisible();
+    await expect(page.getByRole('link', { name: /request a new password reset link/i })).toHaveAttribute(
+      'href',
+      '/forgot-password'
+    );
+    await assertNoOverflow(page);
+
+    await page.goto('/auction');
+    await expect(page.getByRole('heading', { name: /Canvas Live Auction/i })).toBeVisible();
+    await assertNoOverflow(page);
+    const viewLotLinks = page.locator('a[href^="/auction/"]');
+    if (await viewLotLinks.count()) {
+      await viewLotLinks.first().click();
+      await page.waitForURL(/\/auction\/.+/);
+      await expect(page.getByRole('button', { name: /Share Link/i })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Share on WhatsApp/i })).toBeVisible();
+      await assertNoOverflow(page);
+    }
   });
 });

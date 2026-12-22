@@ -34,10 +34,11 @@ export default function AccountDownloadsPage() {
           <Lock className="mx-auto h-8 w-8 text-terracotta" />
           <p className="mt-3 font-serif text-2xl text-brown">No digital downloads yet</p>
           <p className="mt-1 text-sm text-brown-muted">
-            Purchase printable art templates to unlock instant archival downloads here.
+            When downloadable certificates or high-resolution art editions are included with an
+            order, your verified files unlock automatically here.
           </p>
-          <Link href="/shop?category=digital-templates" className="mt-4 inline-block">
-            <Button size="sm">Browse Digital Templates</Button>
+          <Link href="/shop" className="mt-4 inline-block">
+            <Button size="sm">Shop Canvas Art</Button>
           </Link>
         </div>
       ) : (

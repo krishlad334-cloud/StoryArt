@@ -35,6 +35,15 @@ const auctionCheckoutSchema = z.object({
   }),
 });
 
+const AUCTION_STATUS_RANK: Record<string, number> = {
+  live: 0,
+  scheduled: 1,
+  awaiting_payment: 2,
+  ended_unsold: 3,
+  completed: 4,
+  cancelled: 5,
+};
+
 router.get(
   '/',
   optionalAuth,
@@ -47,13 +56,23 @@ router.get(
       filter.status = status;
     }
 
-    const auctions = await Auction.find(filter)
+    const rawAuctions = await Auction.find(filter)
       .populate('currentHighestBidder', 'name')
       .populate('winner', 'name')
       .populate('product', 'title slug basePrice images availableSizes materials')
       .select('-reservePrice')
-      .sort({ status: 1, endTime: 1 })
+      .sort({ endTime: 1 })
       .lean();
+
+    const auctions = rawAuctions.sort((a, b) => {
+      const rankDiff =
+        (AUCTION_STATUS_RANK[a.status] ?? 9) - (AUCTION_STATUS_RANK[b.status] ?? 9);
+      if (rankDiff !== 0) return rankDiff;
+      if (a.status === 'live' || a.status === 'scheduled') {
+        return new Date(a.endTime).getTime() - new Date(b.endTime).getTime();
+      }
+      return new Date(b.endTime).getTime() - new Date(a.endTime).getTime();
+    });
 
     const enriched = auctions.map((a) => ({
       ...a,

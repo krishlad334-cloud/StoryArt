@@ -4,6 +4,7 @@ import React, { useMemo, useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
+import { resolveImageUrl } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 
 interface ReviewRow {
@@ -11,6 +12,7 @@ interface ReviewRow {
   rating: number;
   title: string;
   comment: string;
+  images?: string[];
   isVerifiedPurchase: boolean;
   moderationStatus: 'approved' | 'hidden' | 'pending';
   reportedCount: number;
@@ -124,6 +126,25 @@ export default function AdminReviewsPage() {
             </div>
             <h3 className="font-serif text-lg font-medium text-brown">{r.title}</h3>
             <p className="text-xs text-brown-muted">{r.comment}</p>
+            {r.images && r.images.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1.5">
+                {r.images.map((imgUrl, idx) => (
+                  <a
+                    key={`${r._id}-img-${idx}`}
+                    href={resolveImageUrl(imgUrl)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block h-14 w-14 overflow-hidden rounded-[3px] border border-border bg-ivory"
+                  >
+                    <img
+                      src={resolveImageUrl(imgUrl)}
+                      alt={`Customer review photo ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                  </a>
+                ))}
+              </div>
+            )}
             <p className="text-[11px] text-brown-soft">
               By {r.user?.name || 'Patron'} ({r.user?.email || '—'}) · Reports: {r.reportedCount}
             </p>

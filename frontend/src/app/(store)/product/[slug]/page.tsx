@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
+  Camera,
   Check,
   FileDown,
   Heart,
@@ -14,9 +15,12 @@ import {
   Sparkles,
   Star,
   Truck,
+  X,
   ZoomIn,
 } from 'lucide-react';
 import { ProductCard } from '@/components/shop/ProductCard';
+import { RoomScaleVisualizer } from '@/components/shop/RoomScaleVisualizer';
+import { ShareArtworkActions } from '@/components/ui/ShareArtworkActions';
 import { Badge, Button, Input, Skeleton, Textarea } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import {
@@ -35,6 +39,7 @@ interface ReviewRecord {
   rating: number;
   title: string;
   comment: string;
+  images?: string[];
   isVerifiedPurchase: boolean;
   createdAt: string;
   user?: { name: string };
@@ -61,6 +66,8 @@ export default function ProductDetailPage() {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewTitle, setReviewTitle] = useState('');
   const [reviewComment, setReviewComment] = useState('');
+  const [reviewImages, setReviewImages] = useState<string[]>([]);
+  const [uploadingReviewPhoto, setUploadingReviewPhoto] = useState(false);
   const [submittingReview, setSubmittingReview] = useState(false);
 
   const user = useStoryArtStore((s) => s.user);
@@ -213,6 +220,43 @@ export default function ProductDetailPage() {
     }
   };
 
+  const handleReviewPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    const remainingSlots = Math.max(0, 3 - reviewImages.length);
+    const toUpload = files.slice(0, remainingSlots);
+    if (toUpload.length === 0) {
+      pushToast({ title: 'Maximum 3 review photos allowed', variant: 'error' });
+      return;
+    }
+
+    setUploadingReviewPhoto(true);
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of toUpload) {
+        const fd = new FormData();
+        fd.append('image', file);
+        const res = await apiFetch<{ url: string }>('/uploads/review-media', {
+          method: 'POST',
+          body: fd,
+        });
+        if (res.data?.url) uploadedUrls.push(res.data.url);
+      }
+      setReviewImages((prev) => [...prev, ...uploadedUrls].slice(0, 3));
+      pushToast({ title: `${uploadedUrls.length} review photo(s) attached`, variant: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Photo upload failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setUploadingReviewPhoto(false);
+    }
+  };
+
   const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!eligibleOrderId) return;
@@ -226,11 +270,13 @@ export default function ProductDetailPage() {
           rating: reviewRating,
           title: reviewTitle,
           comment: reviewComment,
+          ...(reviewImages.length > 0 ? { images: reviewImages } : {}),
         }),
       });
       setReviews((prev) => [res.data, ...prev]);
       setReviewTitle('');
       setReviewComment('');
+      setReviewImages([]);
       pushToast({ title: 'Thank you for submitting your verified review!', variant: 'success' });
     } catch (err) {
       pushToast({
@@ -530,7 +576,24 @@ export default function ProductDetailPage() {
                   </Button>
                 </>
               )}
+              <div className="pt-2">
+                <ShareArtworkActions
+                  title={product.title}
+                  priceText={formatINR(displayPrice)}
+                  path={`/product/${product.slug}`}
+                />
+              </div>
             </div>
+
+            {product.productType !== 'digital' && currentImg && (
+              <RoomScaleVisualizer
+                title={product.title}
+                imageUrl={currentImg}
+                sizeLabel={activeVariant?.size || product.availableSizes?.[0]}
+                orientation={product.orientation}
+                isRollerBlind={isRollerBlind}
+              />
+            )}
 
             {/* Trust & Delivery Specs */}
             <div className="mt-6 space-y-2.5 rounded-[4px] border border-border bg-white p-4 text-xs text-brown-muted">
@@ -606,7 +669,54 @@ export default function ProductDetailPage() {
                     onChange={(e) => setReviewComment(e.target.value)}
                     placeholder="Share how this artwork looks in your space..."
                   />
-                  <Button type="submit" disabled={submittingReview} size="sm">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[3px] border border-border bg-ivory px-3 py-1.5 text-xs font-medium text-brown hover:border-brown">
+                        <Camera className="h-3.5 w-3.5 text-terracotta" />
+                        <span>
+                          {uploadingReviewPhoto
+                            ? 'Uploading photo...'
+                            : `Add Room Photos (${reviewImages.length}/3)`}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          multiple
+                          disabled={uploadingReviewPhoto || reviewImages.length >= 3}
+                          onChange={(e) => void handleReviewPhotoUpload(e)}
+                          className="sr-only"
+                        />
+                      </label>
+                      <span className="text-[11px] text-brown-soft">JPG, PNG, WEBP up to 5MB</span>
+                    </div>
+                    {reviewImages.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {reviewImages.map((url, idx) => (
+                          <div
+                            key={`rev-upload-${idx}`}
+                            className="relative h-14 w-14 overflow-hidden rounded-[3px] border border-border bg-ivory"
+                          >
+                            <img
+                              src={resolveImageUrl(url)}
+                              alt={`Uploaded review ${idx + 1}`}
+                              className="h-full w-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              aria-label="Remove review photo"
+                              onClick={() =>
+                                setReviewImages((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-brown/85 text-white"
+                            >
+                              <X className="h-2.5 w-2.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <Button type="submit" disabled={submittingReview || uploadingReviewPhoto} size="sm">
                     {submittingReview ? 'Submitting...' : 'Publish Review'}
                   </Button>
                 </form>
@@ -636,6 +746,25 @@ export default function ProductDetailPage() {
                     </div>
                     <h4 className="mt-2 font-serif text-lg font-medium text-brown">{rev.title}</h4>
                     <p className="mt-1 text-sm text-brown-muted">{rev.comment}</p>
+                    {rev.images && rev.images.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {rev.images.map((imgUrl, idx) => (
+                          <a
+                            key={`${rev._id}-photo-${idx}`}
+                            href={resolveImageUrl(imgUrl)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block h-16 w-16 overflow-hidden rounded-[3px] border border-border bg-ivory transition-transform hover:scale-105"
+                          >
+                            <img
+                              src={resolveImageUrl(imgUrl)}
+                              alt={`${rev.title} customer photo ${idx + 1}`}
+                              className="h-full w-full object-cover"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    )}
                     <p className="mt-3 text-xs text-brown-soft">
                       {rev.user?.name || 'Collector'} ·{' '}
                       {formatDate(rev.createdAt)}

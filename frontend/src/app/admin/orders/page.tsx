@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FileDown, Printer, Truck, RefreshCcw } from 'lucide-react';
+import { FileDown, Printer, Truck, RefreshCcw, Tag } from 'lucide-react';
+import { OrderShippingLabel } from '@/components/orders/OrderShippingLabel';
 import { OrderTaxInvoice } from '@/components/orders/OrderTaxInvoice';
 import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input } from '@/components/ui/primitives';
@@ -39,8 +40,16 @@ export default function AdminOrdersPage() {
   const [selected, setSelected] = useState<OrderRecord | null>(null);
   const [nextStatus, setNextStatus] = useState('');
   const [statusNote, setStatusNote] = useState('');
+  const [printMode, setPrintMode] = useState<'invoice' | 'label'>('invoice');
   const detailRef = useRef<HTMLDivElement>(null);
   const pushToast = useStoryArtStore((s) => s.pushToast);
+
+  const triggerPrint = (mode: 'invoice' | 'label') => {
+    setPrintMode(mode);
+    window.setTimeout(() => {
+      window.print();
+    }, 60);
+  };
 
   const load = useCallback(() => {
     const params = new URLSearchParams();
@@ -269,10 +278,20 @@ export default function AdminOrdersPage() {
                   size="sm"
                   variant="secondary"
                   className="w-full sm:w-auto"
-                  onClick={() => window.print()}
+                  onClick={() => triggerPrint('invoice')}
                 >
                   <Printer className="h-3.5 w-3.5" /> Print Bill / Invoice
                 </Button>
+                {selected.orderType !== 'digital' && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-full sm:w-auto"
+                    onClick={() => triggerPrint('label')}
+                  >
+                    <Tag className="h-3.5 w-3.5" /> Print 4×6 Label
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"
@@ -319,7 +338,11 @@ export default function AdminOrdersPage() {
 
       {selected && (
         <div className="hidden print:block">
-          <OrderTaxInvoice order={selected} />
+          {printMode === 'label' ? (
+            <OrderShippingLabel order={selected} />
+          ) : (
+            <OrderTaxInvoice order={selected} />
+          )}
         </div>
       )}
     </>

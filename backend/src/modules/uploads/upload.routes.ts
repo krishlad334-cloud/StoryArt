@@ -73,4 +73,17 @@ router.post(
   })
 );
 
+router.post(
+  '/review-media',
+  authenticate,
+  uploadImage.single('image'),
+  asyncHandler(async (req, res) => {
+    if (!req.file) {
+      throw new AppError('Review photo file is required', 400, 'FILE_REQUIRED');
+    }
+    const uploaded = await uploadPublicImage(req.file.buffer, 'story-art/reviews');
+    return sendSuccess(res, uploaded, 'Review photo uploaded', 201);
+  })
+);
+
 export default router;

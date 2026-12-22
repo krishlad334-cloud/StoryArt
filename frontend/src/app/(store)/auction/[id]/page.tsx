@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { io } from 'socket.io-client';
@@ -13,6 +13,7 @@ import {
   AlertCircle,
   CheckCircle2,
 } from 'lucide-react';
+import { ShareArtworkActions } from '@/components/ui/ShareArtworkActions';
 import { Badge, Button, Input, Skeleton } from '@/components/ui/primitives';
 import { apiFetch, getSocketBaseUrl, getStoredAccessToken } from '@/lib/api';
 import {
@@ -40,6 +41,7 @@ export default function AuctionDetailPage() {
   const [bidFeedback, setBidFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
 
   const [countdown, setCountdown] = useState({ d: 0, h: 0, m: 0, s: 0, expired: false });
+  const highestBidderRef = useRef<string | null>(null);
 
   // Winner settlement shipping form
   const [shipName, setShipName] = useState('');
@@ -127,6 +129,13 @@ export default function AuctionDetailPage() {
           triggeredExtension: boolean;
         };
       }) => {
+        const currentUserId = useStoryArtStore.getState().user?._id;
+        const wasCurrentUserLeading =
+          Boolean(currentUserId) &&
+          Boolean(highestBidderRef.current) &&
+          highestBidderRef.current === currentUserId;
+        highestBidderRef.current = payload.bid.bidderId;
+
         setAuction((prev) =>
           prev
             ? {
@@ -154,6 +163,13 @@ export default function AuctionDetailPage() {
           },
           ...prev.map((b) => (b.status === 'accepted' ? { ...b, status: 'outbid' as const } : b)),
         ]);
+        if (wasCurrentUserLeading && payload.bid.bidderId !== currentUserId) {
+          pushToast({
+            title: 'You have been outbid!',
+            description: `New highest bid is ${formatINR(payload.currentHighestBid)}. Place a higher bid to reclaim the lead.`,
+            variant: 'error',
+          });
+        }
         if (payload.extended) {
           pushToast({
             title: 'Auction Extended +2 Minutes',
@@ -285,7 +301,19 @@ export default function AuctionDetailPage() {
     typeof auction.currentHighestBidder === 'object' && auction.currentHighestBidder
       ? auction.currentHighestBidder._id
       : auction.currentHighestBidder;
+  highestBidderRef.current = highestBidderId ? String(highestBidderId) : null;
   const isUserWinning = Boolean(user && highestBidderId && String(highestBidderId) === user._id);
+  const userHasParticipated = Boolean(
+    user &&
+      bids.some((b) => {
+        const bidUserId =
+          typeof b.bidder === 'object' && b.bidder !== null ? b.bidder._id : b.bidder;
+        return bidUserId && String(bidUserId) === user._id;
+      })
+  );
+  const isUserOutbid = Boolean(
+    user && auction.status === 'live' && userHasParticipated && !isUserWinning
+  );
 
   const winnerId =
     typeof auction.winner === 'object' && auction.winner ? auction.winner._id : auction.winner;
@@ -384,6 +412,15 @@ export default function AuctionDetailPage() {
             <h1 className="font-serif text-3xl font-medium text-brown sm:text-4xl">
               {auction.title}
             </h1>
+            <div className="mt-3">
+              <ShareArtworkActions
+                title={auction.title}
+                priceText={formatINR(
+                  auction.currentHighestBid > 0 ? auction.currentHighestBid : auction.startingBid
+                )}
+                path={`/auction/${auction._id}`}
+              />
+            </div>
 
             {/* Countdown Banner */}
             <div className="mt-6 rounded-[4px] border border-border bg-ivory p-5">
@@ -466,11 +503,23 @@ export default function AuctionDetailPage() {
               </div>
             )}
 
+            {isUserOutbid && (
+              <div className="mt-4 flex items-center gap-2 rounded-[3px] border border-terracotta/50 bg-[#FDF3EA] px-4 py-2.5 text-xs font-semibold text-[#8E3535]">
+                <AlertCircle className="h-4 w-4 shrink-0 text-terracotta" />
+                You have been outbid! Bid {formatINR(auction.minimumNextBid)} or more to reclaim the lead.
+              </div>
+            )}
+
             {/* Live Bid Form */}
             {auction.status === 'live' && (
               <form onSubmit={handlePlaceBid} className="mt-5 space-y-4">
                 <div className="flex flex-wrap gap-2">
-                  {[0, auction.minimumIncrement, auction.minimumIncrement * 2].map((add) => {
+                  {[
+                    0,
+                    auction.minimumIncrement,
+                    auction.minimumIncrement * 2,
+                    auction.minimumIncrement * 5,
+                  ].map((add) => {
                     const val = auction.minimumNextBid + add;
                     return (
                       <button
