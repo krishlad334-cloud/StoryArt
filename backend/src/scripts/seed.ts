@@ -2763,22 +2763,22 @@ export const seedDatabase = async (skipDisconnect = false) => {
       subtitle: 'Seven Days Live Auction Now Open',
       content: { ctaText: 'Enter Live Auction', ctaLink: '/auction' },
       displayOrder: 1,
-      isVisible: true,
+      isVisible: false,
     },
     {
       sectionKey: 'hero',
       sectionType: 'hero',
-      title: 'Every Frame Tells a Story',
+      title: 'Canvas art for walls with a story',
       subtitle:
-        'Curated original canvas works, museum-grade solid wood and champagne brass framing, bespoke photo framing, and live seven-day collector auctions.',
+        'Discover expressive, gallery-wrapped canvas prints made for the spaces you love.',
       content: {
         eyebrow: 'The Curated World of Story Art',
-        primaryCtaLabel: 'Step into the gallery',
+        primaryCtaLabel: 'Shop canvas art',
         primaryCtaLink: '/shop',
         secondaryCtaLabel: 'Explore Collections',
         secondaryCtaLink: '/collections',
         heroImage: '/images/hero-gallery.jpg',
-        heroCaption: 'Atelier Diptych in Natural White Oak & Brushed Brass',
+        heroCaption: 'Unframed Gallery-Wrapped Canvas Series',
       },
       displayOrder: 2,
       isVisible: true,
@@ -2786,27 +2786,27 @@ export const seedDatabase = async (skipDisconnect = false) => {
     {
       sectionKey: 'featured_collections',
       sectionType: 'featured_collections',
-      title: 'Curated Editorial Collections',
-      subtitle: 'Thoughtfully paired frames and fine-art editions for warm architectural interiors.',
+      title: 'Find your kind of canvas',
+      subtitle: 'Thoughtful art, beautiful texture, and colour that feels like home.',
       content: {
         items: [
           {
-            title: 'Warm Impasto & Oak',
-            description: 'Tactile mineral compositions framed in kiln-dried American oak.',
+            title: 'Abstract in warm earth tones',
+            description: 'Layered texture and soft terracotta for a room that feels grounded.',
             image: '/images/impasto-terracotta-oak.jpg',
             href: '/shop?category=abstract-art',
           },
           {
-            title: 'Botanical & Champagne Brass',
-            description: 'Archival cotton-rag prints in slender brushed metal profiles.',
-            image: '/images/botanical-sage-brass.jpg',
-            href: '/shop?category=nature-art',
+            title: 'Designer printed roller blinds',
+            description: 'Botanical and architectural motifs printed on blackout & linen canvas blinds.',
+            image: '/images/roller-blinds/emerald-leaf-trellis-blind.jpg',
+            href: '/shop?category=roller-blinds',
           },
           {
-            title: 'Architectural Heritage',
-            description: 'Vintage ink folios nestled inside deep French-bevel mats.',
-            image: '/images/vintage-colonnade-walnut.jpg',
-            href: '/shop?category=vintage-art',
+            title: 'Linen, sienna & quiet neutrals',
+            description: 'Natural colour and tactile canvas artwork for calmer corners.',
+            image: '/images/canvas-earth-horizon.jpg',
+            href: '/shop?category=canvas-art',
           },
         ],
       },
@@ -2816,8 +2816,8 @@ export const seedDatabase = async (skipDisconnect = false) => {
     {
       sectionKey: 'categories',
       sectionType: 'categories',
-      title: 'Shop by Category',
-      subtitle: 'Explore handcrafted timber moldings, floating acrylics, and archival canvases.',
+      title: 'Shop canvas by style',
+      subtitle: 'Explore a canvas for every room and mood.',
       content: {},
       displayOrder: 4,
       isVisible: true,
@@ -2825,8 +2825,8 @@ export const seedDatabase = async (skipDisconnect = false) => {
     {
       sectionKey: 'bestsellers',
       sectionType: 'bestsellers',
-      title: 'Best-Selling Frames',
-      subtitle: 'Collector-favorite compositions crafted in our Mumbai framing studio.',
+      title: 'Canvas favourites',
+      subtitle: 'The artworks our community comes back to.',
       content: {},
       displayOrder: 5,
       isVisible: true,
@@ -2834,8 +2834,8 @@ export const seedDatabase = async (skipDisconnect = false) => {
     {
       sectionKey: 'new_arrivals',
       sectionType: 'new_arrivals',
-      title: 'New Arrivals',
-      subtitle: 'Fresh releases from our seasonal curation.',
+      title: 'Fresh on canvas',
+      subtitle: 'New artwork for a new point of view.',
       content: {},
       displayOrder: 6,
       isVisible: true,
@@ -2843,12 +2843,13 @@ export const seedDatabase = async (skipDisconnect = false) => {
     {
       sectionKey: 'wall_art',
       sectionType: 'wall_art',
-      title: 'The Wall Art Sanctuary',
-      subtitle: 'Balanced scale, tactile materials, and gallery lighting harmony.',
+      title: 'A little more life on your walls',
+      subtitle: 'Art that brings texture, warmth, and a point of view to everyday spaces.',
       content: {
-        highlightImage: '/images/canvas-earth-horizon.jpg',
-        ctaLabel: 'Browse Wall Art',
-        ctaLink: '/shop?category=wall-art',
+        image: '/images/canvas-art/wall-art-living-room.jpg',
+        highlightImage: '/images/canvas-art/wall-art-living-room.jpg',
+        ctaLabel: 'Shop canvas art',
+        ctaLink: '/shop?category=canvas-art',
       },
       displayOrder: 7,
       isVisible: true,
@@ -2870,14 +2871,14 @@ export const seedDatabase = async (skipDisconnect = false) => {
         ],
       },
       displayOrder: 8,
-      isVisible: true,
+      isVisible: false,
     },
     {
       sectionKey: 'auction_highlight',
       sectionType: 'auction_highlight',
       title: 'Seven Days Live Auction',
       subtitle:
-        'Every week our curators unveil rare one-of-one original works for transparent seven-day live bidding.',
+        'Collector canvas posters and gallery originals open for real-time bidding.',
       content: { ctaLabel: 'Enter Auction Room', ctaLink: '/auction' },
       displayOrder: 9,
       isVisible: true,
@@ -2886,7 +2887,7 @@ export const seedDatabase = async (skipDisconnect = false) => {
       sectionKey: 'limited_edition',
       sectionType: 'limited_edition',
       title: 'Limited Edition & Collector Works',
-      subtitle: 'Signed, numbered editions accompanied by an embossed certificate of provenance.',
+      subtitle: 'Signed, numbered canvas editions accompanied by an embossed certificate of provenance.',
       content: {},
       displayOrder: 10,
       isVisible: true,
@@ -2894,25 +2895,25 @@ export const seedDatabase = async (skipDisconnect = false) => {
     {
       sectionKey: 'why_choose_us',
       sectionType: 'why_choose_us',
-      title: 'Why Collectors Choose Story Art',
-      subtitle: 'Craftsmanship grounded in museum conservation standards.',
+      title: 'Made for everyday living',
+      subtitle: 'Thoughtful materials, rich colour, and a finish made to enjoy for years.',
       content: {
         pillars: [
           {
-            title: 'Museum Conservation Materials',
-            description: 'Acid-free 8-ply cotton mats, kiln-dried oak & walnut, and archival pigment inks.',
+            title: 'A canvas-first finish',
+            description: 'Every artwork is presented as canvas, without an external picture frame.',
           },
           {
-            title: 'Tailored Indian Craftsmanship',
-            description: 'Every mitered corner is hand-joined, sanded, and inspected in our atelier.',
+            title: 'Colour with character',
+            description: 'Curated artwork brings expressive detail and warmth to your walls.',
           },
           {
-            title: 'Insured Crated Transit',
-            description: 'Custom shock-absorbing framing packaging delivered across 19,000+ Indian pin codes.',
+            title: 'Made for your space',
+            description: 'Choose a canvas size that feels right for your room and the art you love.',
           },
           {
-            title: 'Instant Digital Masters',
-            description: 'Encrypted high-resolution print licenses released securely upon verified payment.',
+            title: 'Packed with care',
+            description: 'Your artwork is prepared thoughtfully for its journey home.',
           },
         ],
       },
@@ -2928,7 +2929,7 @@ export const seedDatabase = async (skipDisconnect = false) => {
         quotes: [
           {
             quote:
-              'The white oak floating frame around our terracotta impasto piece elevated the entire living room without overpowering the architecture.',
+              'The canvas brought just the right warmth and colour to our living space.',
             author: 'Meera Nair',
             location: 'Bandra, Mumbai',
           },
@@ -2940,7 +2941,7 @@ export const seedDatabase = async (skipDisconnect = false) => {
           },
           {
             quote:
-              'We framed twelve family travel photographs via the Custom Frame Builder—every French bevel mat arrived crisp and gallery-ready.',
+              'A beautiful way to make a quiet corner feel like our own.',
             author: 'Shruti Iyer',
             location: 'Indiranagar, Bengaluru',
           },
@@ -2956,10 +2957,10 @@ export const seedDatabase = async (skipDisconnect = false) => {
       subtitle: '@storyart.gallery — Share your wall stories with us.',
       content: {
         images: [
-          { src: '/images/hero-gallery.jpg', caption: 'Sunlit Diptych · Mumbai Residence' },
-          { src: '/images/impasto-terracotta-oak.jpg', caption: 'Impasto Study in White Oak' },
-          { src: '/images/botanical-sage-brass.jpg', caption: 'Champagne Brass Botanical Pairing' },
-          { src: '/images/custom-frame-studio.jpg', caption: 'Inside Our Framing Bench' },
+          { src: '/images/impasto-terracotta-oak.jpg', caption: 'Terracotta, texture, and warm light' },
+          { src: '/images/canvas-earth-horizon.jpg', caption: 'Earth tones on gallery-wrapped canvas' },
+          { src: '/images/canvas-art/eucalyptus-diptych-canvas.jpg', caption: 'A quiet botanical canvas study' },
+          { src: '/images/canvas-art/wildflower-meadow-canvas.jpg', caption: 'Soft colour inspired by the outdoors' },
         ],
       },
       displayOrder: 13,
@@ -2968,9 +2969,9 @@ export const seedDatabase = async (skipDisconnect = false) => {
     {
       sectionKey: 'newsletter',
       sectionType: 'newsletter',
-      title: 'Join the Collector Journal',
+      title: 'A little art in your inbox',
       subtitle:
-        'Receive private previews of upcoming Seven Days Live Auctions, limited edition releases, and interior framing notes.',
+        'New canvas releases, styling ideas, and studio notes.',
       content: { placeholder: 'Enter your email address', buttonLabel: 'Subscribe' },
       displayOrder: 14,
       isVisible: true,

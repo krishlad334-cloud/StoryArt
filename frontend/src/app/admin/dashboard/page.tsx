@@ -34,6 +34,7 @@ interface DashboardData {
     lowStockProducts: number;
     activeAuctions: number;
     completedAuctions: number;
+    pendingInquiries?: number;
   };
   recentOrders: Array<{
     _id: string;
@@ -204,7 +205,7 @@ export default function AdminDashboardPage() {
         })}
       </div>
 
-      {/* Low Stock Callout */}
+      {/* Low Stock & Pending Inquiries Callouts */}
       {data.metrics.lowStockProducts > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-terracotta/70 bg-champagne/40 p-4 text-sm">
           <div className="flex items-center gap-2.5 text-brown">
@@ -217,6 +218,23 @@ export default function AdminDashboardPage() {
           <Link href="/admin/inventory">
             <Button size="sm" variant="outline">
               Review Inventory
+            </Button>
+          </Link>
+        </div>
+      )}
+
+      {(data.metrics.pendingInquiries ?? 0) > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-sage bg-ivory p-4 text-sm">
+          <div className="flex items-center gap-2.5 text-brown">
+            <Users className="h-5 w-5 text-sage" />
+            <span>
+              <strong>{data.metrics.pendingInquiries}</strong> open customer contact inquiry
+              {data.metrics.pendingInquiries === 1 ? '' : 's'} waiting for review.
+            </span>
+          </div>
+          <Link href="/admin/customers?tab=inquiries">
+            <Button size="sm" variant="outline">
+              Open Customer Inquiries
             </Button>
           </Link>
         </div>

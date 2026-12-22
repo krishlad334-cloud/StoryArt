@@ -360,6 +360,7 @@ export interface HomepageSectionContent {
   primaryCtaLabel?: string;
   ctaLink?: string;
   ctaLabel?: string;
+  ctaText?: string;
   secondaryCtaLink?: string;
   secondaryCtaLabel?: string;
   highlightImage?: string;

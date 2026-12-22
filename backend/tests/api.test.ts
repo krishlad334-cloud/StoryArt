@@ -314,8 +314,9 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     ).toBe(true);
     expect(
       homepageRes.body.data.sections.every(
-        (section: { title?: string; subtitle?: string; content?: unknown }) =>
-          !('title' in section) && !('subtitle' in section) && !('content' in section)
+        (section: { sectionKey?: string; sectionType?: string; title?: string }) =>
+          Boolean(section.sectionKey && section.sectionType && typeof section.title === 'string') &&
+          !/Every Frame Tells a Story|Best-Selling Frames/i.test(section.title || '')
       )
     ).toBe(true);
     expect(
@@ -927,7 +928,67 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
         ],
       })
     );
+
+    // Inventory report export, email & Admin CMS/Settings storefront synchronization
+    const inventoryReportRes = await request(app)
+      .get('/api/v1/admin/reports?type=inventory')
+      .set('Cookie', adminCookie);
+    expect(inventoryReportRes.status).toBe(200);
+    expect(inventoryReportRes.body.data.columns).toContain('StockStatus');
+    expect(inventoryReportRes.body.data.rows.length).toBeGreaterThan(0);
+
+    const emailInventoryRes = await request(app)
+      .post('/api/v1/admin/reports/email?type=inventory&format=csv')
+      .set('Cookie', adminCookie)
+      .send({ recipientEmail: 'curator-ops@storyart.gallery' });
+    expect(emailInventoryRes.status).toBe(200);
+    expect(emailInventoryRes.body.data.recipient).toBe('curator-ops@storyart.gallery');
     sendEmailSpy.mockRestore();
+
+    const adminHomepageRes = await request(app)
+      .get('/api/v1/admin/homepage')
+      .set('Cookie', adminCookie);
+    const heroSection = (adminHomepageRes.body.data as Array<{ _id: string; sectionKey: string; title: string }>).find(
+      (s) => s.sectionKey === 'hero'
+    );
+    expect(heroSection).toBeTruthy();
+    const originalTitle = heroSection!.title;
+
+    const patchHeroRes = await request(app)
+      .patch(`/api/v1/admin/homepage/${heroSection!._id}`)
+      .set('Cookie', adminCookie)
+      .send({ title: 'Curated Studio Canvas Exhibition' });
+    expect(patchHeroRes.status).toBe(200);
+
+    const syncedHomepageRes = await request(app).get('/api/v1/homepage');
+    const publicHero = (syncedHomepageRes.body.data.sections as Array<{ sectionKey: string; title: string }>).find(
+      (s) => s.sectionKey === 'hero'
+    );
+    expect(publicHero?.title).toBe('Curated Studio Canvas Exhibition');
+
+    await request(app)
+      .patch(`/api/v1/admin/homepage/${heroSection!._id}`)
+      .set('Cookie', adminCookie)
+      .send({ title: originalTitle });
+
+    const patchTaxRes = await request(app)
+      .patch('/api/v1/admin/settings')
+      .set('Cookie', adminCookie)
+      .send({
+        settings: [{ key: 'tax_rate_percent', group: 'tax', value: 18 }],
+      });
+    expect(patchTaxRes.status).toBe(200);
+    const syncedCartRes = await request(app)
+      .get('/api/v1/cart')
+      .set('Cookie', customerCookie);
+    expect(syncedCartRes.status).toBe(200);
+    expect(syncedCartRes.body.data.pricing.taxRatePercent).toBe(18);
+    await request(app)
+      .patch('/api/v1/admin/settings')
+      .set('Cookie', adminCookie)
+      .send({
+        settings: [{ key: 'tax_rate_percent', group: 'tax', value: 12 }],
+      });
   });
 
   it('Handles Bearer header precedence over stale cookie, order track-lookup, and ephemeral disk fallbacks', async () => {

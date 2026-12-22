@@ -8,14 +8,17 @@ import { validateRequest } from '../../middlewares/validateRequest';
 import { Auction } from '../../models/Auction';
 import { AuditLog } from '../../models/AuditLog';
 import { Category } from '../../models/Category';
+import { ContactInquiry } from '../../models/Engagement';
 import { Order } from '../../models/Order';
 import { Product } from '../../models/Product';
 import { Setting } from '../../models/Setting';
 import { User } from '../../models/User';
 import { recordAuditLog } from '../../services/auditService';
+import { invalidatePricingConfigCache } from '../../services/pricingService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
+import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCatalog';
 import { hashToken, setAuthCookies, signAccessToken, signRefreshToken } from '../../utils/jwt';
 import { serializeUser } from '../auth/auth.routes';
 
@@ -75,6 +78,15 @@ router.get(
     }
 
     const dateMatch = { createdAt: { $gte: startDate, $lte: endDate } };
+    const canvasCategoryIds = await getCanvasCategoryIds();
+    const publishedCanvasFilter = canvasProductFilter(
+      { status: 'published' },
+      canvasCategoryIds
+    );
+    const activeCanvasFilter = canvasProductFilter(
+      { status: { $ne: 'archived' } },
+      canvasCategoryIds
+    );
 
     const [
       totalOrders,
@@ -88,6 +100,7 @@ router.get(
       lowStockProductsAgg,
       activeAuctions,
       completedAuctions,
+      pendingInquiries,
       recentOrders,
       recentCustomers,
       bestsellers,
@@ -109,10 +122,10 @@ router.get(
         { $group: { _id: null, total: { $sum: '$pricing.grandTotal' } } },
       ]),
       User.countDocuments({ role: 'customer' }),
-      Product.countDocuments(),
-      Product.countDocuments({ status: 'published' }),
+      Product.countDocuments(activeCanvasFilter),
+      Product.countDocuments(publishedCanvasFilter),
       Product.aggregate([
-        { $match: { productType: { $ne: 'digital' }, status: { $ne: 'archived' } } },
+        { $match: activeCanvasFilter },
         { $unwind: '$variants' },
         {
           $match: {
@@ -125,13 +138,14 @@ router.get(
       ]),
       Auction.countDocuments({ status: 'live' }),
       Auction.countDocuments({ status: 'completed' }),
+      ContactInquiry.countDocuments({ status: { $in: ['new', 'in_progress'] } }),
       Order.find().populate('user', 'name email').sort({ createdAt: -1 }).limit(8).lean(),
       User.find({ role: 'customer' })
         .select('name email mobile accountStatus createdAt')
         .sort({ createdAt: -1 })
         .limit(6)
         .lean(),
-      Product.find({ status: 'published' })
+      Product.find(publishedCanvasFilter)
         .select('title slug soldCount basePrice discountPrice images')
         .sort({ soldCount: -1 })
         .limit(5)
@@ -198,6 +212,7 @@ router.get(
         lowStockProducts: lowStockProductsAgg[0]?.total || 0,
         activeAuctions,
         completedAuctions,
+        pendingInquiries,
       },
       recentOrders,
       recentCustomers,
@@ -268,6 +283,8 @@ router.patch(
         { upsert: true, new: true }
       );
     }
+
+    invalidatePricingConfigCache();
 
     await recordAuditLog({
       actor: req.user!._id,

@@ -1,5 +1,64 @@
+import mongoose from 'mongoose';
 import { env } from '../config/env';
 import { ICustomFrameConfig } from '../models/Cart';
+import { Setting } from '../models/Setting';
+
+export interface RuntimePricingConfig {
+  taxRatePercent: number;
+  freeShippingThreshold: number;
+  defaultShippingFee: number;
+}
+
+const PRICING_CACHE_TTL_MS = 30_000;
+let pricingCache: { value: RuntimePricingConfig; expiresAt: number } | null = null;
+
+/** Clears cached platform tax & shipping settings after Admin updates settings. */
+export const invalidatePricingConfigCache = (): void => {
+  pricingCache = null;
+};
+
+/** Loads live tax & shipping configuration from Admin settings with env defaults fallback. */
+export const getRuntimePricingConfig = async (): Promise<RuntimePricingConfig> => {
+  const fallback: RuntimePricingConfig = {
+    taxRatePercent: env.taxRatePercent,
+    freeShippingThreshold: env.freeShippingThreshold,
+    defaultShippingFee: env.defaultShippingFee,
+  };
+
+  if (pricingCache && pricingCache.expiresAt > Date.now()) {
+    return pricingCache.value;
+  }
+
+  if (mongoose.connection.readyState !== 1) {
+    return fallback;
+  }
+
+  try {
+    const docs = await Setting.find({
+      key: { $in: ['tax_rate_percent', 'free_shipping_threshold', 'default_shipping_fee'] },
+    })
+      .select('key value')
+      .lean();
+
+    const map = new Map(docs.map((d) => [d.key, Number(d.value)]));
+    const resolved: RuntimePricingConfig = {
+      taxRatePercent: Number.isFinite(map.get('tax_rate_percent'))
+        ? Number(map.get('tax_rate_percent'))
+        : fallback.taxRatePercent,
+      freeShippingThreshold: Number.isFinite(map.get('free_shipping_threshold'))
+        ? Number(map.get('free_shipping_threshold'))
+        : fallback.freeShippingThreshold,
+      defaultShippingFee: Number.isFinite(map.get('default_shipping_fee'))
+        ? Number(map.get('default_shipping_fee'))
+        : fallback.defaultShippingFee,
+    };
+
+    pricingCache = { value: resolved, expiresAt: Date.now() + PRICING_CACHE_TTL_MS };
+    return resolved;
+  } catch {
+    return fallback;
+  }
+};
 
 const FRAME_DESIGN_FEE: Record<string, number> = {
   'Gallery Minimal': 0,
@@ -43,6 +102,7 @@ export const calculateShippingFee = (params: {
   hasPhysicalItems: boolean;
   physicalSubtotalAfterDiscount: number;
   shippingMethod: string;
+  config?: Partial<RuntimePricingConfig>;
 }): number => {
   if (!params.hasPhysicalItems) {
     return 0;
@@ -50,10 +110,12 @@ export const calculateShippingFee = (params: {
   if (params.shippingMethod === 'express') {
     return 399;
   }
-  if (params.physicalSubtotalAfterDiscount >= env.freeShippingThreshold) {
+  const threshold = params.config?.freeShippingThreshold ?? env.freeShippingThreshold;
+  const standardFee = params.config?.defaultShippingFee ?? env.defaultShippingFee;
+  if (params.physicalSubtotalAfterDiscount >= threshold) {
     return 0;
   }
-  return env.defaultShippingFee;
+  return standardFee;
 };
 
 export const calculateOrderTotals = (params: {
@@ -62,6 +124,7 @@ export const calculateOrderTotals = (params: {
   hasPhysicalItems: boolean;
   physicalSubtotal: number;
   shippingMethod: string;
+  config?: Partial<RuntimePricingConfig>;
 }) => {
   const discountedSubtotal = Math.max(0, params.subtotal - params.discountTotal);
   const physicalShare =
@@ -72,9 +135,10 @@ export const calculateOrderTotals = (params: {
     hasPhysicalItems: params.hasPhysicalItems,
     physicalSubtotalAfterDiscount,
     shippingMethod: params.shippingMethod,
+    config: params.config,
   });
 
-  const taxRatePercent = env.taxRatePercent;
+  const taxRatePercent = params.config?.taxRatePercent ?? env.taxRatePercent;
   const taxTotal = Math.round((discountedSubtotal * taxRatePercent) / 100);
   const grandTotal = Math.max(0, discountedSubtotal + shippingFee + taxTotal);
 

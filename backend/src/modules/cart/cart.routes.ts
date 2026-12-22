@@ -5,7 +5,7 @@ import { validateRequest } from '../../middlewares/validateRequest';
 import { Cart, ICart } from '../../models/Cart';
 import { Product } from '../../models/Product';
 import { prepareCheckoutItems } from '../../services/orderPreparationService';
-import { calculateCustomFrameExtra } from '../../services/pricingService';
+import { calculateCustomFrameExtra, getRuntimePricingConfig } from '../../services/pricingService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
@@ -85,6 +85,7 @@ export const hydrateCartSummary = async (
   shippingMethod = 'standard'
 ) => {
   if (!cart || cart.items.length === 0) {
+    const runtimePricing = await getRuntimePricingConfig();
     return {
       items: [],
       appliedCouponCode: cart?.appliedCouponCode || null,
@@ -96,7 +97,7 @@ export const hydrateCartSummary = async (
         subtotal: 0,
         discountTotal: 0,
         shippingFee: 0,
-        taxRatePercent: 12,
+        taxRatePercent: runtimePricing.taxRatePercent,
         taxTotal: 0,
         grandTotal: 0,
         currency: 'INR',

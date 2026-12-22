@@ -47,7 +47,7 @@ router.get(
     const [sections, allCategories, featured, bestsellers, newArrivals, limitedEdition, liveAuctions] =
       await Promise.all([
         HomepageSection.find()
-          .select('_id sectionType isVisible')
+          .select('_id sectionKey sectionType title subtitle content displayOrder isVisible')
           .sort({ displayOrder: 1 })
           .lean(),
         Category.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),

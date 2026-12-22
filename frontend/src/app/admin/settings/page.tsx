@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Upload, Shield, KeyRound, FileLock2, LockKeyhole } from 'lucide-react';
+import { Upload, Shield, KeyRound, FileLock2, LockKeyhole, Sliders } from 'lucide-react';
 import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch, setStoredAuthTokens } from '@/lib/api';
@@ -25,6 +25,15 @@ export default function AdminSettingsPage() {
   const [staff, setStaff] = useState<
     Array<{ _id: string; name: string; email: string; role: string }>
   >([]);
+  const [platformSettings, setPlatformSettings] = useState({
+    brand_name: 'STORY ART',
+    brand_tagline: 'Canvas art for walls with a story.',
+    tax_rate_percent: '12',
+    free_shipping_threshold: '2999',
+    default_shipping_fee: '199',
+    auction_payment_deadline_hours: '24',
+  });
+  const [savingPlatform, setSavingPlatform] = useState(false);
   const [auditLogs, setAuditLogs] = useState<
     Array<{ _id: string; action: string; resourceType: string; actorRole: string; createdAt: string; actor?: { email: string } }>
   >([]);
@@ -55,6 +64,25 @@ export default function AdminSettingsPage() {
         .then((res) => setAuditLogs(res.data))
         .catch(() => undefined);
     }
+    apiFetch<{
+      settings: Array<{ key: string; value: unknown }>;
+    }>('/admin/settings')
+      .then((res) => {
+        const list = res.data.settings || [];
+        if (list.length === 0) return;
+        const map = new Map(list.map((item) => [item.key, String(item.value ?? '')]));
+        setPlatformSettings((prev) => ({
+          brand_name: map.get('brand_name') ?? prev.brand_name,
+          brand_tagline: map.get('brand_tagline') ?? prev.brand_tagline,
+          tax_rate_percent: map.get('tax_rate_percent') ?? prev.tax_rate_percent,
+          free_shipping_threshold:
+            map.get('free_shipping_threshold') ?? prev.free_shipping_threshold,
+          default_shipping_fee: map.get('default_shipping_fee') ?? prev.default_shipping_fee,
+          auction_payment_deadline_hours:
+            map.get('auction_payment_deadline_hours') ?? prev.auction_payment_deadline_hours,
+        }));
+      })
+      .catch(() => undefined);
     apiFetch<{ assets: typeof assets; grants: typeof grants }>('/admin/digital-assets')
       .then((res) => {
         setAssets(res.data.assets);
@@ -148,6 +176,70 @@ export default function AdminSettingsPage() {
         description: err instanceof Error ? err.message : undefined,
         variant: 'error',
       });
+    }
+  };
+
+  const handleSavePlatformSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPlatform(true);
+    try {
+      await apiFetch('/admin/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          settings: [
+            {
+              key: 'brand_name',
+              group: 'general',
+              value: platformSettings.brand_name.trim() || 'STORY ART',
+              description: 'Brand display title',
+            },
+            {
+              key: 'brand_tagline',
+              group: 'general',
+              value: platformSettings.brand_tagline.trim(),
+              description: 'Official tagline',
+            },
+            {
+              key: 'tax_rate_percent',
+              group: 'tax',
+              value: Math.max(0, Number(platformSettings.tax_rate_percent) || 0),
+              description: 'Default GST percentage',
+            },
+            {
+              key: 'free_shipping_threshold',
+              group: 'shipping',
+              value: Math.max(0, Number(platformSettings.free_shipping_threshold) || 0),
+              description: 'Free standard shipping threshold (INR)',
+            },
+            {
+              key: 'default_shipping_fee',
+              group: 'shipping',
+              value: Math.max(0, Number(platformSettings.default_shipping_fee) || 0),
+              description: 'Standard shipping fee (INR)',
+            },
+            {
+              key: 'auction_payment_deadline_hours',
+              group: 'auction',
+              value: Math.max(1, Number(platformSettings.auction_payment_deadline_hours) || 24),
+              description: 'Winner payment window hours',
+            },
+          ],
+        }),
+      });
+      loadAll();
+      pushToast({
+        title: 'Storefront tax & shipping settings saved',
+        description: 'Cart & Checkout calculations updated immediately.',
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Could not save storefront settings',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setSavingPlatform(false);
     }
   };
 
@@ -254,6 +346,104 @@ export default function AdminSettingsPage() {
           <div className="sm:col-span-2 lg:col-span-3">
             <Button type="submit" disabled={savingCreds} size="sm">
               {savingCreds ? 'Updating Credentials...' : 'Save Admin Credentials'}
+            </Button>
+          </div>
+        </form>
+      </div>
+
+      {/* Storefront Tax, Shipping & Auction Policy Settings */}
+      <div className="space-y-5 rounded-[4px] border border-border bg-white p-5 shadow-card sm:p-6">
+        <div className="border-b border-border/70 pb-3">
+          <h2 className="flex items-center gap-2 font-serif text-xl font-medium text-brown sm:text-2xl">
+            <Sliders className="h-5 w-5 text-terracotta" /> Storefront, GST Tax &amp; Shipping Settings
+          </h2>
+          <p className="mt-1 text-xs text-brown-muted">
+            Values saved here apply immediately across Shopping Bag estimates, Checkout shipping rules, and Tax Invoices.
+          </p>
+        </div>
+
+        <form onSubmit={handleSavePlatformSettings} className="grid gap-4 text-xs sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <label className="mb-1 block font-medium text-brown">Brand Display Name</label>
+            <Input
+              required
+              value={platformSettings.brand_name}
+              onChange={(e) =>
+                setPlatformSettings((prev) => ({ ...prev, brand_name: e.target.value }))
+              }
+            />
+          </div>
+          <div className="lg:col-span-2">
+            <label className="mb-1 block font-medium text-brown">Brand Tagline</label>
+            <Input
+              value={platformSettings.brand_tagline}
+              onChange={(e) =>
+                setPlatformSettings((prev) => ({ ...prev, brand_tagline: e.target.value }))
+              }
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-brown">GST Tax Rate (%)</label>
+            <Input
+              type="number"
+              min={0}
+              max={40}
+              step={0.5}
+              value={platformSettings.tax_rate_percent}
+              onChange={(e) =>
+                setPlatformSettings((prev) => ({ ...prev, tax_rate_percent: e.target.value }))
+              }
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-brown">Free Shipping Above (₹)</label>
+            <Input
+              type="number"
+              min={0}
+              step={50}
+              value={platformSettings.free_shipping_threshold}
+              onChange={(e) =>
+                setPlatformSettings((prev) => ({
+                  ...prev,
+                  free_shipping_threshold: e.target.value,
+                }))
+              }
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-brown">Standard Shipping Fee (₹)</label>
+            <Input
+              type="number"
+              min={0}
+              step={10}
+              value={platformSettings.default_shipping_fee}
+              onChange={(e) =>
+                setPlatformSettings((prev) => ({ ...prev, default_shipping_fee: e.target.value }))
+              }
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-brown">Auction Payment Window (Hours)</label>
+            <Input
+              type="number"
+              min={1}
+              max={168}
+              value={platformSettings.auction_payment_deadline_hours}
+              onChange={(e) =>
+                setPlatformSettings((prev) => ({
+                  ...prev,
+                  auction_payment_deadline_hours: e.target.value,
+                }))
+              }
+            />
+          </div>
+          <div className="flex items-end sm:col-span-2 lg:col-span-2">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={savingPlatform || user?.role !== 'super_admin'}
+            >
+              {savingPlatform ? 'Saving Storefront Rules...' : 'Save Storefront Settings'}
             </Button>
           </div>
         </form>

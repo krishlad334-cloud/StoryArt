@@ -65,6 +65,10 @@ function CheckoutContent() {
   const [billingAddress, setBillingAddress] = useState<AddressFormState>({ ...EMPTY_ADDRESS });
 
   const [shippingMethod, setShippingMethod] = useState<'standard' | 'express'>('standard');
+  const [storefrontPricing, setStorefrontPricing] = useState({
+    freeShippingThreshold: 2999,
+    defaultShippingFee: 199,
+  });
   const [paymentSel, setPaymentSel] = useState<PaymentSelectionState>(INITIAL_PAYMENT_SELECTION);
 
   const [placingOrder, setPlacingOrder] = useState(false);
@@ -155,6 +159,19 @@ function CheckoutContent() {
       })
       .catch(() => undefined);
   }, [auctionOrderId]);
+
+  useEffect(() => {
+    apiFetch<{ free_shipping_threshold?: number; default_shipping_fee?: number }>('/settings')
+      .then((res) => {
+        setStorefrontPricing((prev) => ({
+          freeShippingThreshold:
+            Number(res.data?.free_shipping_threshold) || prev.freeShippingThreshold,
+          defaultShippingFee:
+            Number(res.data?.default_shipping_fee) || prev.defaultShippingFee,
+        }));
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (!cart.codEligible && paymentSel.paymentMethod === 'cod') {
@@ -574,6 +591,8 @@ function CheckoutContent() {
             <CheckoutStepShipping
               hasPhysicalItems={cart.hasPhysicalItems}
               subtotal={cart.pricing.subtotal}
+              freeShippingThreshold={storefrontPricing.freeShippingThreshold}
+              defaultShippingFee={storefrontPricing.defaultShippingFee}
               savedAddresses={savedAddresses}
               defaultEmail={user?.email || guestEmail}
               shippingAddress={shippingAddress}

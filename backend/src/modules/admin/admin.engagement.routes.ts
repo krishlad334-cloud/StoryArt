@@ -18,6 +18,7 @@ import { sendEmail, wrapStoryArtEmail } from '../../services/emailService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
+import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCatalog';
 import { recalculateProductRating } from '../reviews/review.routes';
 
 const router = Router();
@@ -270,6 +271,10 @@ router.delete(
 );
 
 // INQUIRIES
+const inquiryStatusSchema = z.object({
+  status: z.enum(['new', 'in_progress', 'resolved']).default('resolved'),
+});
+
 router.get(
   '/inquiries',
   requirePermission('customers:read'),
@@ -282,25 +287,62 @@ router.get(
 router.patch(
   '/inquiries/:id',
   requirePermission('customers:write'),
+  validateRequest({ body: inquiryStatusSchema }),
   asyncHandler(async (req, res) => {
     const updated = await ContactInquiry.findByIdAndUpdate(
       req.params.id,
-      { $set: { status: req.body?.status || 'resolved' } },
+      { $set: { status: req.body.status } },
       { new: true }
     );
-    return sendSuccess(res, updated);
+    if (!updated) throw new AppError('Inquiry not found', 404, 'INQUIRY_NOT_FOUND');
+    return sendSuccess(res, updated, 'Inquiry status updated');
   })
 );
 
 // REPORTS & CSV/EXCEL EXPORTS
+const REPORT_TYPES = [
+  'sales',
+  'orders',
+  'revenue',
+  'products',
+  'inventory',
+  'customers',
+  'payments',
+  'refunds',
+  'auctions',
+] as const;
+
+const buildCreatedAtMatch = (startDateRaw?: unknown, endDateRaw?: unknown) => {
+  const start = startDateRaw ? new Date(String(startDateRaw)) : null;
+  const end = endDateRaw ? new Date(String(endDateRaw)) : null;
+  const createdAt: Record<string, Date> = {};
+  if (start && !Number.isNaN(start.getTime())) {
+    createdAt.$gte = start;
+  }
+  if (end && !Number.isNaN(end.getTime())) {
+    const inclusiveEnd = new Date(end);
+    if (String(endDateRaw).length <= 10) {
+      inclusiveEnd.setUTCHours(23, 59, 59, 999);
+    }
+    createdAt.$lte = inclusiveEnd;
+  }
+  return Object.keys(createdAt).length > 0 ? { createdAt } : {};
+};
+
 const buildReportDataset = async (
-  type: string
+  type: string,
+  range?: { startDate?: unknown; endDate?: unknown }
 ): Promise<{ columns: string[]; rows: Array<Record<string, unknown>> }> => {
+  const dateFilter = buildCreatedAtMatch(range?.startDate, range?.endDate);
+
   switch (type) {
     case 'sales':
     case 'orders':
     case 'revenue': {
-      const orders = await Order.find().populate('user', 'name email').sort({ createdAt: -1 }).lean();
+      const orders = await Order.find(dateFilter)
+        .populate('user', 'name email')
+        .sort({ createdAt: -1 })
+        .lean();
       return {
         columns: [
           'OrderNumber',
@@ -334,30 +376,53 @@ const buildReportDataset = async (
     }
     case 'products':
     case 'inventory': {
-      const products = await Product.find().populate('category', 'name').lean();
+      const canvasCategoryIds = await getCanvasCategoryIds();
+      const products = await Product.find(
+        canvasProductFilter({ status: { $ne: 'archived' } }, canvasCategoryIds)
+      )
+        .populate('category', 'name')
+        .lean();
       const rows: Array<Record<string, unknown>> = [];
       for (const p of products) {
         for (const v of p.variants) {
+          const threshold = v.lowStockThreshold ?? 5;
           rows.push({
             Product: p.title,
             Category: (p.category as { name?: string } | null)?.name || '',
             SKU: v.sku,
             Variant: v.label,
-            Price: v.price,
+            Price: v.discountPrice ?? v.price,
             AvailableStock: v.availableStock,
             ReservedStock: v.reservedStock,
             SoldStock: v.soldStock,
+            StockStatus: v.availableStock <= threshold ? 'Low Stock' : 'Healthy',
             Status: p.status,
           });
         }
       }
+      if (type === 'inventory') {
+        rows.sort((a, b) => Number(a.AvailableStock) - Number(b.AvailableStock));
+      }
       return {
-        columns: ['Product', 'Category', 'SKU', 'Variant', 'Price', 'AvailableStock', 'ReservedStock', 'SoldStock', 'Status'],
+        columns: [
+          'Product',
+          'Category',
+          'SKU',
+          'Variant',
+          'Price',
+          'AvailableStock',
+          'ReservedStock',
+          'SoldStock',
+          'StockStatus',
+          'Status',
+        ],
         rows,
       };
     }
     case 'customers': {
-      const users = await User.find({ role: 'customer' }).lean();
+      const users = await User.find({ role: 'customer', ...dateFilter })
+        .sort({ createdAt: -1 })
+        .lean();
       return {
         columns: ['Name', 'Email', 'Mobile', 'Status', 'Verified', 'JoinedAt'],
         rows: users.map((u) => ({
@@ -372,25 +437,72 @@ const buildReportDataset = async (
     }
     case 'payments':
     case 'refunds': {
-      const filter = type === 'refunds' ? { status: { $in: ['refunded', 'partially_refunded'] } } : {};
-      const payments = await Payment.find(filter).populate('order', 'orderNumber').lean();
+      const filter = {
+        ...dateFilter,
+        ...(type === 'refunds'
+          ? { status: { $in: ['refunded', 'partially_refunded'] } }
+          : {}),
+      };
+      const payments = await Payment.find(filter)
+        .populate('order', 'orderNumber guestEmail')
+        .populate('user', 'name email')
+        .sort({ createdAt: -1 })
+        .lean();
+      const baseCols = [
+        'PaymentID',
+        'OrderNumber',
+        'Customer',
+        'Gateway',
+        'Method',
+        'UPI_Ref',
+        'Amount',
+        'Status',
+        'GatewayPaymentID',
+        'Date',
+      ];
+      const columns =
+        type === 'refunds' ? [...baseCols, 'RefundAmount', 'RefundReason'] : baseCols;
       return {
-        columns: ['PaymentID', 'OrderNumber', 'Gateway', 'Amount', 'Status', 'GatewayPaymentID', 'Date'],
-        rows: payments.map((p) => ({
-          PaymentID: String(p._id),
-          OrderNumber: (p.order as { orderNumber?: string } | null)?.orderNumber || '',
-          Gateway: p.gateway,
-          Amount: p.amount,
-          Status: p.status,
-          GatewayPaymentID: p.gatewayPaymentId || '',
-          Date: new Date(p.createdAt).toISOString().slice(0, 10),
-        })),
+        columns,
+        rows: payments.map((p) => {
+          const orderObj = p.order as { orderNumber?: string; guestEmail?: string } | null;
+          const userObj = p.user as { email?: string } | null;
+          const row: Record<string, unknown> = {
+            PaymentID: String(p._id),
+            OrderNumber: orderObj?.orderNumber || '',
+            Customer: userObj?.email || orderObj?.guestEmail || 'Guest',
+            Gateway: p.gateway,
+            Method: p.paymentSubMethod || p.paymentMethod || '',
+            UPI_Ref: p.upiReferenceNumber || '',
+            Amount: p.amount,
+            Status: p.status,
+            GatewayPaymentID: p.gatewayPaymentId || '',
+            Date: new Date(p.createdAt).toISOString().slice(0, 10),
+          };
+          if (type === 'refunds') {
+            row.RefundAmount = p.refundDetails?.amount ?? p.amount;
+            row.RefundReason = p.refundDetails?.reason || 'Refunded';
+          }
+          return row;
+        }),
       };
     }
     case 'auctions': {
-      const auctions = await Auction.find().populate('winner', 'name email').lean();
+      const auctions = await Auction.find(dateFilter)
+        .populate('winner', 'name email')
+        .sort({ createdAt: -1 })
+        .lean();
       return {
-        columns: ['Title', 'Status', 'StartingBid', 'HighestBid', 'TotalBids', 'Winner', 'EndTime'],
+        columns: [
+          'Title',
+          'Status',
+          'StartingBid',
+          'HighestBid',
+          'TotalBids',
+          'Winner',
+          'PaymentStatus',
+          'EndTime',
+        ],
         rows: auctions.map((a) => ({
           Title: a.title,
           Status: a.status,
@@ -398,12 +510,13 @@ const buildReportDataset = async (
           HighestBid: a.currentHighestBid,
           TotalBids: a.totalBidsCount,
           Winner: (a.winner as { email?: string } | null)?.email || 'None',
+          PaymentStatus: a.paymentStatus,
           EndTime: new Date(a.endTime).toISOString(),
         })),
       };
     }
     default:
-      return buildReportDataset('sales');
+      return buildReportDataset('sales', range);
   }
 };
 
@@ -412,8 +525,15 @@ router.get(
   requirePermission('reports:read'),
   asyncHandler(async (req, res) => {
     const type = String(req.query.type || 'sales');
-    const dataset = await buildReportDataset(type);
-    return sendSuccess(res, { type, ...dataset });
+    const dataset = await buildReportDataset(type, {
+      startDate: req.query.startDate,
+      endDate: req.query.endDate,
+    });
+    return sendSuccess(res, {
+      type,
+      rowCount: dataset.rows.length,
+      ...dataset,
+    });
   })
 );
 
@@ -423,7 +543,10 @@ router.get(
   asyncHandler(async (req, res) => {
     const type = String(req.query.type || 'sales');
     const format = String(req.query.format || 'csv').toLowerCase();
-    const dataset = await buildReportDataset(type);
+    const dataset = await buildReportDataset(type, {
+      startDate: req.query.startDate,
+      endDate: req.query.endDate,
+    });
 
     if (format === 'xlsx' || format === 'excel') {
       const workbook = createReportWorkbook(type, dataset);
@@ -447,29 +570,29 @@ router.get(
   })
 );
 
+const reportEmailBodySchema = z.object({
+  recipientEmail: z.string().trim().email('Provide a valid recipient email address').optional(),
+});
+
 router.post(
   '/reports/email',
   requirePermission('reports:read'),
+  validateRequest({ body: reportEmailBodySchema }),
   asyncHandler(async (req, res) => {
     const type = String(req.query.type || 'sales');
     const format = String(req.query.format || 'xlsx').toLowerCase();
-    const allowedTypes = [
-      'sales',
-      'orders',
-      'products',
-      'customers',
-      'payments',
-      'refunds',
-      'auctions',
-    ];
-    if (!allowedTypes.includes(type)) {
+    if (!REPORT_TYPES.includes(type as (typeof REPORT_TYPES)[number])) {
       throw new AppError('Unsupported report type', 400, 'INVALID_REPORT_TYPE');
     }
     if (format !== 'csv' && format !== 'xlsx') {
       throw new AppError('Report format must be csv or xlsx', 400, 'INVALID_REPORT_FORMAT');
     }
 
-    const dataset = await buildReportDataset(type);
+    const recipient = req.body?.recipientEmail || REPORT_EMAIL_RECIPIENT;
+    const dataset = await buildReportDataset(type, {
+      startDate: req.query.startDate,
+      endDate: req.query.endDate,
+    });
     const filename = `story-art-${type}-report.${format}`;
     const contentType =
       format === 'xlsx'
@@ -481,13 +604,15 @@ router.post(
         : Buffer.from(toReportCsv(dataset), 'utf8');
 
     const result = await sendEmail({
-      to: REPORT_EMAIL_RECIPIENT,
-      subject: `STORY ART ${type} report`,
+      to: recipient,
+      subject: `STORY ART ${type} report (${dataset.rows.length} rows)`,
       html: wrapStoryArtEmail(
         'Your report is ready',
-        `<p>The ${type} report is attached as ${format.toUpperCase()}.</p>`
+        `<p>The <strong>${type}</strong> report (${dataset.rows.length} record${
+          dataset.rows.length === 1 ? '' : 's'
+        }) is attached as ${format.toUpperCase()}.</p>`
       ),
-      text: `The STORY ART ${type} report is attached as ${format.toUpperCase()}.`,
+      text: `The STORY ART ${type} report (${dataset.rows.length} rows) is attached as ${format.toUpperCase()}.`,
       attachments: [{ filename, content, contentType }],
     });
 
@@ -501,7 +626,7 @@ router.post(
 
     return sendSuccess(
       res,
-      { recipient: REPORT_EMAIL_RECIPIENT, filename },
+      { recipient, filename, rowCount: dataset.rows.length },
       'Report emailed successfully'
     );
   })

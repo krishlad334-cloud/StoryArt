@@ -2,7 +2,11 @@ import { Types } from 'mongoose';
 import { IOrderItem } from '../models/Order';
 import { Product } from '../models/Product';
 import { validateAndComputeCoupon } from './couponService';
-import { calculateCustomFrameExtra, calculateOrderTotals } from './pricingService';
+import {
+  calculateCustomFrameExtra,
+  calculateOrderTotals,
+  getRuntimePricingConfig,
+} from './pricingService';
 import { AppError } from '../utils/AppError';
 
 export interface CustomFrameConfigInput {
@@ -179,12 +183,14 @@ export const prepareCheckoutItems = async (params: {
   }
 
   const effectiveShippingMethod = !hasPhysical && hasDigital ? 'digital_instant' : shippingMethod;
+  const runtimePricingConfig = await getRuntimePricingConfig();
   const pricing = calculateOrderTotals({
     subtotal,
     discountTotal,
     hasPhysicalItems: hasPhysical,
     physicalSubtotal,
     shippingMethod: effectiveShippingMethod,
+    config: runtimePricingConfig,
   });
 
   return {

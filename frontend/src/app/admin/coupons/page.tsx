@@ -77,6 +77,41 @@ export default function AdminCouponsPage() {
     }
   };
 
+  const toggleCouponActive = async (c: CouponRow) => {
+    try {
+      await apiFetch(`/admin/coupons/${c._id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isActive: !c.isActive }),
+      });
+      load();
+      pushToast({
+        title: `Coupon ${c.code} ${!c.isActive ? 'activated' : 'paused'}`,
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Status update failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    }
+  };
+
+  const handleDeleteCoupon = async (c: CouponRow) => {
+    if (!window.confirm(`Delete coupon "${c.code}"?`)) return;
+    try {
+      await apiFetch(`/admin/coupons/${c._id}`, { method: 'DELETE' });
+      load();
+      pushToast({ title: `Coupon ${c.code} deleted`, variant: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Delete failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <form
@@ -152,10 +187,13 @@ export default function AdminCouponsPage() {
           <div key={c._id} className="rounded-[4px] border border-border bg-white p-4 shadow-card space-y-2.5 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-sm font-semibold text-brown">{c.code}</span>
-              <Badge variant={c.isActive ? 'sage' : 'champagne'}>
-                {c.isActive ? 'Active' : 'Inactive'}
-              </Badge>
+              <button type="button" onClick={() => void toggleCouponActive(c)}>
+                <Badge variant={c.isActive ? 'sage' : 'champagne'}>
+                  {c.isActive ? 'Active' : 'Inactive'}
+                </Badge>
+              </button>
             </div>
+            <p className="text-brown-muted">{c.description}</p>
             <div className="grid grid-cols-2 gap-2 rounded-[3px] bg-ivory/70 p-2.5">
               <div>
                 <span className="text-brown-muted">Discount</span>
@@ -179,10 +217,7 @@ export default function AdminCouponsPage() {
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={async () => {
-                  await apiFetch(`/admin/coupons/${c._id}`, { method: 'DELETE' });
-                  load();
-                }}
+                onClick={() => void handleDeleteCoupon(c)}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9E4747]"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Remove Coupon
@@ -221,18 +256,18 @@ export default function AdminCouponsPage() {
                 <td className="px-4 py-3">{c.usedCount}</td>
                 <td className="px-4 py-3">{formatDate(c.expiryDate)}</td>
                 <td className="px-4 py-3">
-                  <Badge variant={c.isActive ? 'sage' : 'champagne'}>
-                    {c.isActive ? 'Active' : 'Inactive'}
-                  </Badge>
+                  <button type="button" onClick={() => void toggleCouponActive(c)} title="Toggle status">
+                    <Badge variant={c.isActive ? 'sage' : 'champagne'}>
+                      {c.isActive ? 'Active' : 'Inactive'}
+                    </Badge>
+                  </button>
                 </td>
                 <td className="px-4 py-3 text-right">
                   <button
                     type="button"
-                    onClick={async () => {
-                      await apiFetch(`/admin/coupons/${c._id}`, { method: 'DELETE' });
-                      load();
-                    }}
+                    onClick={() => void handleDeleteCoupon(c)}
                     className="text-[#9E4747]"
+                    aria-label={`Delete coupon ${c.code}`}
                   >
                     <Trash2 className="inline h-4 w-4" />
                   </button>

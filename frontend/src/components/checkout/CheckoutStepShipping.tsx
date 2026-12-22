@@ -10,6 +10,8 @@ import { AddressFormState } from './types';
 interface Props {
   hasPhysicalItems: boolean;
   subtotal: number;
+  freeShippingThreshold?: number;
+  defaultShippingFee?: number;
   savedAddresses: AddressRecord[];
   defaultEmail: string;
   shippingAddress: AddressFormState;
@@ -27,6 +29,8 @@ interface Props {
 export function CheckoutStepShipping({
   hasPhysicalItems,
   subtotal,
+  freeShippingThreshold = 2999,
+  defaultShippingFee = 199,
   savedAddresses,
   defaultEmail,
   shippingAddress,
@@ -242,7 +246,9 @@ export function CheckoutStepShipping({
                   <div className="text-sm text-brown">Insured Standard Courier</div>
                   <div className="text-brown-muted">5–7 business days</div>
                 </div>
-                <span>{subtotal >= 2999 ? 'Free' : formatINR(199)}</span>
+                <span>
+                  {subtotal >= freeShippingThreshold ? 'Free' : formatINR(defaultShippingFee)}
+                </span>
               </button>
               <button
                 type="button"

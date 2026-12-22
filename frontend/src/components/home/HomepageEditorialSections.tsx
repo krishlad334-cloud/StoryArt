@@ -173,10 +173,10 @@ export function WallArtSection({ section }: { section: HomepageSection }) {
 
             <div className="mt-8 flex flex-wrap items-center gap-5">
               <Link
-                href="/shop?category=canvas-art"
+                href={String(section.content?.ctaLink || '/shop?category=canvas-art')}
                 className="inline-flex items-center gap-2.5 rounded-[2px] border border-brown/45 bg-transparent px-5 py-3 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/50"
               >
-                Shop canvas art
+                {String(section.content?.ctaLabel || 'Shop canvas art')}
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
               <Link
@@ -192,7 +192,13 @@ export function WallArtSection({ section }: { section: HomepageSection }) {
 
         <div className="relative min-h-[300px] overflow-hidden bg-[#e8dccb] sm:min-h-[420px] lg:min-h-full">
           <img
-            src={resolveImageUrl(section.content?.image || '/images/canvas-art/wall-art-living-room.jpg')}
+            src={resolveImageUrl(
+              String(
+                section.content?.image ||
+                  section.content?.highlightImage ||
+                  '/images/canvas-art/wall-art-living-room.jpg'
+              )
+            )}
             alt="Unframed canvas artworks styled in a sunlit modern living room"
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
           />
@@ -429,7 +435,7 @@ export function AuctionHighlightSection({
  * Editorial left-title + 2x2 numbered hairline grid mirroring StoryArt's signature "I · WHAT WE CREATE" layout.
  */
 export function WhyChooseUsSection({ section }: { section: HomepageSection }) {
-  const pillars = FALLBACK_PILLARS;
+  const pillars = section.content?.pillars?.length ? section.content.pillars : FALLBACK_PILLARS;
   return (
     <section
       id="atelier-standards"

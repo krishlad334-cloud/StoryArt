@@ -36,7 +36,7 @@ import { Auction, Category, HomepageSection, Product } from '@/types';
 gsap.registerPlugin(ScrollTrigger);
 
 export interface HomepagePayload {
-  sections: Array<Pick<HomepageSection, 'sectionType' | 'isVisible'>>;
+  sections: HomepageSection[];
   categories: Category[];
   featured: Product[];
   bestsellers: Product[];
@@ -444,10 +444,48 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   }, [data.sections.length]);
 
   const sectionsOrdered = useMemo(() => {
-    return DEFAULT_FALLBACK_SECTIONS.filter((section) => {
-      const configured = data.sections?.find((item) => item.sectionType === section.sectionType);
-      return configured?.isVisible !== false;
-    });
+    const incoming = data.sections || [];
+    const merged: Array<HomepageSection & { _fallbackIdx: number }> = DEFAULT_FALLBACK_SECTIONS.map(
+      (fallback, idx) => {
+        const configured = incoming.find(
+          (item) =>
+            (item.sectionKey && item.sectionKey === fallback.sectionKey) ||
+            item.sectionType === fallback.sectionType
+        );
+        return {
+          ...fallback,
+          ...(configured || {}),
+          title: configured?.title || fallback.title,
+          subtitle: configured?.subtitle ?? fallback.subtitle,
+          displayOrder:
+            configured && typeof configured.displayOrder === 'number'
+              ? configured.displayOrder
+              : idx + 2,
+          isVisible: configured ? configured.isVisible !== false : fallback.isVisible !== false,
+          content: {
+            ...(fallback.content || {}),
+            ...(configured?.content || {}),
+          },
+          _fallbackIdx: idx,
+        };
+      }
+    );
+
+    const announcementCfg = incoming.find(
+      (item) => item.sectionType === 'announcement' && item.isVisible === true
+    );
+    if (announcementCfg) {
+      merged.unshift({
+        ...announcementCfg,
+        displayOrder:
+          typeof announcementCfg.displayOrder === 'number' ? announcementCfg.displayOrder : 1,
+        _fallbackIdx: -1,
+      });
+    }
+
+    return merged
+      .filter((section) => section.isVisible !== false)
+      .sort((a, b) => a.displayOrder - b.displayOrder || a._fallbackIdx - b._fallbackIdx);
   }, [data.sections]);
 
   const handleNewsletter = async (e: React.FormEvent) => {
@@ -474,6 +512,26 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
 
   const renderSection = (section: HomepageSection) => {
     switch (section.sectionType) {
+      case 'announcement':
+        return (
+          <div
+            key={section.sectionKey || 'announcement'}
+            className="border-b border-border bg-brown px-4 py-2 text-center text-[11px] font-medium text-ivory sm:text-xs"
+          >
+            <div className="gallery-container flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+              <span>{section.title}</span>
+              {Boolean(section.content?.ctaText) && (
+                <Link
+                  href={String(section.content?.ctaLink || '/shop')}
+                  className="font-semibold text-terracotta underline underline-offset-4 hover:text-white"
+                >
+                  {String(section.content.ctaText)}
+                </Link>
+              )}
+            </div>
+          </div>
+        );
+
       case 'hero':
         return (
           <AnimatedHeroExhibition

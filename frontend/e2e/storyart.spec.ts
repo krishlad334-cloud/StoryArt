@@ -508,9 +508,47 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await expect(page.getByRole('button', { name: /Adjust/i }).first()).toBeVisible();
     await assertNoOverflow(page);
 
+    await page.goto('/admin/homepage');
+    await expect(page.getByText(/Live Storefront CMS/i)).toBeVisible();
+    await expect(page.getByRole('link', { name: /Preview Storefront/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Edit Media & CTA/i }).first()).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.goto('/admin/reports');
+    await expect(page.getByRole('button', { name: 'Inventory', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Export CSV' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Export Excel/i })).toBeVisible();
+    await expect(page.getByLabel('Report email recipient')).toBeVisible();
+    await page.getByRole('button', { name: 'Inventory', exact: true }).click();
+    await expect(page.getByText(/SKU Variants/i)).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.goto('/admin/customers');
+    await expect(page.getByRole('button', { name: /Collectors \(/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Contact Inquiries/i })).toBeVisible();
+    await page.getByRole('button', { name: /Contact Inquiries/i }).click();
+    await assertNoOverflow(page);
+
+    await page.goto('/admin/reviews');
+    await expect(page.getByPlaceholder('Search reviews or artwork...')).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.goto('/admin/coupons');
+    await expect(page.getByPlaceholder('Code (e.g. ART15)')).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.goto('/admin/payments');
+    await expect(page.getByText(/Security Policy:/i)).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.goto('/admin/shipping');
+    await assertNoOverflow(page);
+
     await page.goto('/admin/settings');
     await expect(page.getByRole('heading', { name: /Administrator Email & Password/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Storefront, GST Tax & Shipping Settings/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Save Admin Credentials/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Save Storefront Settings/i })).toBeVisible();
     await assertNoOverflow(page);
     const bottomMoreButton = page
       .getByRole('navigation', { name: 'Mobile admin app navigation' })
