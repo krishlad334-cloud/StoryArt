@@ -3,7 +3,9 @@
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Loader2 } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
+import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 
@@ -67,6 +69,7 @@ function ResetForm() {
             </p>
           )}
           <Button type="submit" disabled={loading || !token} className="w-full">
+            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {loading ? 'Updating...' : 'Update Password'}
           </Button>
         </form>
@@ -77,7 +80,15 @@ function ResetForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center">Loading...</div>}>
+    <Suspense
+      fallback={
+        <StoryArtLoader
+          fullScreen
+          label="Loading Password Recovery..."
+          sublabel="Verifying reset session"
+        />
+      }
+    >
       <ResetForm />
     </Suspense>
   );

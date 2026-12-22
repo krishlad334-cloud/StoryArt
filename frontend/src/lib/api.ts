@@ -67,6 +67,10 @@ export function getStoredRefreshToken(): string | null {
   return null;
 }
 
+export function hasStoredSessionTokens(): boolean {
+  return Boolean(getStoredAccessToken() || getStoredRefreshToken());
+}
+
 export function setStoredAccessToken(token?: string | null): void {
   memoryAccessToken = token || null;
   writeStorage(TOKEN_STORAGE_KEY, token);
@@ -140,6 +144,7 @@ export async function tryRefreshSession(): Promise<boolean> {
 
 export interface RequestOptions extends RequestInit {
   skipAuthRefresh?: boolean;
+  skipNetworkRetry?: boolean;
 }
 
 export interface ApiMeta {
@@ -185,7 +190,11 @@ export async function apiFetch<T>(
         credentials: 'include',
       });
     } catch (err) {
-      if (isIdempotent) {
+      const isAbort =
+        typeof DOMException !== 'undefined' &&
+        err instanceof DOMException &&
+        err.name === 'AbortError';
+      if (isIdempotent && !options.skipNetworkRetry && !isAbort) {
         await new Promise((resolve) => setTimeout(resolve, 1200));
         try {
           return await fetch(url, {
@@ -201,7 +210,7 @@ export async function apiFetch<T>(
       throw new ApiClientError(
         'Unable to connect to the STORY ART server. Please check your internet connection or wait a moment while the server wakes up and try again.',
         0,
-        'NETWORK_ERROR',
+        isAbort ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
         err instanceof Error ? err.message : undefined
       );
     }

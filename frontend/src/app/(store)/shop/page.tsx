@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { SlidersHorizontal, X, Search, RotateCcw } from 'lucide-react';
 import { ProductCard } from '@/components/shop/ProductCard';
 import { GallerySelect } from '@/components/ui/GallerySelect';
+import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { getCanvasCategoryLabel } from '@/lib/utils';
@@ -555,7 +556,16 @@ function ShopContent() {
 
 export default function ShopPage() {
   return (
-    <Suspense fallback={<div className="gallery-container py-16">Loading gallery catalog...</div>}>
+    <Suspense
+      fallback={
+        <div className="gallery-container py-8">
+          <StoryArtLoader
+            label="Loading Gallery Catalog..."
+            sublabel="Fetching canvas artworks and printed roller blinds"
+          />
+        </div>
+      }
+    >
       <ShopContent />
     </Suspense>
   );

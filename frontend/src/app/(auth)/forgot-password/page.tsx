@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { Loader2 } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
@@ -70,6 +71,7 @@ export default function ForgotPasswordPage() {
               </p>
             )}
             <Button type="submit" disabled={loading} className="w-full">
+              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {loading ? 'Sending...' : 'Send Reset Link'}
             </Button>
             <Link

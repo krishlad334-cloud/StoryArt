@@ -755,4 +755,53 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
       await assertNoOverflow(page);
     }
   });
+
+  test('Protected admin & account redirects show branded Story Art icon loader and complete quickly', async ({
+    page,
+  }) => {
+    let releaseSession = () => {};
+    const sessionGate = new Promise<void>((resolve) => {
+      releaseSession = resolve;
+    });
+    await page.route('**/api/v1/auth/session', async (route) => {
+      await sessionGate;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          message: 'OK',
+          data: { authenticated: false, user: null, hasRefreshCookie: false },
+        }),
+      });
+    });
+
+    await page.goto('/admin', { waitUntil: 'domcontentloaded' });
+    const studioStatus = page.getByRole('status');
+    await expect(studioStatus).toBeVisible();
+    await expect(studioStatus.locator('img[alt="STORY ART"]')).toBeVisible();
+    await assertNoOverflow(page);
+
+    releaseSession();
+    await page.waitForURL(/\/admin\/login/);
+    await expect(page.getByRole('heading', { name: /Administrator Sign In/i })).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.route('**/api/v1/auth/session', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          message: 'OK',
+          data: { authenticated: false, user: null, hasRefreshCookie: false },
+        }),
+      });
+    });
+    await page.goto('/account', { waitUntil: 'domcontentloaded' });
+    await page.waitForURL(/\/login/);
+    await expect(page.getByRole('heading', { name: /Collector Sign In/i })).toBeVisible();
+    await assertNoOverflow(page);
+  });
 });

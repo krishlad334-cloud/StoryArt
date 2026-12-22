@@ -23,6 +23,7 @@ export function StoryArtLogo({
         aria-hidden="true"
         width={555}
         height={290}
+        priority
         className={cn(
           'shrink-0 object-contain',
           compact ? 'h-7 w-auto min-[360px]:h-8' : 'h-10 w-auto sm:h-12'

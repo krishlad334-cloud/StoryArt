@@ -15,7 +15,7 @@ import {
 import { StoreFooter } from '@/components/layout/StoreFooter';
 import { StoreHeader } from '@/components/layout/StoreHeader';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
-import { Skeleton } from '@/components/ui/primitives';
+import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { cn } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 
@@ -36,8 +36,16 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   const logout = useStoryArtStore((s) => s.logout);
 
   useEffect(() => {
+    router.prefetch('/login');
+  }, [router]);
+
+  useEffect(() => {
     if (authLoaded && !user) {
-      router.push(`/login?redirect=${encodeURIComponent(pathname)}`);
+      const target =
+        pathname && pathname !== '/account'
+          ? `/login?redirect=${encodeURIComponent(pathname)}`
+          : '/login';
+      router.replace(target);
     }
   }, [authLoaded, user, pathname, router]);
 
@@ -46,9 +54,13 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
       <StoreHeader />
       <main className="gallery-container flex-1 py-6 sm:py-12 print:m-0 print:max-w-none print:p-0">
         {!authLoaded || !user ? (
-          <div className="grid gap-6 lg:grid-cols-12 print:hidden">
-            <Skeleton className="hidden h-64 lg:col-span-3 lg:block" />
-            <Skeleton className="h-96 lg:col-span-9" />
+          <div className="print:hidden">
+            <StoryArtLoader
+              label={!authLoaded ? 'Verifying Collector Session...' : 'Opening Collector Sign In...'}
+              sublabel="Securing your Story Art profile and orders"
+              actionHref={!authLoaded ? undefined : '/login'}
+              actionLabel={!authLoaded ? undefined : 'Go to Sign In'}
+            />
           </div>
         ) : (
           <div className="grid gap-6 lg:grid-cols-12 lg:gap-8 print:block">

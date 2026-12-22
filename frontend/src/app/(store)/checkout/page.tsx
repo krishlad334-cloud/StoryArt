@@ -17,6 +17,7 @@ import {
 import { CheckoutStepShipping } from '@/components/checkout/CheckoutStepShipping';
 import { CheckoutSummarySidebar } from '@/components/checkout/CheckoutSummarySidebar';
 import { AddressFormState, EMPTY_ADDRESS } from '@/components/checkout/types';
+import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { apiFetch } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
@@ -648,7 +649,16 @@ function CheckoutContent() {
 
 export default function CheckoutPage() {
   return (
-    <Suspense fallback={<div className="gallery-container py-16">Preparing checkout...</div>}>
+    <Suspense
+      fallback={
+        <div className="gallery-container py-8">
+          <StoryArtLoader
+            label="Preparing Checkout..."
+            sublabel="Loading delivery options and Razorpay security"
+          />
+        </div>
+      }
+    >
       <CheckoutContent />
     </Suspense>
   );

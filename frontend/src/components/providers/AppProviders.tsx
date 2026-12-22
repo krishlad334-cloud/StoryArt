@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import Lenis from 'lenis';
 import { CheckCircle2, Info, X, AlertCircle } from 'lucide-react';
 import { io } from 'socket.io-client';
+import { RouteProgressBar } from '@/components/layout/RouteProgressBar';
 import { getSocketBaseUrl, getStoredAccessToken } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 import { Product } from '@/types';
@@ -35,10 +36,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const hydrate = async () => {
-      const me = await fetchMe();
-      await fetchCart();
+      const [me] = await Promise.all([fetchMe(), fetchCart()]);
       if (me) {
-        await fetchWishlist();
+        void fetchWishlist();
       }
       if (typeof window !== 'undefined') {
         try {
@@ -113,6 +113,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <RouteProgressBar />
       {children}
 
       {/* Toast Notifications Viewport — anchored at upper side across all viewports */}
@@ -141,10 +142,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
                 key={toast.id}
                 layout
                 role="status"
-                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -16, scale: 0.97 }}
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.97 }}
-                transition={{ duration: 0.2 }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.98 }}
+                transition={{ duration: 0.16 }}
                 className={`pointer-events-auto flex items-start gap-3 rounded-[6px] border border-border/90 border-l-[3px] ${accentClass} bg-white/95 p-3.5 shadow-elevated backdrop-blur-md sm:p-4`}
               >
                 <span

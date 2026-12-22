@@ -17,6 +17,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
+import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Input } from '@/components/ui/primitives';
 import { apiFetch, setStoredAuthTokens } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -822,7 +823,15 @@ function RegisterFlow() {
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center text-sm text-brown-muted">Loading registration...</div>}>
+    <Suspense
+      fallback={
+        <StoryArtLoader
+          fullScreen
+          label="Opening Collector Registration..."
+          sublabel="Preparing account verification"
+        />
+      }
+    >
       <RegisterFlow />
     </Suspense>
   );

@@ -1,7 +1,13 @@
 'use client';
 
 import { create } from 'zustand';
-import { apiFetch, clearStoredAccessToken, getStoredRefreshToken, tryRefreshSession } from '@/lib/api';
+import {
+  apiFetch,
+  clearStoredAccessToken,
+  getStoredRefreshToken,
+  hasStoredSessionTokens,
+  tryRefreshSession,
+} from '@/lib/api';
 import { getOrCreateGuestSessionId } from '@/lib/utils';
 import { CartSummary, CustomFrameConfig, NotificationItem, Product, User } from '@/types';
 
@@ -99,12 +105,23 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
   setAuthLoaded: (authLoaded) => set({ authLoaded }),
 
   fetchMe: async () => {
+    const hasLocalTokens = hasStoredSessionTokens();
+    const abortController =
+      typeof AbortController !== 'undefined' && !hasLocalTokens ? new AbortController() : null;
+    const timeoutId = abortController
+      ? window.setTimeout(() => abortController.abort(), 900)
+      : null;
+
     try {
       let res = await apiFetch<{
         authenticated: boolean;
         user: User | null;
         hasRefreshCookie?: boolean;
-      }>('/auth/session', { skipAuthRefresh: true });
+      }>('/auth/session', {
+        skipAuthRefresh: true,
+        skipNetworkRetry: !hasLocalTokens,
+        signal: abortController?.signal,
+      });
 
       if (!res.data.authenticated && (res.data.hasRefreshCookie || getStoredRefreshToken())) {
         const refreshed = await tryRefreshSession();
@@ -132,6 +149,15 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
       });
       return null;
     } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: string }).code)
+          : undefined;
+      if (code === 'REQUEST_TIMEOUT' && !hasLocalTokens) {
+        // Resolve unauthenticated fast when no local session tokens exist so protected routes redirect immediately
+        set({ user: null, authLoaded: true });
+        return null;
+      }
       const status =
         typeof err === 'object' && err !== null && 'status' in err
           ? Number((err as { status?: number }).status)
@@ -151,6 +177,10 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
       }
       set({ authLoaded: true });
       return get().user;
+    } finally {
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+      }
     }
   },
 

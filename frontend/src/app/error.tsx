@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Loader2, RefreshCw } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { Button } from '@/components/ui/primitives';
 
@@ -76,7 +77,12 @@ export default function AppErrorBoundary({
       </p>
       <div className="mt-7 flex flex-wrap justify-center gap-3">
         <Button onClick={handleRecover} disabled={reloading}>
-          {chunkFailure ? 'Refresh Page' : 'Try Again'}
+          {reloading ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <RefreshCw className="h-4 w-4" />
+          )}
+          {reloading ? 'Reloading...' : chunkFailure ? 'Refresh Page' : 'Try Again'}
         </Button>
         <Link href="/">
           <Button variant="outline">Return to Gallery</Button>

@@ -3,8 +3,9 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Lock, ShieldCheck } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
+import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Input } from '@/components/ui/primitives';
 import { apiFetch, setStoredAuthTokens } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
@@ -25,6 +26,10 @@ function AdminLoginForm() {
   const authLoaded = useStoryArtStore((s) => s.authLoaded);
   const setUser = useStoryArtStore((s) => s.setUser);
   const pushToast = useStoryArtStore((s) => s.pushToast);
+
+  useEffect(() => {
+    router.prefetch('/admin/dashboard');
+  }, [router]);
 
   useEffect(() => {
     if (authLoaded && user && user.role !== 'customer') {
@@ -70,7 +75,7 @@ function AdminLoginForm() {
         redirect.startsWith('/admin') && redirect !== '/admin/login'
           ? redirect
           : '/admin/dashboard';
-      router.push(target);
+      router.replace(target);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in to Admin Portal');
     } finally {
@@ -149,7 +154,7 @@ function AdminLoginForm() {
           )}
 
           <Button type="submit" disabled={loading} size="lg" className="w-full">
-            <Lock className="h-4 w-4" />
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
             {loading ? 'Verifying Credentials...' : 'Sign In to Admin Portal'}
           </Button>
         </form>
@@ -169,7 +174,15 @@ function AdminLoginForm() {
 
 export default function AdminLoginPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center">Loading Admin Studio Portal...</div>}>
+    <Suspense
+      fallback={
+        <StoryArtLoader
+          fullScreen
+          label="Loading Admin Studio Portal..."
+          sublabel="Preparing administrator sign in"
+        />
+      }
+    >
       <AdminLoginForm />
     </Suspense>
   );

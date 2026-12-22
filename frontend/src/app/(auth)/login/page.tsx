@@ -3,8 +3,9 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
+import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Input } from '@/components/ui/primitives';
 import { apiFetch, setStoredAuthTokens } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
@@ -42,6 +43,11 @@ function LoginForm() {
   }, [verifyToken]);
 
   useEffect(() => {
+    router.prefetch('/account/profile');
+    router.prefetch('/admin/dashboard');
+  }, [router]);
+
+  useEffect(() => {
     if (authLoaded && user && isAdminIntent && user.role !== 'customer') {
       router.replace(redirect || '/admin/dashboard');
     }
@@ -65,10 +71,9 @@ function LoginForm() {
         setStoredAuthTokens(res.data.accessToken, res.data.refreshToken);
       }
       setUser(res.data.user);
-      await mergeGuestCart();
-      await fetchWishlist();
 
       if (isAdminIntent && res.data.user.role === 'customer') {
+        await Promise.allSettled([mergeGuestCart(), fetchWishlist()]);
         setError(
           'Signed in with a Collector account. Administrator credentials are required for the Admin Portal.'
         );
@@ -77,12 +82,16 @@ function LoginForm() {
 
       pushToast({ title: `Welcome back, ${res.data.user.name}`, variant: 'success' });
 
-      if (redirect && (!isAdminIntent || res.data.user.role !== 'customer')) {
-        router.push(redirect);
-      } else if (res.data.user.role !== 'customer') {
-        router.push('/admin/dashboard');
+      if (res.data.user.role !== 'customer') {
+        void Promise.allSettled([mergeGuestCart(), fetchWishlist()]);
+        router.replace(
+          redirect && redirect.startsWith('/admin') && redirect !== '/admin/login'
+            ? redirect
+            : '/admin/dashboard'
+        );
       } else {
-        router.push('/account/profile');
+        await Promise.allSettled([mergeGuestCart(), fetchWishlist()]);
+        router.replace(redirect && !isAdminIntent ? redirect : '/account/profile');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in');
@@ -170,6 +179,7 @@ function LoginForm() {
           )}
 
           <Button type="submit" disabled={loading} size="lg" className="w-full">
+            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {loading ? 'Signing In...' : 'Sign In'}
           </Button>
         </form>
@@ -187,7 +197,15 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center">Loading sign in...</div>}>
+    <Suspense
+      fallback={
+        <StoryArtLoader
+          fullScreen
+          label="Opening Sign In..."
+          sublabel="Preparing your Story Art gallery studio"
+        />
+      }
+    >
       <LoginForm />
     </Suspense>
   );

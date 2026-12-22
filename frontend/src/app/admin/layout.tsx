@@ -28,7 +28,8 @@ import {
 } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { NotificationBellMenu } from '@/components/layout/NotificationBellMenu';
-import { Badge, Skeleton } from '@/components/ui/primitives';
+import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
+import { Badge } from '@/components/ui/primitives';
 import { cn, formatStatusLabel } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 
@@ -71,8 +72,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const isLoginPage = pathname === '/admin/login';
 
   useEffect(() => {
+    if (!isLoginPage) {
+      router.prefetch('/admin/login');
+    }
+  }, [isLoginPage, router]);
+
+  useEffect(() => {
     if (!isLoginPage && authLoaded && !user) {
-      router.replace(`/admin/login?redirect=${encodeURIComponent(pathname)}`);
+      const target =
+        pathname && pathname !== '/admin'
+          ? `/admin/login?redirect=${encodeURIComponent(pathname)}`
+          : '/admin/login';
+      router.replace(target);
     }
   }, [isLoginPage, authLoaded, user, pathname, router]);
 
@@ -82,23 +93,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (!authLoaded) {
     return (
-      <div className="min-h-screen bg-ivory p-8">
-        <Skeleton className="h-14 w-full" />
-        <div className="mt-6 grid gap-6 md:grid-cols-4">
-          <Skeleton className="h-32" />
-          <Skeleton className="h-32" />
-          <Skeleton className="h-32" />
-          <Skeleton className="h-32" />
-        </div>
-      </div>
+      <StoryArtLoader
+        fullScreen
+        label="Verifying Studio Session..."
+        sublabel="Checking authorized administrator credentials"
+      />
     );
   }
 
   if (!user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-ivory p-8 text-sm text-brown-muted">
-        Redirecting to Administrator Sign In...
-      </div>
+      <StoryArtLoader
+        fullScreen
+        label="Opening Administrator Sign In..."
+        sublabel="Taking you to the Story Art Studio Portal"
+        actionHref="/admin/login"
+        actionLabel="Go to Admin Login"
+      />
     );
   }
 

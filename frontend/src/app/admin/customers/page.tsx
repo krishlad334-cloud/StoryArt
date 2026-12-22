@@ -4,6 +4,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { useSearchParams } from 'next/navigation';
 import { Mail, MessageSquare, Phone } from 'lucide-react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
+import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { apiFetch } from '@/lib/api';
 import { formatDateTime, formatINR, formatStatusLabel } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
@@ -456,7 +457,14 @@ function AdminCustomersContent() {
 
 export default function AdminCustomersPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-brown-muted">Loading customers &amp; inquiries...</div>}>
+    <Suspense
+      fallback={
+        <StoryArtLoader
+          label="Loading Customers & Inquiries..."
+          sublabel="Fetching patron directory"
+        />
+      }
+    >
       <AdminCustomersContent />
     </Suspense>
   );
