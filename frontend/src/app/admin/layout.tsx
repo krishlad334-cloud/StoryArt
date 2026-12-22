@@ -162,28 +162,36 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const SidebarContent = ({ isMobile = false }: { isMobile?: boolean }) => (
     <div className="flex h-full flex-col bg-white">
-      <div className="flex h-16 items-center justify-between border-b border-border px-4">
+      <div
+        className={cn(
+          'flex h-16 items-center border-b border-border',
+          !isMobile && collapsed ? 'justify-center px-2' : 'justify-between gap-2 px-3.5'
+        )}
+      >
         {isMobile ? (
           <span className="font-serif text-lg font-medium text-brown">Studio Menu</span>
         ) : (
-          <Link
-            href="/admin/dashboard"
-            onClick={() => setMobileOpen(false)}
-            aria-label="Story Art Admin home"
-          >
-            <StoryArtLogo
-              compact={collapsed}
-              iconOnly={collapsed}
-              showTagline={false}
-            />
-          </Link>
+          !collapsed && (
+            <Link
+              href="/admin/dashboard"
+              onClick={() => setMobileOpen(false)}
+              className="min-w-0 shrink overflow-hidden"
+              aria-label="Story Art Admin home"
+            >
+              <StoryArtLogo
+                compact
+                showTagline={false}
+              />
+            </Link>
+          )
         )}
         {!isMobile && (
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className="rounded-[3px] p-1.5 text-brown-muted hover:bg-champagne/50 hover:text-brown"
-            aria-label="Toggle sidebar"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-border bg-ivory/80 text-brown-muted transition-colors hover:border-brown/40 hover:bg-champagne/60 hover:text-brown"
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
@@ -225,7 +233,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               onClick={() => setMobileOpen(false)}
               title={item.label}
               className={cn(
-                'flex min-h-[42px] items-center gap-3 rounded-[3px] px-3 py-2 text-xs font-medium transition-colors',
+                'flex min-h-[42px] items-center rounded-[3px] py-2 text-xs font-medium transition-colors',
+                !isMobile && collapsed ? 'justify-center px-0' : 'gap-3 px-3',
                 active
                   ? 'bg-brown text-white shadow-xs'
                   : 'text-brown-muted hover:bg-champagne/40 hover:text-brown'
@@ -242,7 +251,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <Link
           href="/"
           onClick={() => setMobileOpen(false)}
-          className="flex min-h-[40px] items-center gap-2.5 rounded-[3px] px-3 py-2 text-xs text-brown-muted hover:bg-ivory hover:text-brown"
+          title="View Storefront"
+          className={cn(
+            'flex min-h-[40px] items-center rounded-[3px] py-2 text-xs text-brown-muted hover:bg-ivory hover:text-brown',
+            !isMobile && collapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
+          )}
         >
           <ExternalLink className="h-4 w-4 shrink-0" />
           {(!collapsed || isMobile) && <span>View Storefront</span>}
@@ -253,7 +266,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             await logout();
             router.push('/login');
           }}
-          className="flex min-h-[40px] w-full items-center gap-2.5 rounded-[3px] px-3 py-2 text-xs text-[#9E4747] hover:bg-[#F8E4E4]/60"
+          title="Sign Out"
+          className={cn(
+            'flex min-h-[40px] w-full items-center rounded-[3px] py-2 text-xs text-[#9E4747] hover:bg-[#F8E4E4]/60',
+            !isMobile && collapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
+          )}
         >
           <LogOut className="h-4 w-4 shrink-0" />
           {(!collapsed || isMobile) && <span>Sign Out</span>}

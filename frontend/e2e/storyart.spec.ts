@@ -434,6 +434,23 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
       await expect(mobileAdminNav).toBeVisible();
       await expect(mobileAdminNav.getByRole('link', { name: 'Overview' })).toBeVisible();
       await expect(mobileAdminNav.getByRole('link', { name: 'Orders' })).toBeVisible();
+    } else {
+      const sidebarLogo = page.getByRole('link', { name: 'Story Art Admin home' });
+      const collapseBtn = page.getByRole('button', { name: 'Collapse sidebar' });
+      await expect(sidebarLogo).toBeVisible();
+      await expect(collapseBtn).toBeVisible();
+      const logoBox = await sidebarLogo.boundingBox();
+      const btnBox = await collapseBtn.boundingBox();
+      expect(logoBox).toBeTruthy();
+      expect(btnBox).toBeTruthy();
+      if (logoBox && btnBox) {
+        expect(logoBox.x + logoBox.width).toBeLessThanOrEqual(btnBox.x - 8);
+      }
+      await collapseBtn.click();
+      const expandBtn = page.getByRole('button', { name: 'Expand sidebar' });
+      await expect(expandBtn).toBeVisible();
+      await expandBtn.click();
+      await expect(collapseBtn).toBeVisible();
     }
     const salesTrend = page.getByRole('heading', { name: 'Sales Trend' }).locator('xpath=..');
     await expect(salesTrend).toBeVisible();
