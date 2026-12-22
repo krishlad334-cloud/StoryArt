@@ -780,7 +780,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     const studioStatus = page.getByRole('status');
     await expect(studioStatus).toBeVisible();
     await expect(studioStatus.locator('img[alt="STORY ART"]')).toBeVisible();
-    await expect(studioStatus.getByRole('button', { name: 'Reload' })).toBeVisible();
+    await expect(studioStatus.locator('p, a, button')).toHaveCount(0);
     await assertNoOverflow(page);
 
     releaseSession();
