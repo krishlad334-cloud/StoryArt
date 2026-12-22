@@ -321,7 +321,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.goto('/admin/login');
     await expect(page.getByText(/Currently signed in as Customer/i)).toHaveCount(0);
     await page
-      .getByPlaceholder('admin@storyart.gallery or admin ID')
+      .getByLabel(/Admin Email or Login ID/i)
       .fill(process.env.E2E_ADMIN_LOGIN_ID || 'user');
     await page
       .getByPlaceholder('••••••••')

@@ -99,28 +99,32 @@ function AdminLoginForm() {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-brown">
+            <label htmlFor="admin-login-id" className="mb-1 block text-xs font-medium text-brown">
               Admin Email or Login ID
             </label>
             <Input
+              id="admin-login-id"
               type="text"
               required
               autoComplete="username"
               value={loginId}
               onChange={(e) => setLoginId(e.target.value)}
-              placeholder="admin@storyart.gallery or admin ID"
+              placeholder="storyart777@gmail.com"
             />
           </div>
 
           <div>
             <div className="mb-1 flex items-center justify-between text-xs">
-              <label className="font-medium text-brown">Password</label>
+              <label htmlFor="admin-password" className="font-medium text-brown">
+                Password
+              </label>
               <Link href="/forgot-password" className="text-brown-muted hover:text-brown">
                 Forgot password?
               </Link>
             </div>
             <div className="relative">
               <Input
+                id="admin-password"
                 type={showPassword ? 'text' : 'password'}
                 required
                 autoComplete="current-password"

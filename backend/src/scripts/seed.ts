@@ -46,15 +46,21 @@ export const seedDatabase = async (skipDisconnect = false) => {
 
   console.log('[Seed] Initializing STORY ART curated catalog, auctions & users...');
 
-  const adminPass = await bcrypt.hash('StoryArtAdmin!2026', env.bcryptRounds);
+  const adminEmail = (process.env.ADMIN_EMAIL || 'admin@storyart.gallery').toLowerCase().trim();
+  const adminRawPassword =
+    process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD.length >= 8
+      ? process.env.ADMIN_PASSWORD
+      : 'StoryArtAdmin!2026';
+  const adminPass = await bcrypt.hash(adminRawPassword, env.bcryptRounds);
+  const staffPass = await bcrypt.hash('StoryArtAdmin!2026', env.bcryptRounds);
   const collectorPass = await bcrypt.hash('Collector!2026', env.bcryptRounds);
 
   const superAdmin = await User.findOneAndUpdate(
-    { email: 'admin@storyart.gallery' },
+    { email: adminEmail },
     {
       $setOnInsert: {
         name: 'Aarav Mehta (Chief Curator)',
-        email: 'admin@storyart.gallery',
+        email: adminEmail,
         mobile: '+91 98200 11223',
         passwordHash: adminPass,
         role: 'super_admin',
@@ -72,7 +78,7 @@ export const seedDatabase = async (skipDisconnect = false) => {
         name: 'Rhea Kapoor (Product Curator)',
         email: 'curator@storyart.gallery',
         mobile: '+91 98200 22334',
-        passwordHash: adminPass,
+        passwordHash: staffPass,
         role: 'product_manager',
         accountStatus: 'active',
         emailVerified: true,
@@ -2999,7 +3005,7 @@ export const seedDatabase = async (skipDisconnect = false) => {
 
   console.log('[Seed] Completed successfully!');
   console.log('--- Demo Credentials ---');
-  console.log('Super Admin: admin@storyart.gallery / StoryArtAdmin!2026');
+  console.log(`Super Admin: ${adminEmail}`);
   console.log('Product Mgr: curator@storyart.gallery / StoryArtAdmin!2026');
   console.log('Collector 1: collector@storyart.gallery / Collector!2026');
   console.log('Collector 2: ananya@storyart.gallery / Collector!2026');

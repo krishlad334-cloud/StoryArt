@@ -204,7 +204,7 @@ export default function AdminSettingsPage() {
               required
               value={credEmail}
               onChange={(e) => setCredEmail(e.target.value)}
-              placeholder="admin@yourdomain.com"
+              placeholder="storyart777@gmail.com"
             />
           </div>
           <div>
