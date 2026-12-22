@@ -14,6 +14,7 @@ import { GalleryDatePicker } from '@/components/ui/GalleryDatePicker';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import {
+  formatBytes,
   formatINR,
   formatNumber,
   formatStatusLabel,
@@ -35,6 +36,8 @@ interface DashboardData {
     activeAuctions: number;
     completedAuctions: number;
     pendingInquiries?: number;
+    mediaAssetsCount?: number;
+    mediaStorageUsedBytes?: number;
   };
   recentOrders: Array<{
     _id: string;
@@ -170,16 +173,18 @@ export default function AdminDashboardPage() {
           </Badge>
           <Badge
             variant={
-              data.integrations.gcsConfigured || data.integrations.cloudinaryConfigured
-                ? 'sage'
-                : 'champagne'
+              (data.metrics.mediaStorageUsedBytes || 0) > 350 * 1024 * 1024 &&
+              !data.integrations.gcsConfigured &&
+              !data.integrations.cloudinaryConfigured
+                ? 'terracotta'
+                : 'sage'
             }
           >
             {data.integrations.gcsConfigured
-              ? 'Google Bucket: Connected'
+              ? 'Media: Google Bucket'
               : data.integrations.cloudinaryConfigured
-                ? 'Cloudinary: Configured'
-                : 'Media Storage: Local Fallback'}
+                ? 'Media: Cloudinary'
+                : `Media: MongoDB Atlas (${formatBytes(data.metrics.mediaStorageUsedBytes || 0)})`}
           </Badge>
           <Badge variant={data.integrations.shiprocketConfigured ? 'sage' : 'champagne'}>
             Shiprocket: {data.integrations.shiprocketConfigured ? 'Configured' : 'Manual Mode'}

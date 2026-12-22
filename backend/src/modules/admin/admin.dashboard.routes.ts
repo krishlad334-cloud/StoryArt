@@ -9,6 +9,7 @@ import { Auction } from '../../models/Auction';
 import { AuditLog } from '../../models/AuditLog';
 import { Category } from '../../models/Category';
 import { ContactInquiry } from '../../models/Engagement';
+import { MediaAsset } from '../../models/MediaAsset';
 import { Order } from '../../models/Order';
 import { Product } from '../../models/Product';
 import { Setting } from '../../models/Setting';
@@ -101,6 +102,7 @@ router.get(
       activeAuctions,
       completedAuctions,
       pendingInquiries,
+      mediaUsageAgg,
       recentOrders,
       recentCustomers,
       bestsellers,
@@ -139,6 +141,9 @@ router.get(
       Auction.countDocuments({ status: 'live' }),
       Auction.countDocuments({ status: 'completed' }),
       ContactInquiry.countDocuments({ status: { $in: ['new', 'in_progress'] } }),
+      MediaAsset.aggregate([
+        { $group: { _id: null, count: { $sum: 1 }, totalBytes: { $sum: '$sizeBytes' } } },
+      ]),
       Order.find().populate('user', 'name email').sort({ createdAt: -1 }).limit(8).lean(),
       User.find({ role: 'customer' })
         .select('name email mobile accountStatus createdAt')
@@ -213,6 +218,8 @@ router.get(
         activeAuctions,
         completedAuctions,
         pendingInquiries,
+        mediaAssetsCount: mediaUsageAgg[0]?.count || 0,
+        mediaStorageUsedBytes: mediaUsageAgg[0]?.totalBytes || 0,
       },
       recentOrders,
       recentCustomers,

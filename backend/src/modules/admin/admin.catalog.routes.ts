@@ -13,6 +13,7 @@ import { Order } from '../../models/Order';
 import { Product } from '../../models/Product';
 import type { IProduct } from '../../models/Product';
 import { recordAuditLog } from '../../services/auditService';
+import { deleteUploadedImage } from '../../services/cloudinaryService';
 import { savePrivateDigitalFile } from '../../services/digitalStorageService';
 import { adjustVariantStock } from '../../services/inventoryService';
 import { AppError } from '../../utils/AppError';
@@ -365,6 +366,16 @@ router.delete(
       }
 
       await Product.deleteOne({ _id: existing._id });
+
+      for (const img of existing.images || []) {
+        if (img.url && (img.url.startsWith('/uploads/') || img.url.startsWith('gs://') || img.publicId)) {
+          const stillReferenced = await Product.exists({ 'images.url': img.url });
+          if (!stillReferenced) {
+            await deleteUploadedImage(img.publicId || img.url);
+          }
+        }
+      }
+
       await recordAuditLog({
         actor: req.user!._id,
         actorRole: req.user!.role,

@@ -107,4 +107,26 @@ describe('Google Cloud Storage (GCS Bucket) & Media Storage Service', () => {
 
     expect(mockSave).not.toHaveBeenCalled();
   });
+
+  it('defaults to MongoDB Atlas storage when cloud storage keys are absent and enforces 5 MB protection', async () => {
+    delete process.env.GCS_BUCKET_NAME;
+    delete process.env.GCS_PROJECT_ID;
+    delete process.env.GCS_CLIENT_EMAIL;
+    delete process.env.GCS_PRIVATE_KEY;
+
+    const { integrationStatus } = await import('../src/config/env');
+    expect(integrationStatus.gcsConfigured).toBe(false);
+    expect(integrationStatus.cloudinaryConfigured).toBe(false);
+    expect(integrationStatus.mediaProvider).toBe('local_fallback');
+
+    const { uploadPublicImage } = await import('../src/services/cloudinaryService');
+    const oversizedPng = Buffer.concat([
+      VALID_PNG_HEADER,
+      Buffer.alloc(5 * 1024 * 1024 + 100),
+    ]);
+
+    await expect(
+      uploadPublicImage(oversizedPng, 'story-art/products')
+    ).rejects.toThrow(/exceeds the 5 MB limit for MongoDB Atlas media storage/i);
+  });
 });

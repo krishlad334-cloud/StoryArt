@@ -151,6 +151,15 @@ export const uploadPublicImage = async (
     };
   }
 
+  const maxAtlasMediaBytes = 5 * 1024 * 1024;
+  if (fileBuffer.length > maxAtlasMediaBytes) {
+    throw new AppError(
+      'Image exceeds the 5 MB limit for MongoDB Atlas media storage. Please compress to WebP/JPG under 2 MB or enable Google Bucket / Cloudinary.',
+      400,
+      'IMAGE_TOO_LARGE_FOR_ATLAS'
+    );
+  }
+
   const uploadsRoot = path.resolve(process.cwd(), 'uploads', safeSubdir);
   await fs.mkdir(uploadsRoot, { recursive: true });
 
@@ -159,14 +168,12 @@ export const uploadPublicImage = async (
 
   const relativePath = `/uploads/${safeSubdir}/${fileName}`.replace(/\\/g, '/');
 
-  if (fileBuffer.length <= 10 * 1024 * 1024) {
-    await MediaAsset.create({
-      relativePath,
-      mimeType,
-      sizeBytes: fileBuffer.length,
-      data: fileBuffer,
-    });
-  }
+  await MediaAsset.create({
+    relativePath,
+    mimeType,
+    sizeBytes: fileBuffer.length,
+    data: fileBuffer,
+  });
 
   return {
     url: relativePath,
