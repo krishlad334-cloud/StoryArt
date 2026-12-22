@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 
 function RouteProgressInner() {
   const pathname = usePathname();
@@ -61,11 +61,8 @@ function RouteProgressInner() {
   if (!navigating) return null;
 
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-0 z-[100] print:hidden">
-      <div className="h-[3px] w-full overflow-hidden bg-champagne/80">
-        <div className="h-full w-2/5 bg-gradient-to-r from-[#132950] via-terracotta to-brown motion-safe:animate-pulse" />
-      </div>
-      <div className="ml-3 mt-3 inline-flex items-center gap-2 rounded-full border border-border/90 bg-white/95 px-3 py-1.5 text-[11px] font-medium text-brown shadow-elevated backdrop-blur-md sm:ml-5">
+    <div aria-live="polite" className="pointer-events-none fixed left-3 top-3 z-[100] sm:left-5 sm:top-4 print:hidden">
+      <div className="inline-flex items-center gap-2 rounded-full border border-border/90 bg-white/95 px-3 py-1.5 text-[11px] font-medium text-brown shadow-elevated backdrop-blur-md">
         <Image
           src="/images/brand/storyart-mark.png"
           alt=""
@@ -74,7 +71,7 @@ function RouteProgressInner() {
           height={290}
           className="h-4 w-auto object-contain"
         />
-        <Loader2 className="h-3.5 w-3.5 text-terracotta motion-safe:animate-spin" />
+        <RefreshCw className="h-3.5 w-3.5 text-terracotta motion-safe:animate-spin" />
         <span>Loading view...</span>
       </div>
     </div>

@@ -3,7 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowRight, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface StoryArtLoaderProps {
@@ -57,7 +57,7 @@ export function StoryArtLoader({
       </div>
 
       <div className="mt-5 flex items-center justify-center gap-2">
-        <Loader2 className="h-3.5 w-3.5 shrink-0 text-terracotta motion-safe:animate-spin" />
+        <RefreshCw className="h-3.5 w-3.5 shrink-0 text-terracotta motion-safe:animate-spin" />
         <p className="font-serif text-xl font-medium text-brown sm:text-2xl">{label}</p>
       </div>
 
@@ -67,22 +67,29 @@ export function StoryArtLoader({
         </p>
       )}
 
-      <div
-        aria-hidden="true"
-        className="mt-4 h-1 w-28 overflow-hidden rounded-full bg-champagne sm:w-36"
-      >
-        <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-[#132950] via-terracotta to-brown motion-safe:animate-pulse" />
-      </div>
-
-      {actionHref && actionLabel && (
-        <Link
-          href={actionHref}
-          className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-[3px] border border-brown/30 bg-white px-4 text-xs font-semibold uppercase tracking-wider text-brown shadow-xs transition-colors hover:border-brown hover:bg-champagne/40"
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+        {actionHref && actionLabel && (
+          <Link
+            href={actionHref}
+            className="inline-flex h-9 items-center gap-1.5 rounded-[3px] border border-brown bg-brown px-4 text-xs font-semibold uppercase tracking-wider text-white shadow-xs transition-colors hover:bg-brown-deep"
+          >
+            <span>{actionLabel}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            if (typeof window !== 'undefined') {
+              window.location.reload();
+            }
+          }}
+          className="inline-flex h-9 items-center gap-1.5 rounded-[3px] border border-border bg-white px-4 text-xs font-semibold uppercase tracking-wider text-brown shadow-xs transition-colors hover:border-brown hover:bg-champagne/40"
         >
-          <span>{actionLabel}</span>
-          <ArrowRight className="h-3.5 w-3.5 text-terracotta" />
-        </Link>
-      )}
+          <RefreshCw className="h-3.5 w-3.5 text-terracotta" />
+          <span>Reload</span>
+        </button>
+      </div>
     </div>
   );
 }
