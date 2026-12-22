@@ -61,7 +61,7 @@ interface DashboardData {
   }>;
   salesChart: Array<{ date: string; orders: number; revenue: number }>;
   categoryPerformance: Array<{ categoryName: string; units: number; revenue: number }>;
-  integrations: Record<string, boolean>;
+  integrations: Record<string, boolean | string>;
 }
 
 export default function AdminDashboardPage() {
@@ -168,8 +168,18 @@ export default function AdminDashboardPage() {
           <Badge variant={data.integrations.razorpayConfigured ? 'sage' : 'champagne'}>
             Razorpay: {data.integrations.razorpayConfigured ? 'Configured' : 'Pending Config'}
           </Badge>
-          <Badge variant={data.integrations.cloudinaryConfigured ? 'sage' : 'champagne'}>
-            Cloudinary: {data.integrations.cloudinaryConfigured ? 'Configured' : 'Local Fallback'}
+          <Badge
+            variant={
+              data.integrations.gcsConfigured || data.integrations.cloudinaryConfigured
+                ? 'sage'
+                : 'champagne'
+            }
+          >
+            {data.integrations.gcsConfigured
+              ? 'Google Bucket: Connected'
+              : data.integrations.cloudinaryConfigured
+                ? 'Cloudinary: Configured'
+                : 'Media Storage: Local Fallback'}
           </Badge>
           <Badge variant={data.integrations.shiprocketConfigured ? 'sage' : 'champagne'}>
             Shiprocket: {data.integrations.shiprocketConfigured ? 'Configured' : 'Manual Mode'}

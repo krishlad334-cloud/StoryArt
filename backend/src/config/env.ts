@@ -35,6 +35,71 @@ const isLocalHostname = (url: string): boolean => {
   }
 };
 
+export interface GcsCredentialsConfig {
+  bucketName: string;
+  projectId: string;
+  clientEmail: string;
+  privateKey: string;
+  publicBaseUrl: string;
+  makePublicAcl: boolean;
+  keyFilePath: string;
+  configured: boolean;
+}
+
+export const normalizePrivateKey = (raw: string): string =>
+  cleanEnvValue(raw).replace(/\\n/g, '\n');
+
+export const parseGcsServiceAccountJson = (
+  rawJson: string
+): { projectId?: string; clientEmail?: string; privateKey?: string } => {
+  const cleaned = cleanEnvValue(rawJson);
+  if (!cleaned) return {};
+
+  const candidates = [cleaned];
+  if (!cleaned.startsWith('{')) {
+    try {
+      candidates.push(Buffer.from(cleaned, 'base64').toString('utf8'));
+    } catch {
+      // ignore invalid base64
+    }
+  }
+
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(candidate) as Record<string, unknown>;
+      return {
+        projectId: typeof parsed.project_id === 'string' ? parsed.project_id.trim() : undefined,
+        clientEmail: typeof parsed.client_email === 'string' ? parsed.client_email.trim() : undefined,
+        privateKey:
+          typeof parsed.private_key === 'string'
+            ? normalizePrivateKey(parsed.private_key)
+            : undefined,
+      };
+    } catch {
+      // try next candidate
+    }
+  }
+  return {};
+};
+
+const parsedGcsJson = parseGcsServiceAccountJson(
+  process.env.GCS_CREDENTIALS_JSON || process.env.GOOGLE_CLOUD_CREDENTIALS_JSON || ''
+);
+const gcsBucketName = cleanEnvValue(process.env.GCS_BUCKET_NAME || process.env.GOOGLE_CLOUD_STORAGE_BUCKET);
+const gcsProjectId = cleanEnvValue(process.env.GCS_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT) || parsedGcsJson.projectId || '';
+const gcsClientEmail = cleanEnvValue(process.env.GCS_CLIENT_EMAIL) || parsedGcsJson.clientEmail || '';
+const gcsPrivateKey = normalizePrivateKey(process.env.GCS_PRIVATE_KEY || '') || parsedGcsJson.privateKey || '';
+const gcsKeyFilePath = cleanEnvValue(process.env.GOOGLE_APPLICATION_CREDENTIALS);
+const gcsPublicBaseUrl = stripTrailingSlash(
+  cleanEnvValue(process.env.GCS_PUBLIC_BASE_URL) ||
+    (gcsBucketName ? `https://storage.googleapis.com/${gcsBucketName}` : '')
+);
+const gcsMakePublicAcl = cleanEnvValue(process.env.GCS_MAKE_PUBLIC).toLowerCase() === 'true';
+const gcsConfigured = Boolean(
+  gcsBucketName &&
+    ((gcsProjectId && gcsClientEmail && gcsPrivateKey) || Boolean(gcsKeyFilePath))
+);
+
 const productionFrontendOrigin = 'https://storyart-beta.vercel.app';
 const isProduction = process.env.NODE_ENV === 'production';
 const inferredAppUrl = stripTrailingSlash(
@@ -103,6 +168,16 @@ export const env = {
   cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || '',
   cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || '',
 
+  storageProvider: cleanEnvValue(process.env.STORAGE_PROVIDER, 'auto').toLowerCase(),
+  gcsBucketName,
+  gcsProjectId,
+  gcsClientEmail,
+  gcsPrivateKey,
+  gcsKeyFilePath,
+  gcsPublicBaseUrl,
+  gcsMakePublicAcl,
+  gcsConfigured,
+
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
@@ -150,10 +225,25 @@ export const env = {
     process.env.DOWNLOAD_SIGNING_SECRET || 'story-art-dev-download-signing-secret',
 };
 
+const cloudinaryReady = Boolean(
+  env.cloudinaryCloudName && env.cloudinaryApiKey && env.cloudinaryApiSecret
+);
+
+const resolvedMediaProvider: 'gcs' | 'cloudinary' | 'local_fallback' =
+  env.storageProvider === 'local'
+    ? 'local_fallback'
+    : env.storageProvider === 'cloudinary' && cloudinaryReady
+      ? 'cloudinary'
+      : env.gcsConfigured
+        ? 'gcs'
+        : cloudinaryReady
+          ? 'cloudinary'
+          : 'local_fallback';
+
 export const integrationStatus = {
-  cloudinaryConfigured: Boolean(
-    env.cloudinaryCloudName && env.cloudinaryApiKey && env.cloudinaryApiSecret
-  ),
+  gcsConfigured: env.gcsConfigured,
+  cloudinaryConfigured: cloudinaryReady,
+  mediaProvider: resolvedMediaProvider,
   razorpayConfigured: Boolean(env.razorpayKeyId && env.razorpayKeySecret),
   razorpayWebhookConfigured: Boolean(env.razorpayWebhookSecret),
   shiprocketConfigured: Boolean(env.shiprocketEmail && env.shiprocketPassword),

@@ -1,7 +1,8 @@
+import { Storage } from '@google-cloud/storage';
 import { v2 as cloudinary } from 'cloudinary';
+import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
-import crypto from 'crypto';
 import { env, integrationStatus } from '../config/env';
 import { MediaAsset } from '../models/MediaAsset';
 import { AppError } from '../utils/AppError';
@@ -22,11 +23,61 @@ if (integrationStatus.cloudinaryConfigured) {
   });
 }
 
+let cachedGcsStorage: Storage | null = null;
+
+const getGcsStorage = (): Storage => {
+  if (cachedGcsStorage) return cachedGcsStorage;
+
+  if (env.gcsProjectId && env.gcsClientEmail && env.gcsPrivateKey) {
+    cachedGcsStorage = new Storage({
+      projectId: env.gcsProjectId,
+      credentials: {
+        client_email: env.gcsClientEmail,
+        private_key: env.gcsPrivateKey,
+      },
+    });
+  } else if (env.gcsKeyFilePath) {
+    cachedGcsStorage = new Storage({
+      ...(env.gcsProjectId ? { projectId: env.gcsProjectId } : {}),
+      keyFilename: env.gcsKeyFilePath,
+    });
+  } else {
+    cachedGcsStorage = new Storage();
+  }
+
+  return cachedGcsStorage;
+};
+
 export interface UploadedImageResult {
   url: string;
   publicId: string;
-  provider: 'cloudinary' | 'local_fallback';
+  provider: 'gcs' | 'cloudinary' | 'local_fallback';
 }
+
+export const extractGcsObjectKey = (
+  publicIdOrUrl: string,
+  bucketName = env.gcsBucketName,
+  publicBaseUrl = env.gcsPublicBaseUrl
+): string | null => {
+  if (!publicIdOrUrl || !bucketName) return null;
+
+  const gsPrefix = `gs://${bucketName}/`;
+  if (publicIdOrUrl.startsWith(gsPrefix)) {
+    return publicIdOrUrl.slice(gsPrefix.length);
+  }
+
+  const normalizedBase = publicBaseUrl ? `${publicBaseUrl.replace(/\/+$/, '')}/` : '';
+  if (normalizedBase && publicIdOrUrl.startsWith(normalizedBase)) {
+    return decodeURIComponent(publicIdOrUrl.slice(normalizedBase.length).split('?')[0]);
+  }
+
+  const gcsDirectPrefix = `https://storage.googleapis.com/${bucketName}/`;
+  if (publicIdOrUrl.startsWith(gcsDirectPrefix)) {
+    return decodeURIComponent(publicIdOrUrl.slice(gcsDirectPrefix.length).split('?')[0]);
+  }
+
+  return null;
+};
 
 export const uploadPublicImage = async (
   fileBuffer: Buffer,
@@ -37,11 +88,48 @@ export const uploadPublicImage = async (
     throw new AppError('The uploaded file is not a valid JPG, PNG, or WEBP image', 400, 'INVALID_FILE_TYPE');
   }
 
-  if (integrationStatus.cloudinaryConfigured) {
+  const ext = MIME_TO_EXT[mimeType];
+  const safeSubdir = folder.replace(/[^a-z0-9/_-]/gi, '').replace(/^\/+|\/+$/g, '') || 'story-art/products';
+  const fileName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
+
+  if (integrationStatus.mediaProvider === 'gcs' && integrationStatus.gcsConfigured) {
+    const objectKey = `${safeSubdir}/${fileName}`;
+    const storage = getGcsStorage();
+    const bucket = storage.bucket(env.gcsBucketName);
+    const file = bucket.file(objectKey);
+
+    await file.save(fileBuffer, {
+      resumable: false,
+      contentType: mimeType,
+      metadata: {
+        cacheControl: 'public, max-age=31536000, immutable',
+      },
+    });
+
+    if (env.gcsMakePublicAcl) {
+      await file.makePublic().catch(() => undefined);
+    }
+
+    const encodedObjectKey = objectKey
+      .split('/')
+      .map((segment) => encodeURIComponent(segment))
+      .join('/');
+
+    return {
+      url: `${env.gcsPublicBaseUrl}/${encodedObjectKey}`,
+      publicId: `gs://${env.gcsBucketName}/${objectKey}`,
+      provider: 'gcs',
+    };
+  }
+
+  if (
+    integrationStatus.cloudinaryConfigured &&
+    integrationStatus.mediaProvider !== 'local_fallback'
+  ) {
     const result = await new Promise<{ secure_url: string; public_id: string }>((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
         {
-          folder,
+          folder: safeSubdir,
           resource_type: 'image',
           transformation: [{ quality: 'auto', fetch_format: 'auto' }],
         },
@@ -63,12 +151,9 @@ export const uploadPublicImage = async (
     };
   }
 
-  const ext = MIME_TO_EXT[mimeType];
-  const safeSubdir = folder.replace(/[^a-z0-9/_-]/gi, '');
   const uploadsRoot = path.resolve(process.cwd(), 'uploads', safeSubdir);
   await fs.mkdir(uploadsRoot, { recursive: true });
 
-  const fileName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
   const fullPath = path.join(uploadsRoot, fileName);
   await fs.writeFile(fullPath, fileBuffer);
 
@@ -92,10 +177,27 @@ export const uploadPublicImage = async (
 
 export const deleteUploadedImage = async (publicId: string): Promise<void> => {
   if (!publicId) return;
-  if (integrationStatus.cloudinaryConfigured && !publicId.startsWith('/uploads/')) {
+
+  const gcsObjectKey = extractGcsObjectKey(publicId);
+  if (gcsObjectKey && integrationStatus.gcsConfigured) {
+    const storage = getGcsStorage();
+    await storage
+      .bucket(env.gcsBucketName)
+      .file(gcsObjectKey)
+      .delete({ ignoreNotFound: true })
+      .catch(() => undefined);
+    return;
+  }
+
+  if (
+    integrationStatus.cloudinaryConfigured &&
+    !publicId.startsWith('/uploads/') &&
+    !publicId.startsWith('gs://')
+  ) {
     await cloudinary.uploader.destroy(publicId).catch(() => undefined);
     return;
   }
+
   if (publicId.startsWith('/uploads/')) {
     const localPath = path.resolve(process.cwd(), publicId.replace(/^\/+/, ''));
     await fs.unlink(localPath).catch(() => undefined);

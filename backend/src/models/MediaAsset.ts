@@ -19,4 +19,6 @@ const mediaAssetSchema = new Schema<IMediaAsset>(
   { timestamps: true, collection: 'mediaAssets' }
 );
 
-export const MediaAsset = mongoose.model<IMediaAsset>('MediaAsset', mediaAssetSchema);
+export const MediaAsset =
+  (mongoose.models.MediaAsset as mongoose.Model<IMediaAsset> | undefined) ||
+  mongoose.model<IMediaAsset>('MediaAsset', mediaAssetSchema);

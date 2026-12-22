@@ -138,7 +138,9 @@ router.get(
       settings: publicSettings,
       integrations: {
         razorpayConfigured: integrationStatus.razorpayConfigured,
+        gcsConfigured: integrationStatus.gcsConfigured,
         cloudinaryConfigured: integrationStatus.cloudinaryConfigured,
+        mediaProvider: integrationStatus.mediaProvider,
         shiprocketConfigured: integrationStatus.shiprocketConfigured,
         emailConfigured: integrationStatus.emailConfigured,
       },
