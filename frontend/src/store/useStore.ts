@@ -342,7 +342,7 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
 
   pushToast: (toast) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    set((state) => ({ toasts: [...state.toasts.slice(-3), { ...toast, id }] }));
+    set((state) => ({ toasts: [{ ...toast, id }, ...state.toasts.slice(0, 3)] }));
     setTimeout(() => {
       get().dismissToast(id);
     }, 4200);

@@ -328,6 +328,17 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
       .fill(process.env.E2E_ADMIN_PASSWORD || 'StoryArtAdmin!2026');
     await page.getByRole('button', { name: /Sign In to Admin Portal/i }).click();
     await page.waitForURL(/\/admin\/dashboard/);
+    const toastStatus = page.getByTestId('toast-viewport').locator('[role="status"]').first();
+    await expect(toastStatus).toBeVisible();
+    const toastBox = await toastStatus.boundingBox();
+    const viewport = page.viewportSize() ?? { width: 1440, height: 900 };
+    expect(toastBox).toBeTruthy();
+    if (toastBox) {
+      expect(toastBox.y).toBeGreaterThanOrEqual(0);
+      expect(toastBox.y + toastBox.height).toBeLessThan(viewport.height * 0.35);
+      expect(toastBox.x).toBeGreaterThanOrEqual(0);
+      expect(toastBox.x + toastBox.width).toBeLessThanOrEqual(viewport.width + 1);
+    }
     await expect(page.getByText(/Total Revenue/i)).toBeVisible();
 
     // Verify full browser refresh preserves authenticated admin session

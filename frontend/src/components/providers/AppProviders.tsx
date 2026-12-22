@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import Lenis from 'lenis';
 import { CheckCircle2, Info, X, AlertCircle } from 'lucide-react';
 import { io } from 'socket.io-client';
@@ -31,6 +31,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const toasts = useStoryArtStore((s) => s.toasts);
   const dismissToast = useStoryArtStore((s) => s.dismissToast);
   const pushToast = useStoryArtStore((s) => s.pushToast);
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     const hydrate = async () => {
@@ -114,46 +115,65 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       {children}
 
-      {/* Toast Notifications Viewport */}
+      {/* Toast Notifications Viewport — anchored at upper side across all viewports */}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed bottom-20 right-0 z-[90] flex w-full max-w-sm flex-col gap-2.5 px-3.5 sm:right-4 sm:px-0 lg:bottom-5 print:hidden"
+        data-testid="toast-viewport"
+        className="pointer-events-none fixed inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top))] z-[95] mx-auto flex w-full max-w-sm flex-col gap-2.5 px-3 sm:left-auto sm:right-5 sm:top-5 sm:mx-0 sm:px-0 print:hidden"
       >
-        <AnimatePresence>
-          {toasts.map((toast) => (
-            <motion.div
-              key={toast.id}
-              initial={{ opacity: 0, y: 16, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 12, scale: 0.96 }}
-              transition={{ duration: 0.2 }}
-              className="pointer-events-auto flex items-start gap-3 rounded-[4px] border border-border bg-white p-4 shadow-elevated"
-            >
-              {toast.variant === 'success' && (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-terracotta" />
-              )}
-              {toast.variant === 'error' && (
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#9E4747]" />
-              )}
-              {(!toast.variant || toast.variant === 'default') && (
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-terracotta" />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-brown">{toast.title}</p>
-                {toast.description && (
-                  <p className="mt-0.5 text-xs text-brown-muted">{toast.description}</p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => dismissToast(toast.id)}
-                className="text-brown-muted hover:text-brown"
-                aria-label="Dismiss notification"
+        <AnimatePresence initial={false}>
+          {toasts.map((toast) => {
+            const isSuccess = toast.variant === 'success';
+            const isError = toast.variant === 'error';
+            const accentClass = isSuccess
+              ? 'border-l-[#2F6B57]'
+              : isError
+              ? 'border-l-[#A83B3B]'
+              : 'border-l-terracotta';
+            const iconWrapClass = isSuccess
+              ? 'bg-[#EDF4F0] text-[#2F6B57]'
+              : isError
+              ? 'bg-[#FCECEC] text-[#A83B3B]'
+              : 'bg-champagne/55 text-[#9C6635]';
+
+            return (
+              <motion.div
+                key={toast.id}
+                layout
+                role="status"
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -16, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.97 }}
+                transition={{ duration: 0.2 }}
+                className={`pointer-events-auto flex items-start gap-3 rounded-[6px] border border-border/90 border-l-[3px] ${accentClass} bg-white/95 p-3.5 shadow-elevated backdrop-blur-md sm:p-4`}
               >
-                <X className="h-4 w-4" />
-              </button>
-            </motion.div>
-          ))}
+                <span
+                  className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${iconWrapClass}`}
+                  aria-hidden="true"
+                >
+                  {isSuccess && <CheckCircle2 className="h-4 w-4" />}
+                  {isError && <AlertCircle className="h-4 w-4" />}
+                  {!isSuccess && !isError && <Info className="h-4 w-4" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium leading-snug text-brown">{toast.title}</p>
+                  {toast.description && (
+                    <p className="mt-0.5 text-xs leading-relaxed text-brown-muted">
+                      {toast.description}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dismissToast(toast.id)}
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] text-brown-muted transition-colors hover:bg-champagne/40 hover:text-brown"
+                  aria-label="Dismiss notification"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </motion.div>
+            );
+          })}
         </AnimatePresence>
       </div>
     </QueryClientProvider>
