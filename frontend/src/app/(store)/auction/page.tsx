@@ -115,6 +115,8 @@ export default function AuctionListingPage() {
                 <img
                   src={resolveImageUrl(getAuctionArtworkImage(auction))}
                   alt={auction.title}
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                 />
                 <div className="absolute left-3.5 top-3.5 flex items-center gap-2">

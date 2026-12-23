@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import Lenis from 'lenis';
 import { CheckCircle2, Info, X, AlertCircle } from 'lucide-react';
 import { io } from 'socket.io-client';
 import { RouteProgressBar } from '@/components/layout/RouteProgressBar';
@@ -56,31 +55,6 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     };
     void hydrate();
   }, [fetchCart, fetchMe, fetchWishlist]);
-
-  // Lenis optional smooth scrolling respecting reduced motion
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-
-    const lenis = new Lenis({
-      duration: 1.05,
-      smoothWheel: true,
-      wheelMultiplier: 0.9,
-    });
-
-    let rafId = 0;
-    const raf = (time: number) => {
-      lenis.raf(time);
-      rafId = requestAnimationFrame(raf);
-    };
-    rafId = requestAnimationFrame(raf);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      lenis.destroy();
-    };
-  }, []);
 
   // Real-time Socket.IO notification stream for authenticated collectors
   useEffect(() => {

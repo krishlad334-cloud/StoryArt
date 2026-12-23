@@ -13,8 +13,10 @@ import {
   getCanvasCategoryIds,
   interleaveCanvasAndRollerBlinds,
 } from '../../utils/canvasCatalog';
+import { getOrSetCache } from '../../utils/memoryCache';
 
 const router = Router();
+const CARD_PRODUCT_PROJECTION = '-description -seo -customizerOptions';
 
 const populateProduct = (query: any) =>
   query
@@ -26,15 +28,20 @@ router.get(
   '/featured',
   asyncHandler(async (req, res) => {
     const limit = Math.min(20, Number(req.query.limit || 8));
-    const canvasCategoryIds = await getCanvasCategoryIds();
-    const items = await populateProduct(
-      Product.find(
-        canvasProductFilter({ status: 'published', isFeatured: true }, canvasCategoryIds)
-      )
-        .sort({ updatedAt: -1 })
-        .limit(Math.min(32, limit * 2))
-    ).lean();
-    return sendSuccess(res, interleaveCanvasAndRollerBlinds(items).slice(0, limit));
+    const data = await getOrSetCache(`products:featured:${limit}`, 20_000, async () => {
+      const canvasCategoryIds = await getCanvasCategoryIds();
+      const items = await populateProduct(
+        Product.find(
+          canvasProductFilter({ status: 'published', isFeatured: true }, canvasCategoryIds)
+        )
+          .select(CARD_PRODUCT_PROJECTION)
+          .sort({ updatedAt: -1 })
+          .limit(Math.min(32, limit * 2))
+      ).lean();
+      return interleaveCanvasAndRollerBlinds(items).slice(0, limit);
+    });
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    return sendSuccess(res, data);
   })
 );
 
@@ -42,15 +49,20 @@ router.get(
   '/bestsellers',
   asyncHandler(async (req, res) => {
     const limit = Math.min(20, Number(req.query.limit || 8));
-    const canvasCategoryIds = await getCanvasCategoryIds();
-    const items = await populateProduct(
-      Product.find(
-        canvasProductFilter({ status: 'published', isBestseller: true }, canvasCategoryIds)
-      )
-        .sort({ soldCount: -1, ratingAvg: -1 })
-        .limit(Math.min(32, limit * 2))
-    ).lean();
-    return sendSuccess(res, interleaveCanvasAndRollerBlinds(items).slice(0, limit));
+    const data = await getOrSetCache(`products:bestsellers:${limit}`, 20_000, async () => {
+      const canvasCategoryIds = await getCanvasCategoryIds();
+      const items = await populateProduct(
+        Product.find(
+          canvasProductFilter({ status: 'published', isBestseller: true }, canvasCategoryIds)
+        )
+          .select(CARD_PRODUCT_PROJECTION)
+          .sort({ soldCount: -1, ratingAvg: -1 })
+          .limit(Math.min(32, limit * 2))
+      ).lean();
+      return interleaveCanvasAndRollerBlinds(items).slice(0, limit);
+    });
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    return sendSuccess(res, data);
   })
 );
 
@@ -58,15 +70,20 @@ router.get(
   '/new-arrivals',
   asyncHandler(async (req, res) => {
     const limit = Math.min(20, Number(req.query.limit || 8));
-    const canvasCategoryIds = await getCanvasCategoryIds();
-    const items = await populateProduct(
-      Product.find(
-        canvasProductFilter({ status: 'published', isNewArrival: true }, canvasCategoryIds)
-      )
-        .sort({ createdAt: -1 })
-        .limit(Math.min(32, limit * 2))
-    ).lean();
-    return sendSuccess(res, interleaveCanvasAndRollerBlinds(items).slice(0, limit));
+    const data = await getOrSetCache(`products:new-arrivals:${limit}`, 20_000, async () => {
+      const canvasCategoryIds = await getCanvasCategoryIds();
+      const items = await populateProduct(
+        Product.find(
+          canvasProductFilter({ status: 'published', isNewArrival: true }, canvasCategoryIds)
+        )
+          .select(CARD_PRODUCT_PROJECTION)
+          .sort({ createdAt: -1 })
+          .limit(Math.min(32, limit * 2))
+      ).lean();
+      return interleaveCanvasAndRollerBlinds(items).slice(0, limit);
+    });
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    return sendSuccess(res, data);
   })
 );
 
@@ -74,15 +91,19 @@ router.get(
   '/limited-edition',
   asyncHandler(async (req, res) => {
     const limit = Math.min(20, Number(req.query.limit || 8));
-    const canvasCategoryIds = await getCanvasCategoryIds();
-    const items = await populateProduct(
-      Product.find(
-        canvasProductFilter({ status: 'published', isLimitedEdition: true }, canvasCategoryIds)
-      )
-        .sort({ createdAt: -1 })
-        .limit(limit)
-    ).lean();
-    return sendSuccess(res, items);
+    const data = await getOrSetCache(`products:limited-edition:${limit}`, 20_000, async () => {
+      const canvasCategoryIds = await getCanvasCategoryIds();
+      return populateProduct(
+        Product.find(
+          canvasProductFilter({ status: 'published', isLimitedEdition: true }, canvasCategoryIds)
+        )
+          .select(CARD_PRODUCT_PROJECTION)
+          .sort({ createdAt: -1 })
+          .limit(limit)
+      ).lean();
+    });
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    return sendSuccess(res, data);
   })
 );
 
@@ -211,36 +232,45 @@ router.get(
     const pageNum = Math.max(1, Number(page) || 1);
     const limitNum = Math.min(48, Math.max(1, Number(limit) || 12));
     const skip = (pageNum - 1) * limitNum;
-    const publicFilter = canvasProductFilter(filter, await getCanvasCategoryIds());
+    const cacheKey = `products:list:${req.originalUrl}`;
 
-    const shouldInterleaveDefault = !category && !search && sort === 'newest';
-    let items: any[] = [];
-    let total = 0;
+    const result = await getOrSetCache(cacheKey, 15_000, async () => {
+      const publicFilter = canvasProductFilter(filter, await getCanvasCategoryIds());
+      const shouldInterleaveDefault = !category && !search && sort === 'newest';
+      let items: any[] = [];
+      let total = 0;
 
-    if (shouldInterleaveDefault) {
-      const allItems = await populateProduct(
-        Product.find(publicFilter).sort(sortMap.newest)
-      ).lean();
-      const interleaved = interleaveCanvasAndRollerBlinds(allItems);
-      total = interleaved.length;
-      items = interleaved.slice(skip, skip + limitNum);
-    } else {
-      [items, total] = await Promise.all([
-        populateProduct(
+      if (shouldInterleaveDefault) {
+        const allItems = await populateProduct(
           Product.find(publicFilter)
-            .sort(sortMap[sort] || sortMap.newest)
-            .skip(skip)
-            .limit(limitNum)
-        ).lean(),
-        Product.countDocuments(publicFilter),
-      ]);
-    }
+            .select(CARD_PRODUCT_PROJECTION)
+            .sort(sortMap.newest)
+        ).lean();
+        const interleaved = interleaveCanvasAndRollerBlinds(allItems);
+        total = interleaved.length;
+        items = interleaved.slice(skip, skip + limitNum);
+      } else {
+        [items, total] = await Promise.all([
+          populateProduct(
+            Product.find(publicFilter)
+              .select(CARD_PRODUCT_PROJECTION)
+              .sort(sortMap[sort] || sortMap.newest)
+              .skip(skip)
+              .limit(limitNum)
+          ).lean(),
+          Product.countDocuments(publicFilter),
+        ]);
+      }
 
-    return sendSuccess(res, items, 'Products fetched', 200, {
+      return { items, total };
+    });
+
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    return sendSuccess(res, result.items, 'Products fetched', 200, {
       page: pageNum,
       limit: limitNum,
-      total,
-      totalPages: Math.ceil(total / limitNum),
+      total: result.total,
+      totalPages: Math.ceil(result.total / limitNum),
     });
   })
 );
@@ -254,21 +284,25 @@ router.get(
     );
     if (!product) throw new AppError('Product not found', 404, 'PRODUCT_NOT_FOUND');
 
-    const related = await populateProduct(
-      Product.find(
-        canvasProductFilter(
-          {
-            _id: { $ne: product._id },
-            status: 'published',
-            $or: [{ category: product.category }, { productType: product.productType }],
-          },
-          canvasCategoryIds
+    const related = await getOrSetCache(`products:related:${product._id}`, 30_000, () =>
+      populateProduct(
+        Product.find(
+          canvasProductFilter(
+            {
+              _id: { $ne: product._id },
+              status: 'published',
+              $or: [{ category: product.category }, { productType: product.productType }],
+            },
+            canvasCategoryIds
+          )
         )
-      )
-        .sort({ isFeatured: -1, soldCount: -1 })
-        .limit(4)
-    ).lean();
+          .select(CARD_PRODUCT_PROJECTION)
+          .sort({ isFeatured: -1, soldCount: -1 })
+          .limit(4)
+      ).lean()
+    );
 
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
     return sendSuccess(res, related);
   })
 );

@@ -2,12 +2,17 @@ import type { NextConfig } from 'next';
 import path from 'path';
 
 const nextConfig: NextConfig = {
+  compress: true,
+  poweredByHeader: false,
   serverExternalPackages: ['nodemailer'],
   distDir:
     process.env.NODE_ENV === 'development'
       ? 'next-dev'
       : process.env.NEXT_DIST_DIR || '.next',
   outputFileTracingRoot: path.resolve(__dirname),
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'framer-motion'],
+  },
   images: {
     unoptimized: true,
     remotePatterns: [

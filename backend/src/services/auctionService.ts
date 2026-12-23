@@ -6,6 +6,7 @@ import { AppError } from '../utils/AppError';
 import { emitToAuction } from '../sockets';
 import { dispatchNotification } from './notificationService';
 import { env } from '../config/env';
+import { invalidateCacheByPrefix } from '../utils/memoryCache';
 
 export interface PlaceBidInput {
   auctionId: string;
@@ -180,6 +181,8 @@ export const placeBid = async (input: PlaceBidInput): Promise<{
       }
     }
 
+    invalidateCacheByPrefix('homepage:', 'auctions:');
+
     return {
       auction: updatedAuction,
       bid: populatedBid || createdBid,
@@ -194,15 +197,33 @@ export const placeBid = async (input: PlaceBidInput): Promise<{
   );
 };
 
-export const processAuctionLifecycle = async (): Promise<{
+let lastLifecycleSweepAt = 0;
+let activeLifecyclePromise: Promise<{
+  started: number;
+  closed: number;
+  expiredPayments: number;
+}> | null = null;
+const LIFECYCLE_SWEEP_COOLDOWN_MS = 15_000;
+
+export const processAuctionLifecycle = async (options?: { force?: boolean }): Promise<{
   started: number;
   closed: number;
   expiredPayments: number;
 }> => {
-  const now = new Date();
-  let started = 0;
-  let closed = 0;
-  let expiredPayments = 0;
+  const nowMs = Date.now();
+  if (!env.isTest && !options?.force && nowMs - lastLifecycleSweepAt < LIFECYCLE_SWEEP_COOLDOWN_MS) {
+    return { started: 0, closed: 0, expiredPayments: 0 };
+  }
+  if (activeLifecyclePromise) {
+    return activeLifecyclePromise;
+  }
+
+  activeLifecyclePromise = (async () => {
+    lastLifecycleSweepAt = Date.now();
+    const now = new Date();
+    let started = 0;
+    let closed = 0;
+    let expiredPayments = 0;
 
   // 1. Start scheduled auctions whose startTime has arrived
   const toStart = await Auction.find({
@@ -321,7 +342,16 @@ export const processAuctionLifecycle = async (): Promise<{
   );
   expiredPayments = expired.modifiedCount || 0;
 
+  if (started > 0 || closed > 0 || expiredPayments > 0) {
+    invalidateCacheByPrefix('homepage:', 'auctions:');
+  }
+
   return { started, closed, expiredPayments };
+  })().finally(() => {
+    activeLifecyclePromise = null;
+  });
+
+  return activeLifecyclePromise;
 };
 
 export const getAuctionParticipants = async (auctionId: string | Types.ObjectId) => {

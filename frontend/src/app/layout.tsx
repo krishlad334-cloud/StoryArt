@@ -1,14 +1,40 @@
 import type { Metadata, Viewport } from 'next';
+import { Cormorant_Garamond, Manrope } from 'next/font/google';
 import './globals.css';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { CartDrawer } from '@/components/shop/CartDrawer';
 import { QuickViewModal } from '@/components/shop/QuickViewModal';
+
+const cormorantGaramond = Cormorant_Garamond({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  style: ['normal', 'italic'],
+  variable: '--font-serif',
+  display: 'swap',
+});
+
+const manrope = Manrope({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans',
+  display: 'swap',
+});
 
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
   (process.env.NODE_ENV === 'production'
     ? 'https://storyart-beta.vercel.app'
     : 'http://localhost:3000');
+
+const apiOrigin = (() => {
+  try {
+    return process.env.NEXT_PUBLIC_API_URL
+      ? new URL(process.env.NEXT_PUBLIC_API_URL).origin
+      : null;
+  } catch {
+    return null;
+  }
+})();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -26,8 +52,8 @@ export const metadata: Metadata = {
     images: [
       {
         url: '/images/hero-gallery.jpg',
-        width: 1800,
-        height: 1100,
+        width: 1440,
+        height: 880,
         alt: 'Unframed canvas artwork in a bright living room',
       },
     ],
@@ -46,14 +72,15 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth">
+    <html
+      lang="en"
+      data-scroll-behavior="smooth"
+      className={`${cormorantGaramond.variable} ${manrope.variable}`}
+    >
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Manrope:wght@400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
+        {apiOrigin && apiOrigin.startsWith('https://') && (
+          <link rel="preconnect" href={apiOrigin} crossOrigin="anonymous" />
+        )}
       </head>
       <body className="min-h-screen bg-ivory text-brown antialiased">
         <AppProviders>

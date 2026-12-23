@@ -183,6 +183,11 @@ const productSchema = new Schema<IProduct>(
 );
 
 productSchema.index({ title: 'text', shortDescription: 'text', description: 'text', tags: 'text' });
+productSchema.index({ status: 1, productType: 1, createdAt: -1 });
+productSchema.index({ status: 1, productType: 1, soldCount: -1 });
+productSchema.index({ status: 1, productType: 1, category: 1, createdAt: -1 });
+productSchema.index({ status: 1, isFeatured: 1 });
+productSchema.index({ status: 1, isNewArrival: 1, createdAt: -1 });
 productSchema.index({ 'variants.sku': 1 });
 productSchema.index({ 'variants.availableStock': 1 });
 

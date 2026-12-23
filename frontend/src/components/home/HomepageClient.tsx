@@ -3,8 +3,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowRight } from 'lucide-react';
 import {
   AnimatedHeroExhibition,
@@ -32,8 +30,6 @@ import {
 } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { Auction, Category, HomepageSection, Product } from '@/types';
-
-gsap.registerPlugin(ScrollTrigger);
 
 export interface HomepagePayload {
   sections: HomepageSection[];
@@ -401,46 +397,32 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
     };
   }, []);
 
-  // GSAP ScrollTrigger reveals & hero parallax (respecting prefers-reduced-motion)
+  // Lightweight GPU section reveal without JS scroll-scrub loops
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) return;
+    if (typeof window === 'undefined' || !rootRef.current) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>('[data-reveal]').forEach((el) => {
-        gsap.fromTo(
-          el,
-          { y: 18 },
-          {
-            y: 0,
-            duration: 0.65,
-            ease: 'power2.out',
-            immediateRender: false,
-            scrollTrigger: {
-              trigger: el,
-              start: 'top 95%',
-              once: true,
-            },
+    const nodes = Array.from(rootRef.current.querySelectorAll<HTMLElement>('[data-reveal]'));
+    if (nodes.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const target = entry.target as HTMLElement;
+            target.animate(
+              [{ transform: 'translateY(14px)' }, { transform: 'translateY(0px)' }],
+              { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'none' }
+            );
+            observer.unobserve(target);
           }
-        );
-      });
+        }
+      },
+      { rootMargin: '0px 0px -5% 0px', threshold: 0.05 }
+    );
 
-      if (heroParallaxRef.current) {
-        gsap.to(heroParallaxRef.current, {
-          yPercent: 8,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: heroParallaxRef.current,
-            start: 'top top',
-            end: 'bottom top',
-            scrub: true,
-          },
-        });
-      }
-    }, rootRef);
-
-    return () => ctx.revert();
+    nodes.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
   }, [data.sections.length]);
 
   const sectionsOrdered = useMemo(() => {
@@ -586,6 +568,8 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                       <img
                         src={resolveImageUrl(col.image)}
                         alt={col.title}
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                       />
                     </div>
@@ -632,6 +616,8 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                       <img
                         src={getCanvasCategoryImageUrl(cat.slug, cat.image)}
                         alt={getCanvasCategoryLabel(cat.slug, cat.name)}
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     </div>
@@ -800,6 +786,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                         <img
                           src="/images/canvas-art/tuscan-triptych-canvas.jpg"
                           alt="Tuscan Sunlit Cypress Three-Panel Canvas Set"
+                          loading="lazy"
                           decoding="async"
                           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                         />
@@ -838,6 +825,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                         <img
                           src="/images/canvas-art/seascape-bench-canvas.jpg"
                           alt="Coastal Horizon Panoramic Statement Canvas in Sunlit Room"
+                          loading="lazy"
                           decoding="async"
                           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                         />

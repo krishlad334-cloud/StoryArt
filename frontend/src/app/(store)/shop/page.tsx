@@ -48,6 +48,7 @@ function ShopContent() {
 
   // Filter states synchronized with URL search params
   const [search, setSearch] = useState(searchParams.get('search') || '');
+  const [debouncedSearch, setDebouncedSearch] = useState(searchParams.get('search') || '');
   const [category, setCategory] = useState(searchParams.get('category') || '');
   const [orientation, setOrientation] = useState(searchParams.get('orientation') || '');
   const [size, setSize] = useState(searchParams.get('size') || '');
@@ -79,17 +80,29 @@ function ShopContent() {
   }, []);
 
   useEffect(() => {
+    const paramSearch = searchParams.get('search') || '';
     setCategory(searchParams.get('category') || '');
-    setSearch(searchParams.get('search') || '');
+    setSearch(paramSearch);
+    setDebouncedSearch(paramSearch);
     setSort(searchParams.get('sort') || 'newest');
     setLimitedEdition(searchParams.get('limitedEdition') === 'true');
   }, [searchParams]);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
     const fetchProducts = async () => {
       setLoading(true);
       const params = new URLSearchParams();
-      if (search.trim()) params.set('search', search.trim());
+      if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
       if (category) params.set('category', category);
       if (orientation) params.set('orientation', orientation);
       if (size) params.set('size', size);
@@ -104,19 +117,40 @@ function ShopContent() {
       params.set('limit', '12');
 
       try {
-        const res = await apiFetch<Product[]>(`/products?${params.toString()}`);
+        const res = await apiFetch<Product[]>(`/products?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!active) return;
         setProducts(res.data);
         setTotal(res.meta?.total || res.data.length);
         setTotalPages(res.meta?.totalPages || 1);
-      } catch {
-        setProducts([]);
+      } catch (err) {
+        const isAbort =
+          typeof DOMException !== 'undefined' &&
+          err instanceof DOMException &&
+          err.name === 'AbortError';
+        const isApiTimeoutCode =
+          typeof err === 'object' &&
+          err !== null &&
+          'code' in err &&
+          (err as { code?: string }).code === 'REQUEST_TIMEOUT';
+        if (active && !isAbort && !isApiTimeoutCode) {
+          setProducts([]);
+        }
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
     void fetchProducts();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [
-    search,
+    debouncedSearch,
     category,
     orientation,
     size,
@@ -132,6 +166,7 @@ function ShopContent() {
 
   const resetFilters = () => {
     setSearch('');
+    setDebouncedSearch('');
     setCategory('');
     setOrientation('');
     setSize('');

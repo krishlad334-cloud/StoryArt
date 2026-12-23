@@ -200,6 +200,8 @@ export function WallArtSection({ section }: { section: HomepageSection }) {
               )
             )}
             alt="Unframed canvas artworks styled in a sunlit modern living room"
+            loading="lazy"
+            decoding="async"
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
           />
           <div className="absolute bottom-4 left-4 bg-ivory/95 px-3.5 py-1.5 text-[11px] font-medium text-brown shadow-sm backdrop-blur-xs sm:bottom-6 sm:left-6">
@@ -224,6 +226,8 @@ export function CustomFramePromoSection({ section }: { section: HomepageSection 
           <img
             src={resolveImageUrl(section.content?.image || '/images/custom-frame-studio.jpg')}
             alt="Custom Framing Atelier Bench"
+            loading="lazy"
+            decoding="async"
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
           />
           <div className="absolute bottom-4 left-4 bg-ivory/95 px-3.5 py-1.5 text-[11px] font-medium text-brown shadow-sm backdrop-blur-xs sm:bottom-6 sm:left-6">
@@ -313,6 +317,8 @@ export function AuctionHighlightSection({
                   <img
                     src={resolveImageUrl(getAuctionArtworkImage(featuredAuction))}
                     alt={featuredAuction.title}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
                   />
                   <div className="absolute left-3.5 top-3.5">
@@ -404,6 +410,8 @@ export function AuctionHighlightSection({
               <img
                 src="/images/auction-mediterranean-dusk.jpg"
                 alt="Dusk Over Siena live auction artwork"
+                loading="lazy"
+                decoding="async"
                 className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
               />
             </div>
@@ -540,6 +548,8 @@ export function SocialGallerySection({ section }: { section: HomepageSection }) 
               <img
                 src={resolveImageUrl(img.src)}
                 alt={img.caption}
+                loading="lazy"
+                decoding="async"
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
               <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-brown/85 via-transparent to-transparent p-4 opacity-0 transition-opacity group-hover:opacity-100">

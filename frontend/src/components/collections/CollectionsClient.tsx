@@ -66,6 +66,8 @@ export function CollectionsClient({ initialCategories }: { initialCategories: Ca
             <img
               src={getCanvasCategoryImageUrl(cat.slug, cat.image)}
               alt={getCanvasCategoryLabel(cat.slug, cat.name)}
+              loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
             />
           </div>

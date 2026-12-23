@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import { Eye, Heart, ShoppingBag } from 'lucide-react';
 import { Badge } from '@/components/ui/primitives';
 import {
@@ -54,12 +53,10 @@ export function ProductCard({ product }: { product: Product }) {
   };
 
   return (
-    <motion.article
-      whileHover={{ y: -4 }}
-      transition={{ duration: 0.25 }}
+    <article
       onMouseEnter={() => setHoverLoaded(true)}
       onFocus={() => setHoverLoaded(true)}
-      className="group flex h-full flex-col overflow-hidden rounded-[3px] border border-[#DFD6C5] bg-white shadow-card transition-all duration-300 hover:border-brown/30 hover:shadow-elevated"
+      className="group flex h-full flex-col overflow-hidden rounded-[3px] border border-[#DFD6C5] bg-white shadow-card transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-brown/30 hover:shadow-elevated"
     >
       {/* Framed Gallery Artwork Plate */}
       <div className="p-2.5 pb-0 sm:p-3 sm:pb-0">
@@ -73,6 +70,7 @@ export function ProductCard({ product }: { product: Product }) {
             <img
               src={primaryImage}
               alt={product.title}
+              loading="lazy"
               decoding="async"
               className={cn(
                 'h-full w-full object-center transition-all duration-700 ease-out group-hover:scale-[1.035]',
@@ -121,12 +119,11 @@ export function ProductCard({ product }: { product: Product }) {
           </div>
 
           {/* Wishlist Heart */}
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: 0.82 }}
             onClick={() => void toggleWishlist(product._id)}
             aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-            className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full border border-[#DBD2C1]/90 bg-[#FAF6EE]/95 text-brown shadow-xs backdrop-blur-xs transition-colors hover:bg-white sm:right-2.5 sm:top-2.5 sm:h-9 sm:w-9"
+            className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full border border-[#DBD2C1]/90 bg-[#FAF6EE]/95 text-brown shadow-xs backdrop-blur-xs transition-[background-color,transform] hover:bg-white active:scale-90 sm:right-2.5 sm:top-2.5 sm:h-9 sm:w-9"
           >
             <Heart
               className={cn(
@@ -134,7 +131,7 @@ export function ProductCard({ product }: { product: Product }) {
                 isWishlisted ? 'fill-terracotta text-terracotta' : 'text-brown'
               )}
             />
-          </motion.button>
+          </button>
 
           {/* Quick Actions Bar on Hover (Desktop) */}
           <div className="absolute inset-x-2 bottom-2 hidden translate-y-2 items-center gap-1.5 opacity-0 transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 lg:flex">
@@ -225,6 +222,6 @@ export function ProductCard({ product }: { product: Product }) {
           </button>
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }

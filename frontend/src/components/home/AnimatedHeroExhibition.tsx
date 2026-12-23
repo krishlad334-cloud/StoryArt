@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { resolveImageUrl } from '@/lib/utils';
 import { HomepageSection } from '@/types';
@@ -37,13 +37,40 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
 ];
 
 export function ScrollProgressHairline() {
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, { stiffness: 160, damping: 28, restDelta: 0.001 });
+  const barRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let rafId = 0;
+    const updateProgress = () => {
+      rafId = 0;
+      const el = barRef.current;
+      if (!el) return;
+      const scrollMax = document.documentElement.scrollHeight - window.innerHeight;
+      const ratio = scrollMax > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollMax)) : 0;
+      el.style.transform = `scaleX(${ratio})`;
+    };
+
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateProgress);
+      }
+    };
+
+    updateProgress();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   return (
-    <motion.div
-      style={{ scaleX }}
-      className="fixed left-0 right-0 top-0 z-[60] h-[2.5px] origin-left bg-brown print:hidden"
+    <div
+      ref={barRef}
+      style={{ transform: 'scaleX(0)' }}
+      className="pointer-events-none fixed left-0 right-0 top-0 z-[60] h-[2.5px] origin-left bg-brown will-change-transform print:hidden"
       aria-hidden="true"
     />
   );
@@ -127,6 +154,8 @@ export function AnimatedHeroExhibition({
             <img
               src={resolveImageUrl(currentSlide.src)}
               alt={currentSlide.title}
+              decoding="async"
+              fetchPriority={activeIdx === 0 ? 'high' : 'auto'}
               className="h-full w-full object-cover object-center"
             />
           </motion.div>

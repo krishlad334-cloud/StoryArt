@@ -20,6 +20,9 @@ import {
   getCanvasCategoryIds,
   interleaveCanvasAndRollerBlinds,
 } from '../../utils/canvasCatalog';
+import { getOrSetCache } from '../../utils/memoryCache';
+
+const CARD_PRODUCT_PROJECTION = '-description -seo -customizerOptions';
 
 const router = Router();
 
@@ -42,98 +45,111 @@ const newsletterSchema = z.object({
 router.get(
   '/homepage',
   asyncHandler(async (_req, res) => {
-    await processAuctionLifecycle().catch(() => undefined);
-    const canvasCategoryIds = await getCanvasCategoryIds();
-    const [sections, allCategories, featured, bestsellers, newArrivals, limitedEdition, liveAuctions] =
-      await Promise.all([
-        HomepageSection.find()
-          .select('_id sectionKey sectionType title subtitle content displayOrder isVisible')
-          .sort({ displayOrder: 1 })
-          .lean(),
-        Category.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),
-        Product.find(
-          canvasProductFilter({ status: 'published', isFeatured: true }, canvasCategoryIds)
-        )
-          .populate('category', 'name slug')
-          .limit(16)
-          .lean(),
-        Product.find(
-          canvasProductFilter({ status: 'published', isBestseller: true }, canvasCategoryIds)
-        )
-          .populate('category', 'name slug')
-          .sort({ soldCount: -1 })
-          .limit(16)
-          .lean(),
-        Product.find(
-          canvasProductFilter({ status: 'published', isNewArrival: true }, canvasCategoryIds)
-        )
-          .populate('category', 'name slug')
-          .sort({ createdAt: -1 })
-          .limit(24)
-          .lean(),
-        Product.find(
-          canvasProductFilter({ status: 'published', isLimitedEdition: true }, canvasCategoryIds)
-        )
-          .populate('category', 'name slug')
-          .limit(6)
-          .lean(),
-        Auction.find({ status: { $in: ['live', 'scheduled'] } })
-          .populate('product', 'title slug basePrice images availableSizes materials')
-          .select('-reservePrice')
-          .sort({ status: 1, startTime: 1 })
-          .limit(3)
-          .lean(),
-      ]);
-    const rollerBlindsCat = allCategories.find((c) => c.slug === 'roller-blinds');
-    const rollerBlinds = rollerBlindsCat
-      ? await Product.find(
-          canvasProductFilter(
-            {
-              status: 'published',
-              $or: [{ category: rollerBlindsCat._id }, { subcategory: rollerBlindsCat._id }],
-            },
-            canvasCategoryIds
+    const payload = await getOrSetCache('homepage:v1', 20_000, async () => {
+      await processAuctionLifecycle().catch(() => undefined);
+      const canvasCategoryIds = await getCanvasCategoryIds();
+      const [sections, allCategories, featured, bestsellers, newArrivals, limitedEdition, liveAuctions] =
+        await Promise.all([
+          HomepageSection.find()
+            .select('_id sectionKey sectionType title subtitle content displayOrder isVisible')
+            .sort({ displayOrder: 1 })
+            .lean(),
+          Category.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),
+          Product.find(
+            canvasProductFilter({ status: 'published', isFeatured: true }, canvasCategoryIds)
           )
-        )
-          .populate('category', 'name slug')
-          .sort({ isFeatured: -1, soldCount: -1 })
-          .limit(4)
-          .lean()
-      : [];
+            .select(CARD_PRODUCT_PROJECTION)
+            .populate('category', 'name slug')
+            .limit(16)
+            .lean(),
+          Product.find(
+            canvasProductFilter({ status: 'published', isBestseller: true }, canvasCategoryIds)
+          )
+            .select(CARD_PRODUCT_PROJECTION)
+            .populate('category', 'name slug')
+            .sort({ soldCount: -1 })
+            .limit(16)
+            .lean(),
+          Product.find(
+            canvasProductFilter({ status: 'published', isNewArrival: true }, canvasCategoryIds)
+          )
+            .select(CARD_PRODUCT_PROJECTION)
+            .populate('category', 'name slug')
+            .sort({ createdAt: -1 })
+            .limit(24)
+            .lean(),
+          Product.find(
+            canvasProductFilter({ status: 'published', isLimitedEdition: true }, canvasCategoryIds)
+          )
+            .select(CARD_PRODUCT_PROJECTION)
+            .populate('category', 'name slug')
+            .limit(6)
+            .lean(),
+          Auction.find({ status: { $in: ['live', 'scheduled'] } })
+            .populate('product', 'title slug basePrice images availableSizes materials')
+            .select('-reservePrice')
+            .sort({ status: 1, startTime: 1 })
+            .limit(3)
+            .lean(),
+        ]);
+      const rollerBlindsCat = allCategories.find((c) => c.slug === 'roller-blinds');
+      const rollerBlinds = rollerBlindsCat
+        ? await Product.find(
+            canvasProductFilter(
+              {
+                status: 'published',
+                $or: [{ category: rollerBlindsCat._id }, { subcategory: rollerBlindsCat._id }],
+              },
+              canvasCategoryIds
+            )
+          )
+            .select(CARD_PRODUCT_PROJECTION)
+            .populate('category', 'name slug')
+            .sort({ isFeatured: -1, soldCount: -1 })
+            .limit(4)
+            .lean()
+        : [];
 
-    const [productCategoryIds, productSubcategoryIds] = await Promise.all([
-      Product.distinct('category', canvasProductFilter({ status: 'published' }, canvasCategoryIds)),
-      Product.distinct('subcategory', canvasProductFilter({ status: 'published' }, canvasCategoryIds)),
-    ]);
-    const usedCategoryIds = new Set(
-      [...productCategoryIds, ...productSubcategoryIds].map((id) => String(id))
-    );
-    const categories = allCategories.filter(
-      (category) =>
-        usedCategoryIds.has(String(category._id)) &&
-        !/frame|digital|template/i.test(category.slug)
-    );
+      const [productCategoryIds, productSubcategoryIds] = await Promise.all([
+        Product.distinct('category', canvasProductFilter({ status: 'published' }, canvasCategoryIds)),
+        Product.distinct('subcategory', canvasProductFilter({ status: 'published' }, canvasCategoryIds)),
+      ]);
+      const usedCategoryIds = new Set(
+        [...productCategoryIds, ...productSubcategoryIds].map((id) => String(id))
+      );
+      const categories = allCategories.filter(
+        (category) =>
+          usedCategoryIds.has(String(category._id)) &&
+          !/frame|digital|template/i.test(category.slug)
+      );
 
-    return sendSuccess(res, {
-      sections,
-      categories,
-      featured: interleaveCanvasAndRollerBlinds(featured).slice(0, 8),
-      bestsellers: interleaveCanvasAndRollerBlinds(bestsellers).slice(0, 8),
-      newArrivals: interleaveCanvasAndRollerBlinds(newArrivals).slice(0, 12),
-      limitedEdition,
-      rollerBlinds,
-      liveAuctions,
+      return {
+        sections,
+        categories,
+        featured: interleaveCanvasAndRollerBlinds(featured).slice(0, 8),
+        bestsellers: interleaveCanvasAndRollerBlinds(bestsellers).slice(0, 8),
+        newArrivals: interleaveCanvasAndRollerBlinds(newArrivals).slice(0, 12),
+        limitedEdition,
+        rollerBlinds,
+        liveAuctions,
+      };
     });
+
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    return sendSuccess(res, payload);
   })
 );
 
 router.get(
   '/settings',
   asyncHandler(async (_req, res) => {
-    const publicSettings = await Setting.find({
-      group: { $in: ['general', 'shipping', 'tax', 'auction'] },
-    }).lean();
+    const publicSettings = await getOrSetCache('settings:public', 60_000, () =>
+      Setting.find({
+        group: { $in: ['general', 'shipping', 'tax', 'auction'] },
+      }).lean()
+    );
 
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
     return sendSuccess(res, {
       settings: publicSettings,
       integrations: {

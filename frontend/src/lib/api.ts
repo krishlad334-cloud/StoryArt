@@ -145,6 +145,27 @@ export async function tryRefreshSession(): Promise<boolean> {
 export interface RequestOptions extends RequestInit {
   skipAuthRefresh?: boolean;
   skipNetworkRetry?: boolean;
+  skipClientCache?: boolean;
+}
+
+const CLIENT_PUBLIC_GET_TTL_MS = 15_000;
+const clientGetCache = new Map<string, { data: unknown; message: string; meta?: ApiMeta; expiresAt: number }>();
+const clientInflightGet = new Map<string, Promise<{ data: unknown; message: string; meta?: ApiMeta }>>();
+
+function isCacheablePublicPath(path: string): boolean {
+  if (typeof window === 'undefined') return false;
+  if (path.startsWith('http')) return false;
+  if (path.startsWith('/homepage')) return false;
+  return (
+    path.startsWith('/categories') ||
+    path.startsWith('/products') ||
+    path === '/auctions' ||
+    path.startsWith('/auctions?')
+  );
+}
+
+export function clearClientPublicCache(): void {
+  clientGetCache.clear();
 }
 
 export interface ApiMeta {
@@ -163,6 +184,29 @@ export async function apiFetch<T>(
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const method = String(options.method || 'GET').toUpperCase();
   const isIdempotent = method === 'GET' || method === 'HEAD';
+
+  if (!isIdempotent) {
+    clearClientPublicCache();
+  }
+
+  const canUseClientCache =
+    method === 'GET' &&
+    !options.skipClientCache &&
+    !options.signal &&
+    options.cache !== 'no-store' &&
+    isCacheablePublicPath(path);
+
+  if (canUseClientCache) {
+    const hit = clientGetCache.get(path);
+    if (hit && hit.expiresAt > Date.now()) {
+      return { data: hit.data as T, message: hit.message, meta: hit.meta };
+    }
+    const pending = clientInflightGet.get(path);
+    if (pending) {
+      const res = await pending;
+      return { data: res.data as T, message: res.message, meta: res.meta };
+    }
+  }
 
   const buildHeaders = () => {
     const headers = new Headers(options.headers || {});
@@ -216,54 +260,73 @@ export async function apiFetch<T>(
     }
   };
 
-  let response = await executeFetch();
+  const runRequest = async (): Promise<{ data: T; message: string; meta?: ApiMeta }> => {
+    let response = await executeFetch();
 
-  const skipRefreshPaths = [
-    '/auth/login',
-    '/auth/register',
-    '/auth/refresh',
-    '/auth/forgot-password',
-    '/auth/reset-password',
-  ];
-  const shouldSkipRefresh =
-    Boolean(options.skipAuthRefresh) || skipRefreshPaths.some((p) => path.includes(p));
+    const skipRefreshPaths = [
+      '/auth/login',
+      '/auth/register',
+      '/auth/refresh',
+      '/auth/forgot-password',
+      '/auth/reset-password',
+    ];
+    const shouldSkipRefresh =
+      Boolean(options.skipAuthRefresh) || skipRefreshPaths.some((p) => path.includes(p));
 
-  if (response.status === 401 && !shouldSkipRefresh) {
-    const refreshed = await tryRefreshSession();
-    if (refreshed) {
-      response = await executeFetch();
+    if (response.status === 401 && !shouldSkipRefresh) {
+      const refreshed = await tryRefreshSession();
+      if (refreshed) {
+        response = await executeFetch();
+      }
     }
-  }
 
-  const contentType = response.headers.get('content-type') || '';
-  if (!contentType.includes('application/json')) {
-    if (!response.ok) {
-      throw new ApiClientError('Request failed', response.status);
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      if (!response.ok) {
+        throw new ApiClientError('Request failed', response.status);
+      }
+      return { data: (await response.text()) as unknown as T, message: 'OK' };
     }
-    return { data: (await response.text()) as unknown as T, message: 'OK' };
-  }
 
-  const payload = (await response.json()) as {
-    success: boolean;
-    message?: string;
-    code?: string;
-    data: T;
-    meta?: ApiMeta;
-    details?: unknown;
+    const payload = (await response.json()) as {
+      success: boolean;
+      message?: string;
+      code?: string;
+      data: T;
+      meta?: ApiMeta;
+      details?: unknown;
+    };
+
+    if (!response.ok || payload.success === false) {
+      throw new ApiClientError(
+        payload.message || 'Request failed',
+        response.status,
+        payload.code || 'API_ERROR',
+        payload.details
+      );
+    }
+
+    const result = {
+      data: payload.data,
+      message: payload.message || 'Success',
+      meta: payload.meta,
+    };
+    if (canUseClientCache) {
+      clientGetCache.set(path, {
+        ...result,
+        expiresAt: Date.now() + CLIENT_PUBLIC_GET_TTL_MS,
+      });
+    }
+    return result;
   };
 
-  if (!response.ok || payload.success === false) {
-    throw new ApiClientError(
-      payload.message || 'Request failed',
-      response.status,
-      payload.code || 'API_ERROR',
-      payload.details
-    );
+  if (canUseClientCache) {
+    const promise = runRequest().finally(() => {
+      clientInflightGet.delete(path);
+    });
+    clientInflightGet.set(path, promise);
+    return promise;
   }
 
-  return {
-    data: payload.data,
-    message: payload.message || 'Success',
-    meta: payload.meta,
-  };
+  return runRequest();
 }
