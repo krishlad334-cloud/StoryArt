@@ -131,10 +131,10 @@ export function StoreHeader() {
 
             <Link
               href={user ? '/account/profile' : '/login'}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/60 min-[360px]:h-9 min-[360px]:w-9 sm:h-10 sm:w-10"
+              className="hidden h-10 w-10 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/60 lg:inline-flex"
               aria-label={user ? 'My Account' : 'Sign In'}
             >
-              <UserIcon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+              <UserIcon className="h-[18px] w-[18px]" />
             </Link>
 
             <button

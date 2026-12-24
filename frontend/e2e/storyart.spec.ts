@@ -139,6 +139,8 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await assertNoOverflow(page);
     await expect(page.locator('header a[aria-label="STORY ART Home"]')).toBeVisible();
     await expect(page.locator('header a[aria-label="Wishlist"]')).toBeHidden();
+    await expect(page.locator('header a[aria-label="Sign In"]')).toBeHidden();
+    await expect(page.locator('header a[aria-label="My Account"]')).toBeHidden();
     await expect(page.locator('header').getByRole('button', { name: /^Notifications/i })).toBeVisible();
 
     const mobileBottomNav = page.getByRole('navigation', { name: 'Mobile app navigation' });
