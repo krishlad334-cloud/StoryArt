@@ -8,6 +8,7 @@ import {
   formatNumber,
   formatStatusLabel,
   getAuctionArtworkImage,
+  getBackendOrigin,
   getCanvasArtworkImageUrl,
   getCanvasCategoryDescription,
   getCanvasCategoryImageUrl,
@@ -155,4 +156,28 @@ describe('STORY ART Frontend Utilities', () => {
       (globalThis as unknown as { window: typeof prevWindow }).window = prevWindow;
     }
   });
+
+  it('normalizes NEXT_PUBLIC_API_URL with or without trailing /api/v1 cleanly', async () => {
+    const prevApi = process.env.NEXT_PUBLIC_API_URL;
+    const prevOrigin = process.env.NEXT_PUBLIC_BACKEND_ORIGIN;
+    try {
+      const { getApiBaseUrl } = await import('../src/lib/api');
+      process.env.NEXT_PUBLIC_API_URL = 'https://api.storyart.studio';
+      expect(getApiBaseUrl()).toBe('https://api.storyart.studio/api/v1');
+      delete process.env.NEXT_PUBLIC_BACKEND_ORIGIN;
+      expect(getBackendOriginForTest()).toBe('https://api.storyart.studio');
+
+      process.env.NEXT_PUBLIC_API_URL = 'https://api.storyart.studio/api/v1/';
+      expect(getApiBaseUrl()).toBe('https://api.storyart.studio/api/v1');
+    } finally {
+      if (prevApi === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+      else process.env.NEXT_PUBLIC_API_URL = prevApi;
+      if (prevOrigin === undefined) delete process.env.NEXT_PUBLIC_BACKEND_ORIGIN;
+      else process.env.NEXT_PUBLIC_BACKEND_ORIGIN = prevOrigin;
+    }
+  });
 });
+
+function getBackendOriginForTest() {
+  return getBackendOrigin();
+}

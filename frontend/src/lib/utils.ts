@@ -63,8 +63,19 @@ export function resolveBackendUrl(url: string): string {
 }
 
 export function getBackendOrigin(): string {
+  const apiDerivedOrigin = (() => {
+    const rawApi = process.env.NEXT_PUBLIC_API_URL?.trim();
+    if (!rawApi) return '';
+    try {
+      return new URL(rawApi).origin;
+    } catch {
+      return '';
+    }
+  })();
+
   const origin =
     process.env.NEXT_PUBLIC_BACKEND_ORIGIN ||
+    apiDerivedOrigin ||
     (process.env.NODE_ENV === 'production'
       ? 'https://storyart-backend.onrender.com'
       : 'http://localhost:5000');

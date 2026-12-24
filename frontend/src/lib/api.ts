@@ -3,9 +3,9 @@ import { getBackendOrigin, getOrCreateGuestSessionId, resolveBackendUrl } from '
 export const BACKEND_ORIGIN = getBackendOrigin();
 
 export function getApiBaseUrl(): string {
-  return resolveBackendUrl(
-    process.env.NEXT_PUBLIC_API_URL || `${getBackendOrigin()}/api/v1`
-  ).replace(/\/+$/, '');
+  const raw = process.env.NEXT_PUBLIC_API_URL || `${getBackendOrigin()}/api/v1`;
+  const resolved = resolveBackendUrl(raw).replace(/\/+$/, '');
+  return /\/api\/v\d+$/i.test(resolved) ? resolved : `${resolved}/api/v1`;
 }
 
 export function getSocketBaseUrl(): string {

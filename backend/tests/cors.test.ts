@@ -23,6 +23,8 @@ describe('development CORS origins', () => {
     expect(
       isAllowedCorsOrigin('https://storyart-git-main-krishlad.vercel.app', productionOrigins, true)
     ).toBe(true);
+    expect(isAllowedCorsOrigin('https://storyart.studio', productionOrigins, true)).toBe(true);
+    expect(isAllowedCorsOrigin('https://www.storyart.studio', productionOrigins, true)).toBe(true);
     expect(isAllowedCorsOrigin('https://preview.example.com', productionOrigins, true)).toBe(false);
   });
 

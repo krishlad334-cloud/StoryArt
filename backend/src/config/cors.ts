@@ -1,5 +1,6 @@
 const productionFrontendOrigin = 'https://storyart-beta.vercel.app';
 const storyArtVercelPreviewPattern = /^https:\/\/storyart(?:-[a-z0-9-]+)?\.vercel\.app$/i;
+const storyArtCustomDomainPattern = /^https:\/\/(?:[a-z0-9-]+\.)?storyart\.studio$/i;
 
 const stripTrailingSlash = (url: string): string => url.trim().replace(/\/+$/, '');
 
@@ -52,7 +53,10 @@ export const isAllowedCorsOrigin = (
 
   if (url.origin !== origin) return false;
 
-  if (url.protocol === 'https:' && storyArtVercelPreviewPattern.test(origin)) {
+  if (
+    url.protocol === 'https:' &&
+    (storyArtVercelPreviewPattern.test(origin) || storyArtCustomDomainPattern.test(origin))
+  ) {
     return true;
   }
 
