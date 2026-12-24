@@ -14,7 +14,6 @@ import {
   Mail,
   RefreshCw,
   ShieldCheck,
-  Smartphone,
 } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
@@ -88,9 +87,6 @@ function RegisterFlow() {
       .then((res) => {
         if (res.data) {
           setChannels(res.data);
-          if (!res.data.smsAvailable) {
-            setChannel('email');
-          }
         }
       })
       .catch(() => undefined);
@@ -145,9 +141,7 @@ function RegisterFlow() {
       setMaskedEmail(res.data.maskedEmail);
       setMaskedMobile(res.data.maskedMobile);
       setChannels(res.data.channels);
-      if (!res.data.channels.smsAvailable) {
-        setChannel('email');
-      }
+      setChannel('email');
       setStep('channel');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to validate registration details');
@@ -484,7 +478,7 @@ function RegisterFlow() {
           </form>
         )}
 
-        {/* STEP 2: Choose OTP Channel (Email vs Mobile Number) */}
+        {/* STEP 2: Confirm Email OTP Verification */}
         {step === 'channel' && (
           <div className="mt-5 space-y-4">
             <div className="flex items-center justify-between rounded-[3px] border border-border bg-ivory/60 px-3.5 py-2.5 text-xs">
@@ -508,7 +502,7 @@ function RegisterFlow() {
 
             <div>
               <p className="mb-2.5 text-xs font-semibold text-brown">
-                Choose where to receive your 6-digit verification OTP:
+                Verify your email address to receive your 6-digit OTP:
               </p>
               <div className="space-y-2.5">
                 <button
@@ -537,71 +531,14 @@ function RegisterFlow() {
                       <span className="text-xs font-semibold text-brown sm:text-sm">
                         Verify via Email Address
                       </span>
-                      <span className="rounded-[2px] bg-sage/25 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-brown-deep">
-                        {channels.emailConfigured
-                          ? 'Recommended · Instant'
-                          : channels.isProduction
-                          ? 'Setup Pending'
-                          : 'Recommended'}
-                      </span>
+                      {!channels.emailConfigured && channels.isProduction && (
+                        <span className="rounded-[2px] bg-champagne px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-brown-muted">
+                          Setup Pending
+                        </span>
+                      )}
                     </div>
                     <p className="mt-0.5 text-xs text-brown-muted truncate">
                       Send verification OTP to {maskedEmail}
-                    </p>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChannel('mobile');
-                    if (!channels.smsAvailable) {
-                      setError(
-                        'Mobile SMS OTP service is currently pending gateway setup. Please select Verify via Email Address to receive your 6-digit OTP.'
-                      );
-                    } else {
-                      setError('');
-                    }
-                  }}
-                  className={cn(
-                    'flex w-full items-start gap-3 rounded-[4px] border p-3.5 text-left transition-all',
-                    channel === 'mobile'
-                      ? 'border-brown bg-champagne/35 ring-1 ring-brown/20'
-                      : 'border-border bg-white hover:border-brown/45'
-                  )}
-                >
-                  <div
-                    className={cn(
-                      'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
-                      channel === 'mobile' ? 'bg-brown text-ivory' : 'bg-ivory text-brown'
-                    )}
-                  >
-                    <Smartphone className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-brown sm:text-sm">
-                        Verify via Mobile Number
-                      </span>
-                      <span
-                        className={cn(
-                          'rounded-[2px] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider',
-                          channels.smsConfigured
-                            ? 'bg-sage/25 text-brown-deep'
-                            : 'bg-champagne text-brown-muted'
-                        )}
-                      >
-                        {channels.smsConfigured
-                          ? 'SMS Ready'
-                          : channels.smsAvailable
-                          ? 'SMS OTP'
-                          : 'SMS Gateway Pending'}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-brown-muted">
-                      {channels.smsAvailable
-                        ? `Send 6-digit SMS code to ${maskedMobile}`
-                        : `Mobile number ${maskedMobile} works for sign-in; SMS OTP requires Twilio/Fast2SMS configuration — use Email OTP above for now.`}
                     </p>
                   </div>
                 </button>
@@ -702,11 +639,11 @@ function RegisterFlow() {
                 type="button"
                 onClick={() => {
                   setError('');
-                  setStep('channel');
+                  setStep('details');
                 }}
                 className="text-brown-muted underline hover:text-brown"
               >
-                Switch Email / Mobile
+                Change Email
               </button>
 
               <button

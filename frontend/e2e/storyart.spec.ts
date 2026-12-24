@@ -686,9 +686,10 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.getByLabel(/Mobile Number/i).fill(uniqueTenDigits);
     await page.getByRole('button', { name: /Continue to Verification/i }).click();
 
-    await expect(page.getByText(/Choose where to receive your 6-digit verification OTP/i)).toBeVisible();
+    await expect(page.getByText(/Verify your email address to receive your 6-digit OTP/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /Verify via Email Address/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Verify via Mobile Number/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Verify via Mobile Number/i })).toHaveCount(0);
+    await expect(page.getByText(/Recommended/i)).toHaveCount(0);
     await assertNoOverflow(page);
 
     await page.getByRole('button', { name: /Verify via Email Address/i }).click();
