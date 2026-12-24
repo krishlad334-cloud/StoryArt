@@ -49,20 +49,19 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
     }
   }, [authLoaded, user, pathname, router]);
 
+  if (!authLoaded || !user) {
+    return (
+      <StoryArtLoader
+        fullScreen
+        label={!authLoaded ? 'Verifying Collector Session...' : 'Opening Collector Sign In...'}
+      />
+    );
+  }
+
   return (
     <div className="flex min-h-screen flex-col pb-24 lg:pb-0 print:pb-0">
       <StoreHeader />
       <main className="gallery-container flex-1 py-6 sm:py-12 print:m-0 print:max-w-none print:p-0">
-        {!authLoaded || !user ? (
-          <div className="print:hidden">
-            <StoryArtLoader
-              label={!authLoaded ? 'Verifying Collector Session...' : 'Opening Collector Sign In...'}
-              sublabel="Securing your Story Art profile and orders"
-              actionHref={!authLoaded ? undefined : '/login'}
-              actionLabel={!authLoaded ? undefined : 'Go to Sign In'}
-            />
-          </div>
-        ) : (
           <div className="grid gap-6 lg:grid-cols-12 lg:gap-8 print:block">
             {/* Mobile & Tablet Collector Header + Pill Navigation */}
             <div className="space-y-3 lg:hidden print:hidden">
@@ -166,7 +165,6 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
 
             <section className="lg:col-span-9">{children}</section>
           </div>
-        )}
       </main>
       <StoreFooter />
       <MobileBottomNav />

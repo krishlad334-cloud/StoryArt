@@ -803,6 +803,8 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await expect(studioStatus).toBeVisible();
     await expect(studioStatus.locator('img[alt="STORY ART"]')).toBeVisible();
     await expect(studioStatus.locator('p, a, button')).toHaveCount(0);
+    await expect(page.locator('header')).toHaveCount(0);
+    await expect(page.locator('footer')).toHaveCount(0);
     await assertNoOverflow(page);
 
     releaseSession();
@@ -811,7 +813,12 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await assertNoOverflow(page);
 
     await page.unrouteAll({ behavior: 'ignoreErrors' });
+    let releaseAccountSession = () => {};
+    const accountSessionGate = new Promise<void>((resolve) => {
+      releaseAccountSession = resolve;
+    });
     await page.route('**/api/v1/auth/session', async (route) => {
+      await accountSessionGate;
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -823,6 +830,10 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
       });
     });
     await page.goto('/account', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('status').locator('img[alt="STORY ART"]')).toBeVisible();
+    await expect(page.locator('header')).toHaveCount(0);
+    await expect(page.locator('footer')).toHaveCount(0);
+    releaseAccountSession();
     await page.waitForURL(/\/login/);
     await expect(page.getByRole('heading', { name: /Collector Sign In/i })).toBeVisible();
     await assertNoOverflow(page);

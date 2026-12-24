@@ -460,6 +460,7 @@ export default function AdminCustomersPage() {
     <Suspense
       fallback={
         <StoryArtLoader
+          fullScreen
           label="Loading Customers & Inquiries..."
           sublabel="Fetching patron directory"
         />

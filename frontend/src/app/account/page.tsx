@@ -26,6 +26,7 @@ export default function AccountIndexPage() {
 
   return (
     <StoryArtLoader
+      fullScreen
       label="Opening Collector Account..."
       sublabel="Preparing your profile, orders, and auction activity"
     />

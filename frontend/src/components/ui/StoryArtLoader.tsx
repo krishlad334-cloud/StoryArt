@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
@@ -13,23 +13,39 @@ interface StoryArtLoaderProps {
   className?: string;
 }
 
+let activeFullScreenLoaders = 0;
+
 /**
- * Pure Story Art calligraphic SA icon inside an animated circular spinner ring
- * displayed cleanly during page loads and redirects across all viewports.
+ * Pure Story Art calligraphic SA icon inside an animated circular spinner ring.
+ * Covers the viewport exclusively during reloads/redirects so header, footer, and nav chrome stay hidden.
  */
 export function StoryArtLoader({
   label = 'Loading Studio...',
-  fullScreen = false,
+  fullScreen = true,
   className,
 }: StoryArtLoaderProps) {
+  useEffect(() => {
+    if (!fullScreen || typeof document === 'undefined') return undefined;
+    activeFullScreenLoaders += 1;
+    document.documentElement.dataset.storyartLoading = 'true';
+    return () => {
+      activeFullScreenLoaders = Math.max(0, activeFullScreenLoaders - 1);
+      if (activeFullScreenLoaders === 0) {
+        delete document.documentElement.dataset.storyartLoading;
+      }
+    };
+  }, [fullScreen]);
+
   return (
     <div
       role="status"
       aria-live="polite"
       aria-label={label}
       className={cn(
-        'flex w-full items-center justify-center px-4',
-        fullScreen ? 'min-h-screen bg-ivory py-12' : 'min-h-[300px] py-12 sm:min-h-[360px]',
+        'flex items-center justify-center px-4',
+        fullScreen
+          ? 'fixed inset-0 z-[120] h-dvh w-screen overflow-hidden bg-ivory print:hidden'
+          : 'min-h-[300px] w-full py-12 sm:min-h-[360px]',
         className
       )}
     >

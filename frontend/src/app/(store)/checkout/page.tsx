@@ -775,12 +775,11 @@ export default function CheckoutPage() {
   return (
     <Suspense
       fallback={
-        <div className="gallery-container py-8">
-          <StoryArtLoader
-            label="Preparing Checkout..."
-            sublabel="Loading delivery options and Razorpay security"
-          />
-        </div>
+        <StoryArtLoader
+          fullScreen
+          label="Preparing Checkout..."
+          sublabel="Loading delivery options and Razorpay security"
+        />
       }
     >
       <CheckoutContent />

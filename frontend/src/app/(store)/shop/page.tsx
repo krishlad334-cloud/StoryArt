@@ -593,12 +593,11 @@ export default function ShopPage() {
   return (
     <Suspense
       fallback={
-        <div className="gallery-container py-8">
-          <StoryArtLoader
-            label="Loading Gallery Catalog..."
-            sublabel="Fetching canvas artworks and printed roller blinds"
-          />
-        </div>
+        <StoryArtLoader
+          fullScreen
+          label="Loading Gallery Catalog..."
+          sublabel="Fetching canvas artworks and printed roller blinds"
+        />
       }
     >
       <ShopContent />
