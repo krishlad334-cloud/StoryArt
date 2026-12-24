@@ -62,6 +62,18 @@
   }
 }
 
+/* On <= 4GB RAM / save-data devices, trade multi-layer backdrop blurs for fast opaque compositing */
+html[data-perf-tier='lite'] .backdrop-blur-md,
+html[data-perf-tier='lite'] .backdrop-blur-xs,
+html[data-perf-tier='lite'] .backdrop-blur-sm {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html[data-perf-tier='lite'] header.sticky {
+  background-color: #f7f2e7 !important;
+}
+
 .gallery-container {
   @apply mx-auto w-full max-w-[1680px] px-3.5 sm:px-6 md:px-8 lg:px-10 xl:px-12 2xl:px-16;
 }

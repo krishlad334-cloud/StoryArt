@@ -6,7 +6,7 @@ async function getHomepageData(): Promise<HomepagePayload> {
   try {
     const res = await fetch(`${API_BASE_URL}/homepage`, {
       cache: 'no-store',
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(1800),
     });
     if (res.ok) {
       const json = (await res.json()) as { data?: HomepagePayload };

@@ -175,6 +175,10 @@ interface Props {
   } | null;
   hasPhysicalItems: boolean;
   codEligible: boolean;
+  gatewayConfig?: {
+    configured: boolean;
+    mode: 'live' | 'test' | 'unconfigured';
+  } | null;
   hasExistingOrder: boolean;
   existingOrderNumber?: string;
   paymentFailure?: { message: string; code?: string } | null;
@@ -192,6 +196,7 @@ export function CheckoutStepPayment({
   shippingSummary,
   hasPhysicalItems,
   codEligible,
+  gatewayConfig,
   hasExistingOrder,
   existingOrderNumber,
   paymentFailure,
@@ -376,9 +381,16 @@ export function CheckoutStepPayment({
           <h2 className="flex items-center gap-2 font-serif text-2xl font-medium text-brown">
             <ShieldCheck className="h-5 w-5 text-terracotta" /> Choose Payment Option
           </h2>
-          <span className="text-xs font-medium text-brown-muted">
-            100% Encrypted Checkout
-          </span>
+          <div className="flex items-center gap-2">
+            {gatewayConfig?.configured && (
+              <Badge variant={gatewayConfig.mode === 'live' ? 'sage' : 'champagne'}>
+                Razorpay {gatewayConfig.mode === 'live' ? 'Live' : 'Test'}
+              </Badge>
+            )}
+            <span className="text-xs font-medium text-brown-muted">
+              100% Encrypted Checkout
+            </span>
+          </div>
         </div>
 
         {hasExistingOrder && existingOrderNumber && (
@@ -634,8 +646,9 @@ export function CheckoutStepPayment({
 
                     <p className="flex items-center gap-1.5 text-[11px] text-brown-muted">
                       <Lock className="h-3 w-3 shrink-0 text-sage" />
-                      PCI-DSS tokenized via Razorpay Checkout; full card numbers and CVVs are never
-                      stored on Story Art servers.
+                      Clicking Pay opens Razorpay&apos;s PCI-DSS &amp; RBI 3D-Secure tokenized
+                      card window to authorize OTP safely (raw card numbers and CVVs are never
+                      saved on Story Art servers).
                     </p>
                   </div>
                 )}

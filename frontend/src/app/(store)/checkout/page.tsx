@@ -40,16 +40,42 @@ declare global {
   }
 }
 
+let razorpayScriptPromise: Promise<boolean> | null = null;
+
 function loadRazorpayScript(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (typeof window === 'undefined') return resolve(false);
-    if (window.Razorpay) return resolve(true);
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  if (window.Razorpay) return Promise.resolve(true);
+  if (razorpayScriptPromise) return razorpayScriptPromise;
+
+  razorpayScriptPromise = new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+    );
+    if (existing) {
+      existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)), { once: true });
+      existing.addEventListener(
+        'error',
+        () => {
+          razorpayScriptPromise = null;
+          resolve(false);
+        },
+        { once: true }
+      );
+      return;
+    }
+
     const script = document.createElement('script');
     script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
+    script.async = true;
+    script.onload = () => resolve(Boolean(window.Razorpay));
+    script.onerror = () => {
+      razorpayScriptPromise = null;
+      resolve(false);
+    };
     document.body.appendChild(script);
   });
+
+  return razorpayScriptPromise;
 }
 
 function CheckoutContent() {
@@ -75,6 +101,10 @@ function CheckoutContent() {
     freeShippingThreshold: 2999,
     defaultShippingFee: 199,
   });
+  const [gatewayConfig, setGatewayConfig] = useState<{
+    configured: boolean;
+    mode: 'live' | 'test' | 'unconfigured';
+  } | null>(null);
   const [paymentSel, setPaymentSel] = useState<PaymentSelectionState>(INITIAL_PAYMENT_SELECTION);
 
   const [placingOrder, setPlacingOrder] = useState(false);
@@ -169,17 +199,30 @@ function CheckoutContent() {
   }, [auctionOrderId]);
 
   useEffect(() => {
-    apiFetch<{ free_shipping_threshold?: number; default_shipping_fee?: number }>('/settings')
-      .then((res) => {
+    Promise.allSettled([
+      apiFetch<{ free_shipping_threshold?: number; default_shipping_fee?: number }>('/settings'),
+      apiFetch<{ configured: boolean; mode: 'live' | 'test' | 'unconfigured' }>('/payments/config'),
+    ]).then(([settingsRes, gatewayRes]) => {
+      if (settingsRes.status === 'fulfilled') {
         setStorefrontPricing((prev) => ({
           freeShippingThreshold:
-            Number(res.data?.free_shipping_threshold) || prev.freeShippingThreshold,
+            Number(settingsRes.value.data?.free_shipping_threshold) || prev.freeShippingThreshold,
           defaultShippingFee:
-            Number(res.data?.default_shipping_fee) || prev.defaultShippingFee,
+            Number(settingsRes.value.data?.default_shipping_fee) || prev.defaultShippingFee,
         }));
-      })
-      .catch(() => undefined);
+      }
+      if (gatewayRes.status === 'fulfilled' && gatewayRes.value.data) {
+        setGatewayConfig(gatewayRes.value.data);
+      }
+    });
   }, []);
+
+  useEffect(() => {
+    // Preload Razorpay Checkout script once customer reaches Shipping or Payment step
+    if (step >= 2 && gatewayConfig?.configured !== false) {
+      void loadRazorpayScript();
+    }
+  }, [step, gatewayConfig?.configured]);
 
   useEffect(() => {
     if (!cart.codEligible && paymentSel.paymentMethod === 'cod') {
@@ -216,9 +259,6 @@ function CheckoutContent() {
       };
 
     const chosen = blockMap[channel];
-    const remainingMethods = (['upi', 'card', 'netbanking', 'wallet'] as const).filter(
-      (m) => m !== chosen.method
-    );
 
     return {
       display: {
@@ -227,13 +267,9 @@ function CheckoutContent() {
             name: chosen.name,
             instruments: [{ method: chosen.method }],
           },
-          other_channels: {
-            name: 'Other Payment Methods',
-            instruments: remainingMethods.map((m) => ({ method: m })),
-          },
         },
-        sequence: ['block.selected_channel', 'block.other_channels'],
-        preferences: { show_default_blocks: false },
+        sequence: ['block.selected_channel'],
+        preferences: { show_default_blocks: true },
       },
     };
   };
@@ -347,16 +383,27 @@ function CheckoutContent() {
       prefillPayload.wallet = paymentSel.walletCode;
     }
 
+    const brandLogoUrl =
+      typeof window !== 'undefined' && window.location.protocol === 'https:'
+        ? `${window.location.origin}/images/brand/storyart-mark.png`
+        : undefined;
+
     const rzp = new window.Razorpay({
       key: payRes.data.keyId,
       amount: payRes.data.amountPaise,
       currency: payRes.data.currency || 'INR',
       name: 'STORY ART',
       description: `Order ${order.orderNumber} · Every Frame Tells a Story`,
+      ...(brandLogoUrl ? { image: brandLogoUrl } : {}),
       order_id: payRes.data.gatewayOrderId,
       prefill: prefillPayload,
       config: buildRazorpayConfig(paymentSel.preferredChannel),
-      theme: { color: '#183D34' },
+      retry: { enabled: true, max_count: 3 },
+      notes: {
+        order_number: order.orderNumber,
+        preferred_channel: paymentSel.preferredChannel,
+      },
+      theme: { color: '#183D34', backdrop_color: 'rgba(24, 61, 52, 0.42)' },
       handler: async (response: {
         razorpay_order_id: string;
         razorpay_payment_id: string;
@@ -415,6 +462,9 @@ function CheckoutContent() {
         }
       },
       modal: {
+        confirm_close: true,
+        escape: false,
+        backdropclose: false,
         ondismiss: () => {
           setAwaitingApprovalMsg(null);
           void recordGatewayFailure({
@@ -690,8 +740,15 @@ function CheckoutContent() {
                   phone: shippingAddress.phone,
                 }
               }
-              hasPhysicalItems={cart.hasPhysicalItems}
-              codEligible={cart.codEligible}
+              hasPhysicalItems={
+                createdOrder
+                  ? Boolean(
+                      createdOrder.shippingAddressSnapshot || createdOrder.orderType !== 'digital'
+                    )
+                  : cart.hasPhysicalItems
+              }
+              codEligible={createdOrder ? createdOrder.paymentMethod === 'cod' : cart.codEligible}
+              gatewayConfig={gatewayConfig}
               hasExistingOrder={Boolean(createdOrder)}
               existingOrderNumber={createdOrder?.orderNumber}
               paymentFailure={paymentFailure}

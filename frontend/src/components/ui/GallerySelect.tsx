@@ -48,9 +48,12 @@ export function GallerySelect({
   const [openUpward, setOpenUpward] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState(-1);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showAllOptions, setShowAllOptions] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
+
+  const INITIAL_RENDER_CAP = 120;
 
   const filteredOptions = useMemo(() => {
     if (!searchable || !searchQuery.trim()) return options;
@@ -68,18 +71,32 @@ export function GallerySelect({
     return [...startsWith, ...contains];
   }, [options, searchable, searchQuery]);
 
+  const hasHiddenOverflow =
+    !showAllOptions && !searchQuery.trim() && filteredOptions.length > 150;
+
+  const visibleOptions = useMemo(() => {
+    if (!hasHiddenOverflow) return filteredOptions;
+    const sliced = filteredOptions.slice(0, INITIAL_RENDER_CAP);
+    if (value && !sliced.some((opt) => opt.value === value)) {
+      const selected = filteredOptions.find((opt) => opt.value === value);
+      if (selected) return [selected, ...sliced.slice(0, INITIAL_RENDER_CAP - 1)];
+    }
+    return sliced;
+  }, [filteredOptions, hasHiddenOverflow, value]);
+
   const optionIndexByValue = useMemo(() => {
     const map = new Map<string, number>();
-    filteredOptions.forEach((opt, idx) => map.set(opt.value, idx));
+    visibleOptions.forEach((opt, idx) => map.set(opt.value, idx));
     return map;
-  }, [filteredOptions]);
+  }, [visibleOptions]);
 
   const selectedOption = options.find((opt) => opt.value === value);
-  const selectedFilteredIndex = filteredOptions.findIndex((opt) => opt.value === value);
+  const selectedFilteredIndex = visibleOptions.findIndex((opt) => opt.value === value);
 
   const closeMenu = () => {
     setOpen(false);
     setSearchQuery('');
+    setShowAllOptions(false);
     setFocusedIdx(-1);
   };
 
@@ -137,27 +154,27 @@ export function GallerySelect({
       event.preventDefault();
       if (!open) {
         toggleOpen();
-      } else if (filteredOptions.length > 0) {
-        setFocusedIdx((idx) => (idx + 1) % filteredOptions.length);
+      } else if (visibleOptions.length > 0) {
+        setFocusedIdx((idx) => (idx + 1) % visibleOptions.length);
       }
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       if (!open) {
         toggleOpen();
-      } else if (filteredOptions.length > 0) {
-        setFocusedIdx((idx) => (idx - 1 + filteredOptions.length) % filteredOptions.length);
+      } else if (visibleOptions.length > 0) {
+        setFocusedIdx((idx) => (idx - 1 + visibleOptions.length) % visibleOptions.length);
       }
     } else if (event.key === 'Enter' && open) {
-      const targetOption = filteredOptions[focusedIdx >= 0 ? focusedIdx : 0];
+      const targetOption = visibleOptions[focusedIdx >= 0 ? focusedIdx : 0];
       if (targetOption) {
         event.preventDefault();
         onChange(targetOption.value);
         closeMenu();
       }
     } else if (event.key === ' ' && event.currentTarget.tagName === 'BUTTON') {
-      if (open && focusedIdx >= 0 && filteredOptions[focusedIdx]) {
+      if (open && focusedIdx >= 0 && visibleOptions[focusedIdx]) {
         event.preventDefault();
-        onChange(filteredOptions[focusedIdx].value);
+        onChange(visibleOptions[focusedIdx].value);
         closeMenu();
       }
     }
@@ -169,10 +186,10 @@ export function GallerySelect({
     lg: 'h-11 px-3 text-xs sm:text-sm',
   };
 
-  const hasGroups = filteredOptions.some((opt) => Boolean(opt.group));
+  const hasGroups = visibleOptions.some((opt) => Boolean(opt.group));
   const groupedSections: Array<{ group?: string; items: GallerySelectOption[] }> = [];
   if (hasGroups) {
-    for (const opt of filteredOptions) {
+    for (const opt of visibleOptions) {
       const last = groupedSections[groupedSections.length - 1];
       if (!last || last.group !== opt.group) {
         groupedSections.push({ group: opt.group, items: [opt] });
@@ -181,7 +198,7 @@ export function GallerySelect({
       }
     }
   } else {
-    groupedSections.push({ items: filteredOptions });
+    groupedSections.push({ items: visibleOptions });
   }
 
   return (
@@ -320,6 +337,19 @@ export function GallerySelect({
                   })}
                 </div>
               ))
+            )}
+
+            {hasHiddenOverflow && (
+              <div className="border-t border-border bg-ivory/70 px-3 py-2 text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllOptions(true)}
+                  className="text-[11px] font-semibold text-terracotta underline underline-offset-2 hover:text-brown"
+                >
+                  Showing {visibleOptions.length} of {filteredOptions.length} · Search above or
+                  Show all
+                </button>
+              </div>
             )}
           </motion.div>
         )}

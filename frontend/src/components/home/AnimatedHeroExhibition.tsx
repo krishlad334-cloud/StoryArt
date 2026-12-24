@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Sparkles } from 'lucide-react';
+import { detectDevicePerformanceTier, type DevicePerformanceTier } from '@/lib/devicePerformance';
 import { resolveImageUrl } from '@/lib/utils';
 import { HomepageSection } from '@/types';
 
@@ -110,16 +111,45 @@ export function AnimatedHeroExhibition({
   }, [primaryImg, section.content?.heroCaption]);
 
   const [activeIdx, setActiveIdx] = useState(0);
+  const [perfTier, setPerfTier] = useState<DevicePerformanceTier>('standard');
+
+  useEffect(() => {
+    setPerfTier(detectDevicePerformanceTier());
+  }, []);
 
   useEffect(() => {
     if (prefersReducedMotion || slides.length <= 1) return;
-    const timer = setInterval(() => {
-      setActiveIdx((prev) => (prev + 1) % slides.length);
-    }, 5200);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setInterval> | null = null;
+
+    const startCycle = () => {
+      if (timer || document.hidden) return;
+      timer = setInterval(() => {
+        setActiveIdx((prev) => (prev + 1) % slides.length);
+      }, 5200);
+    };
+
+    const stopCycle = () => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) stopCycle();
+      else startCycle();
+    };
+
+    startCycle();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      stopCycle();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [prefersReducedMotion, slides.length]);
 
   const currentSlide = slides[activeIdx % slides.length];
+  const disableScaleMotion = prefersReducedMotion || perfTier === 'lite';
 
   return (
     <section className="relative w-full overflow-hidden bg-[#122E26]">
@@ -142,12 +172,12 @@ export function AnimatedHeroExhibition({
         <AnimatePresence initial={false} mode="sync">
           <motion.div
             key={currentSlide.src}
-            initial={{ opacity: 0, scale: prefersReducedMotion ? 1 : 1.07 }}
+            initial={{ opacity: 0, scale: disableScaleMotion ? 1 : 1.06 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
             transition={{
-              opacity: { duration: prefersReducedMotion ? 0.3 : 1.35, ease: 'easeOut' },
-              scale: { duration: prefersReducedMotion ? 0.01 : 6.2, ease: 'easeOut' },
+              opacity: { duration: disableScaleMotion ? 0.55 : 1.2, ease: 'easeOut' },
+              scale: { duration: disableScaleMotion ? 0.01 : 5.8, ease: 'easeOut' },
             }}
             className="absolute inset-0 h-full w-full will-change-transform"
           >

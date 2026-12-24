@@ -1,16 +1,18 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, Info, X, AlertCircle } from 'lucide-react';
-import { io } from 'socket.io-client';
 import { RouteProgressBar } from '@/components/layout/RouteProgressBar';
 import { getSocketBaseUrl, getStoredAccessToken } from '@/lib/api';
+import { detectDevicePerformanceTier } from '@/lib/devicePerformance';
 import { useStoryArtStore } from '@/store/useStore';
 import { Product } from '@/types';
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -56,39 +58,73 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     void hydrate();
   }, [fetchCart, fetchMe, fetchWishlist]);
 
-  // Real-time Socket.IO notification stream for authenticated collectors
+  // Apply hardware-adaptive performance tier (4GB/lite vs 8GB/standard vs 12GB+/ultra)
+  useEffect(() => {
+    const tier = detectDevicePerformanceTier();
+    document.documentElement.dataset.perfTier = tier;
+
+    if (tier === 'ultra') {
+      const w = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      const warmRoutes = () => {
+        router.prefetch('/shop');
+        router.prefetch('/checkout');
+      };
+      if (w.requestIdleCallback) {
+        const idleId = w.requestIdleCallback(warmRoutes, { timeout: 2500 });
+        return () => w.cancelIdleCallback?.(idleId);
+      }
+      const timerId = window.setTimeout(warmRoutes, 1200);
+      return () => window.clearTimeout(timerId);
+    }
+    return undefined;
+  }, [router]);
+
+  // Lazy-load Socket.IO client only when authenticated so unauthenticated visitors skip Socket.IO overhead
   useEffect(() => {
     if (!user) return;
+    let active = true;
+    let disconnectSocket: (() => void) | undefined;
+
     void useStoryArtStore.getState().fetchNotifications();
 
-    const token = getStoredAccessToken();
-    const socket = io(getSocketBaseUrl(), {
-      withCredentials: true,
-      auth: token ? { token } : undefined,
-      transports: ['websocket', 'polling'],
+    void import('socket.io-client').then(({ io }) => {
+      if (!active) return;
+      const token = getStoredAccessToken();
+      const socket = io(getSocketBaseUrl(), {
+        withCredentials: true,
+        auth: token ? { token } : undefined,
+        transports: ['websocket', 'polling'],
+      });
+
+      socket.on(
+        'notification:new',
+        (notif: Parameters<ReturnType<typeof useStoryArtStore.getState>['prependNotification']>[0]) => {
+          useStoryArtStore.getState().prependNotification(notif);
+          pushToast({
+            title: notif.title || 'New Gallery Notification',
+            description: notif.message,
+            variant: 'default',
+          });
+        }
+      );
+
+      disconnectSocket = () => socket.disconnect();
     });
 
-    socket.on(
-      'notification:new',
-      (notif: Parameters<ReturnType<typeof useStoryArtStore.getState>['prependNotification']>[0]) => {
-        useStoryArtStore.getState().prependNotification(notif);
-        pushToast({
-          title: notif.title || 'New Gallery Notification',
-          description: notif.message,
-          variant: 'default',
-        });
-      }
-    );
-
     return () => {
-      socket.disconnect();
+      active = false;
+      disconnectSocket?.();
     };
   }, [user, pushToast]);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <RouteProgressBar />
-      {children}
+      <MotionConfig reducedMotion="user">
+        <RouteProgressBar />
+        {children}
 
       {/* Toast Notifications Viewport — anchored at upper side across all viewports */}
       <div
@@ -151,6 +187,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
           })}
         </AnimatePresence>
       </div>
+      </MotionConfig>
     </QueryClientProvider>
   );
 }

@@ -176,6 +176,35 @@ describe('STORY ART Frontend Utilities', () => {
       else process.env.NEXT_PUBLIC_BACKEND_ORIGIN = prevOrigin;
     }
   });
+
+  it('classifies 4GB/saveData vs 8GB+/12GB+ hardware tiers cleanly', async () => {
+    const { detectDevicePerformanceTier } = await import('../src/lib/devicePerformance');
+    const prevNav = globalThis.navigator;
+    try {
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: { deviceMemory: 4, hardwareConcurrency: 4 },
+      });
+      expect(detectDevicePerformanceTier()).toBe('lite');
+
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: { deviceMemory: 12, hardwareConcurrency: 12 },
+      });
+      expect(detectDevicePerformanceTier()).toBe('ultra');
+
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: { deviceMemory: 8, hardwareConcurrency: 6, connection: { saveData: true } },
+      });
+      expect(detectDevicePerformanceTier()).toBe('lite');
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: prevNav,
+      });
+    }
+  });
 });
 
 function getBackendOriginForTest() {

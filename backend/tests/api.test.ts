@@ -1848,5 +1848,10 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
         country: 'India',
       });
     expect(validAddressRes.status).toBe(201);
+
+    const paymentConfigRes = await request(app).get('/api/v1/payments/config');
+    expect(paymentConfigRes.status).toBe(200);
+    expect(paymentConfigRes.body.data).toHaveProperty('configured');
+    expect(['live', 'test', 'unconfigured']).toContain(paymentConfigRes.body.data.mode);
   });
 });

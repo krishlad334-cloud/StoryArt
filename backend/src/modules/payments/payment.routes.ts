@@ -7,7 +7,7 @@ import { validateRequest } from '../../middlewares/validateRequest';
 import { Cart } from '../../models/Cart';
 import { IOrder, Order } from '../../models/Order';
 import { Payment } from '../../models/Payment';
-import { env } from '../../config/env';
+import { env, integrationStatus } from '../../config/env';
 import { confirmPaidOrder } from '../../services/orderLifecycleService';
 import {
   createGatewayOrder,
@@ -36,6 +36,34 @@ const clearOrderCart = async (order: IOrder, guestSessionId?: string): Promise<v
 };
 
 const router = Router();
+
+const formatGatewayCardLabel = (meta: {
+  cardNetwork?: string;
+  cardType?: string;
+  cardLast4?: string;
+  fallback?: string;
+}): string => {
+  if (meta.cardNetwork || meta.cardLast4) {
+    const network = meta.cardNetwork || 'Card';
+    const typeLabel = meta.cardType
+      ? ` ${meta.cardType.charAt(0).toUpperCase()}${meta.cardType.slice(1).toLowerCase()}`
+      : '';
+    const last4 = meta.cardLast4 ? ` •••• ${meta.cardLast4}` : '';
+    return `${network}${typeLabel}${last4}`;
+  }
+  return meta.fallback || 'Credit / Debit Card';
+};
+
+router.get(
+  '/config',
+  asyncHandler(async (_req, res) => {
+    return sendSuccess(res, {
+      configured: integrationStatus.razorpayConfigured,
+      mode: integrationStatus.razorpayMode,
+      webhookConfigured: integrationStatus.razorpayWebhookConfigured,
+    });
+  })
+);
 
 const createPaymentSchema = z.object({
   orderId: z.string().min(1),
@@ -90,6 +118,12 @@ router.post(
     }
 
     const baseKey = idempotencyKey || `pay-${order.orderNumber}`;
+    const expectedPaise = Math.round(order.pricing.grandTotal * 100);
+    const activeGatewayMode = integrationStatus.razorpayMode;
+    const requestedMethodLabel =
+      paymentSubLabel ||
+      (preferredChannel && preferredChannel !== 'all' ? preferredChannel : 'razorpay');
+
     const existingPayment = await Payment.findOne({ idempotencyKey: baseKey });
     if (existingPayment && String(existingPayment.order) !== String(order._id)) {
       throw new AppError(
@@ -99,13 +133,26 @@ router.post(
       );
     }
 
+    const matchesActiveMode = (rawPayload?: Record<string, unknown>): boolean => {
+      const recordedMode = rawPayload?.gatewayKeyMode;
+      return !recordedMode || recordedMode === activeGatewayMode;
+    };
+
     if (
       existingPayment &&
       existingPayment.gatewayOrderId &&
-      existingPayment.status !== 'failed'
+      existingPayment.status !== 'failed' &&
+      Math.round(existingPayment.amount * 100) === expectedPaise &&
+      matchesActiveMode(existingPayment.rawGatewayPayload) &&
+      integrationStatus.razorpayConfigured
     ) {
+      if (paymentSubLabel && existingPayment.paymentMethod !== requestedMethodLabel) {
+        existingPayment.paymentMethod = requestedMethodLabel;
+        await existingPayment.save();
+      }
       return sendSuccess(res, {
         gatewayConfigured: true,
+        mode: activeGatewayMode,
         paymentId: existingPayment._id,
         gatewayOrderId: existingPayment.gatewayOrderId,
         amountPaise: Math.round(existingPayment.amount * 100),
@@ -115,7 +162,7 @@ router.post(
       });
     }
 
-    // Check if there is still an open unpaid Razorpay attempt on a prior retry
+    // Check if there is still an open unpaid Razorpay attempt matching the current key mode & paise amount
     const activePendingPayment = await Payment.findOne({
       order: order._id,
       gateway: 'razorpay',
@@ -123,9 +170,19 @@ router.post(
       gatewayOrderId: { $exists: true, $ne: null },
     }).sort({ createdAt: -1 });
 
-    if (activePendingPayment && activePendingPayment.amount === order.pricing.grandTotal) {
+    if (
+      activePendingPayment &&
+      Math.round(activePendingPayment.amount * 100) === expectedPaise &&
+      matchesActiveMode(activePendingPayment.rawGatewayPayload) &&
+      integrationStatus.razorpayConfigured
+    ) {
+      if (paymentSubLabel && activePendingPayment.paymentMethod !== requestedMethodLabel) {
+        activePendingPayment.paymentMethod = requestedMethodLabel;
+        await activePendingPayment.save();
+      }
       return sendSuccess(res, {
         gatewayConfigured: true,
+        mode: activeGatewayMode,
         paymentId: activePendingPayment._id,
         gatewayOrderId: activePendingPayment.gatewayOrderId,
         amountPaise: Math.round(activePendingPayment.amount * 100),
@@ -153,6 +210,7 @@ router.post(
         res,
         {
           gatewayConfigured: false,
+          mode: activeGatewayMode,
           gatewayStatus: 'pending_configuration',
           orderId: order._id,
           orderNumber: order.orderNumber,
@@ -164,7 +222,7 @@ router.post(
       );
     }
 
-    let payment = await Payment.findOneAndUpdate(
+    const payment = await Payment.findOneAndUpdate(
       { idempotencyKey: effectiveKey },
       {
         $setOnInsert: {
@@ -172,13 +230,14 @@ router.post(
           user: order.user || null,
           amount: order.pricing.grandTotal,
           currency: 'INR',
-      paymentMethod:
-        paymentSubLabel ||
-        (preferredChannel && preferredChannel !== 'all' ? preferredChannel : 'razorpay'),
+          paymentMethod: requestedMethodLabel,
           gateway: 'razorpay',
           gatewayOrderId: gatewayOrder.gatewayOrderId,
           idempotencyKey: effectiveKey,
           status: 'created',
+          rawGatewayPayload: {
+            gatewayKeyMode: activeGatewayMode,
+          },
         },
       },
       { upsert: true, new: true }
@@ -207,6 +266,7 @@ router.post(
       res,
       {
         gatewayConfigured: true,
+        mode: activeGatewayMode,
         paymentId: payment._id,
         gatewayOrderId: payment.gatewayOrderId,
         amountPaise: Math.round(payment.amount * 100),
@@ -267,7 +327,10 @@ router.post(
       amountPaise: Math.round(payment.amount * 100),
       currency: payment.currency,
     });
-    if (!captured || payment.amount !== order.pricing.grandTotal) {
+    if (
+      !captured ||
+      Math.round(payment.amount * 100) !== Math.round(order.pricing.grandTotal * 100)
+    ) {
       throw new AppError(
         'Razorpay has not confirmed a captured payment matching this order',
         400,
@@ -285,14 +348,26 @@ router.post(
       payment.paymentMethod =
         gatewayMeta.method === 'upi' && gatewayMeta.vpa
           ? `upi (${gatewayMeta.vpa})`
-          : gatewayMeta.method;
+          : gatewayMeta.method === 'card'
+            ? formatGatewayCardLabel({
+                cardNetwork: gatewayMeta.cardNetwork,
+                cardType: gatewayMeta.cardType,
+                cardLast4: gatewayMeta.cardLast4,
+                fallback: req.body.paymentSubLabel || 'card',
+              })
+            : gatewayMeta.method;
       payment.paymentSubMethod =
         gatewayMeta.method === 'upi'
           ? gatewayMeta.vpa
             ? `UPI (${gatewayMeta.vpa})`
             : req.body.paymentSubLabel || 'UPI / Google Pay'
           : gatewayMeta.method === 'card'
-            ? req.body.paymentSubLabel || 'Credit / Debit Card'
+            ? formatGatewayCardLabel({
+                cardNetwork: gatewayMeta.cardNetwork,
+                cardType: gatewayMeta.cardType,
+                cardLast4: gatewayMeta.cardLast4,
+                fallback: req.body.paymentSubLabel || 'Credit / Debit Card',
+              })
             : gatewayMeta.method === 'netbanking'
               ? gatewayMeta.bank
                 ? `Net Banking (${gatewayMeta.bank})`
@@ -428,7 +503,10 @@ router.post(
       const duplicate = payment.webhookEventIds.includes(eventId);
       if (!duplicate) payment.webhookEventIds.push(eventId);
       const acquirerData = paymentEntity?.acquirer_data as
-        | { rrn?: string; upi_transaction_id?: string; bank_transaction_id?: string }
+        | { rrn?: string; upi_transaction_id?: string; bank_transaction_id?: string; auth_code?: string }
+        | undefined;
+      const webhookCard = paymentEntity?.card as
+        | { last4?: string; network?: string; type?: string }
         | undefined;
       payment.rawGatewayPayload = req.body as Record<string, unknown>;
       payment.status = 'captured';
@@ -438,17 +516,36 @@ router.post(
         acquirerData?.rrn ||
         acquirerData?.upi_transaction_id ||
         acquirerData?.bank_transaction_id ||
+        acquirerData?.auth_code ||
         payment.upiReferenceNumber;
       payment.paymentMethod =
         paymentEntity?.method === 'upi' && payment.upiVpa
           ? `upi (${payment.upiVpa})`
-          : paymentEntity?.method || payment.paymentMethod;
+          : paymentEntity?.method === 'card'
+            ? formatGatewayCardLabel({
+                cardNetwork: webhookCard?.network,
+                cardType: webhookCard?.type,
+                cardLast4: webhookCard?.last4,
+                fallback: payment.paymentMethod,
+              })
+            : paymentEntity?.method || payment.paymentMethod;
       payment.paymentSubMethod =
         paymentEntity?.method === 'upi'
           ? payment.upiVpa
             ? `UPI (${payment.upiVpa})`
             : 'UPI'
-          : paymentEntity?.method || payment.paymentSubMethod;
+          : paymentEntity?.method === 'card'
+            ? formatGatewayCardLabel({
+                cardNetwork: webhookCard?.network,
+                cardType: webhookCard?.type,
+                cardLast4: webhookCard?.last4,
+                fallback: payment.paymentSubMethod || 'Credit / Debit Card',
+              })
+            : paymentEntity?.method === 'netbanking' && paymentEntity?.bank
+              ? `Net Banking (${String(paymentEntity.bank)})`
+              : paymentEntity?.method === 'wallet' && paymentEntity?.wallet
+                ? `Wallet (${String(paymentEntity.wallet)})`
+                : paymentEntity?.method || payment.paymentSubMethod;
       await payment.save();
 
       const order = await Order.findById(payment.order).select('+guestSessionId');

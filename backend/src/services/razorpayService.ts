@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import Razorpay from 'razorpay';
 import { env, integrationStatus } from '../config/env';
+import { AppError } from '../utils/AppError';
 
 let razorpayInstance: Razorpay | null = null;
 
@@ -42,20 +43,36 @@ export const createGatewayOrder = async (params: {
     };
   }
 
-  const order = await client.orders.create({
-    amount: amountPaise,
-    currency: 'INR',
-    receipt: params.receipt,
-    notes: params.notes,
-  });
+  try {
+    const order = await client.orders.create({
+      amount: amountPaise,
+      currency: 'INR',
+      receipt: params.receipt,
+      notes: params.notes,
+    });
 
-  return {
-    configured: true,
-    gatewayOrderId: order.id,
-    amountPaise: Number(order.amount),
-    currency: order.currency,
-    keyId: env.razorpayKeyId,
-  };
+    return {
+      configured: true,
+      gatewayOrderId: order.id,
+      amountPaise: Number(order.amount),
+      currency: order.currency,
+      keyId: env.razorpayKeyId,
+    };
+  } catch (err) {
+    const sdkErr = err as {
+      statusCode?: number;
+      message?: string;
+      error?: { description?: string; reason?: string; code?: string };
+    };
+    const description =
+      sdkErr?.error?.description ||
+      sdkErr?.error?.reason ||
+      sdkErr?.message ||
+      'Unable to initialize Razorpay payment order';
+    const status =
+      sdkErr?.statusCode && sdkErr.statusCode >= 400 && sdkErr.statusCode < 500 ? 400 : 502;
+    throw new AppError(description, status, 'RAZORPAY_GATEWAY_ERROR');
+  }
 };
 
 export const isRazorpayPaymentCaptured = async (
@@ -108,6 +125,9 @@ export const getRazorpayPaymentMetadata = async (
   bank?: string;
   wallet?: string;
   cardId?: string;
+  cardLast4?: string;
+  cardNetwork?: string;
+  cardType?: string;
 } | null> => {
   const client = getRazorpayClient();
   if (!client) return null;
@@ -118,6 +138,11 @@ export const getRazorpayPaymentMetadata = async (
       bank?: string;
       wallet?: string;
       card_id?: string;
+      card?: {
+        last4?: string;
+        network?: string;
+        type?: string;
+      };
       acquirer_data?: {
         rrn?: string;
         upi_transaction_id?: string;
@@ -138,6 +163,9 @@ export const getRazorpayPaymentMetadata = async (
       bank: payment.bank ? String(payment.bank) : undefined,
       wallet: payment.wallet ? String(payment.wallet) : undefined,
       cardId: payment.card_id ? String(payment.card_id) : undefined,
+      cardLast4: payment.card?.last4 ? String(payment.card.last4) : undefined,
+      cardNetwork: payment.card?.network ? String(payment.card.network) : undefined,
+      cardType: payment.card?.type ? String(payment.card.type) : undefined,
     };
   } catch {
     return null;
