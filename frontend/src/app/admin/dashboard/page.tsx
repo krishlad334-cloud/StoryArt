@@ -169,7 +169,12 @@ export default function AdminDashboardPage() {
 
         <div className="flex flex-wrap gap-1.5 text-[10.5px] sm:gap-2 sm:text-[11px]">
           <Badge variant={data.integrations.razorpayConfigured ? 'sage' : 'champagne'}>
-            Razorpay: {data.integrations.razorpayConfigured ? 'Configured' : 'Pending Config'}
+            Razorpay:{' '}
+            {data.integrations.razorpayConfigured
+              ? data.integrations.razorpayMode === 'live'
+                ? 'Live Active'
+                : 'Test Mode Active'
+              : 'Pending Config'}
           </Badge>
           <Badge
             variant={

@@ -58,22 +58,45 @@ export const createGatewayOrder = async (params: {
   };
 };
 
-export const isRazorpayPaymentCaptured = async (params: {
-  orderId: string;
-  paymentId: string;
-  amountPaise: number;
-  currency: string;
-}): Promise<boolean> => {
-  const client = getRazorpayClient();
+export const isRazorpayPaymentCaptured = async (
+  params: {
+    orderId: string;
+    paymentId: string;
+    amountPaise: number;
+    currency: string;
+  },
+  clientOverride?: Razorpay | null
+): Promise<boolean> => {
+  const client = clientOverride === undefined ? getRazorpayClient() : clientOverride;
   if (!client) return false;
 
   const payment = await client.payments.fetch(params.paymentId);
-  return (
-    payment.order_id === params.orderId &&
-    Number(payment.amount) === params.amountPaise &&
-    payment.currency === params.currency &&
-    payment.status === 'captured'
-  );
+  if (
+    payment.order_id !== params.orderId ||
+    Number(payment.amount) !== params.amountPaise ||
+    payment.currency !== params.currency
+  ) {
+    return false;
+  }
+
+  if (payment.status === 'captured') {
+    return true;
+  }
+
+  if (payment.status === 'authorized') {
+    try {
+      const captured = await client.payments.capture(
+        params.paymentId,
+        params.amountPaise,
+        params.currency
+      );
+      return captured.status === 'captured';
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
 };
 
 export const getRazorpayPaymentMetadata = async (

@@ -178,9 +178,9 @@ export const env = {
   gcsMakePublicAcl,
   gcsConfigured,
 
-  razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
-  razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
-  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
+  razorpayKeyId: cleanEnvValue(process.env.RAZORPAY_KEY_ID),
+  razorpayKeySecret: cleanEnvValue(process.env.RAZORPAY_KEY_SECRET),
+  razorpayWebhookSecret: cleanEnvValue(process.env.RAZORPAY_WEBHOOK_SECRET),
 
   shiprocketEmail: process.env.SHIPROCKET_EMAIL || '',
   shiprocketPassword: process.env.SHIPROCKET_PASSWORD || '',
@@ -245,6 +245,11 @@ export const integrationStatus = {
   cloudinaryConfigured: cloudinaryReady,
   mediaProvider: resolvedMediaProvider,
   razorpayConfigured: Boolean(env.razorpayKeyId && env.razorpayKeySecret),
+  razorpayMode: !env.razorpayKeyId || !env.razorpayKeySecret
+    ? ('unconfigured' as const)
+    : env.razorpayKeyId.startsWith('rzp_live_')
+      ? ('live' as const)
+      : ('test' as const),
   razorpayWebhookConfigured: Boolean(env.razorpayWebhookSecret),
   shiprocketConfigured: Boolean(env.shiprocketEmail && env.shiprocketPassword),
   emailConfigured: Boolean(

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/primitives';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getApiBaseUrl } from '@/lib/api';
 import { formatDate, formatINR } from '@/lib/utils';
 
 interface PaymentRow {
@@ -20,6 +20,11 @@ interface PaymentRow {
 
 export default function AdminPaymentsPage() {
   const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [gatewayInfo, setGatewayInfo] = useState<{
+    razorpayConfigured?: boolean;
+    razorpayMode?: string;
+    razorpayWebhookConfigured?: boolean;
+  }>({});
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -28,7 +33,22 @@ export default function AdminPaymentsPage() {
       .catch((err) =>
         setError(err instanceof Error ? err.message : 'Could not load payment records')
       );
+    apiFetch<{
+      integrations?: {
+        razorpayConfigured?: boolean;
+        razorpayMode?: string;
+        razorpayWebhookConfigured?: boolean;
+      };
+    }>('/settings', { cache: 'no-store' })
+      .then((res) => {
+        if (res.data?.integrations) {
+          setGatewayInfo(res.data.integrations);
+        }
+      })
+      .catch(() => undefined);
   }, []);
+
+  const webhookUrl = `${getApiBaseUrl()}/payments/webhook`;
 
   return (
     <div className="space-y-4">
@@ -37,10 +57,32 @@ export default function AdminPaymentsPage() {
           {error}
         </div>
       )}
-      <div className="rounded-[4px] border border-border bg-white p-4 text-xs text-brown-muted">
-        Security Policy: Online Razorpay payments are settled strictly upon server cryptographic
-        signature or verified webhook confirmation. Manual confirmation of unverified online payments
-        is disabled.
+      <div className="space-y-2 rounded-[4px] border border-border bg-white p-4 text-xs text-brown-muted shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-semibold text-brown">
+            Razorpay Gateway Status:{' '}
+            {gatewayInfo.razorpayConfigured
+              ? gatewayInfo.razorpayMode === 'live'
+                ? 'Live Payments Active'
+                : 'Free Test Mode Active (rzp_test_)'
+              : 'Pending Keys in backend/.env & Render'}
+          </span>
+          <Badge variant={gatewayInfo.razorpayConfigured ? 'sage' : 'champagne'}>
+            {gatewayInfo.razorpayConfigured
+              ? gatewayInfo.razorpayMode === 'live'
+                ? 'Live Mode'
+                : 'Test Mode'
+              : 'Setup Needed'}
+          </Badge>
+        </div>
+        <p>
+          Security Policy: Online Razorpay payments are settled strictly upon server cryptographic
+          signature or verified webhook confirmation. Manual confirmation of unverified online
+          payments is disabled.
+        </p>
+        <p className="break-all font-mono text-[11px] text-brown">
+          Webhook Endpoint: {webhookUrl} · Events: payment.captured, order.paid, payment.failed
+        </p>
       </div>
 
       {/* Mobile Payment Cards */}
