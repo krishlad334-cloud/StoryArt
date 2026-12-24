@@ -114,7 +114,7 @@ function AdminLoginForm() {
               autoComplete="username"
               value={loginId}
               onChange={(e) => setLoginId(e.target.value)}
-              placeholder="storyart777@gmail.com"
+              placeholder="jone@gmail.com"
             />
           </div>
 
