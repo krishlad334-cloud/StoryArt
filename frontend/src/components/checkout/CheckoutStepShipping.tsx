@@ -2,7 +2,13 @@
 
 import React from 'react';
 import { MapPin } from 'lucide-react';
+import { IndiaStateCityPinFields } from '@/components/checkout/IndiaStateCityPinFields';
 import { Button, Input } from '@/components/ui/primitives';
+import {
+  isValidIndianPinCode,
+  normalizeIndianCityName,
+  normalizeIndianStateName,
+} from '@/data/indiaLocations';
 import { formatINR } from '@/lib/utils';
 import { AddressRecord } from '@/types';
 import { AddressFormState } from './types';
@@ -44,24 +50,18 @@ export function CheckoutStepShipping({
   onBack,
   onContinue,
 }: Props) {
-  const shippingIncomplete =
-    hasPhysicalItems &&
-    (!shippingAddress.fullName.trim() ||
-      shippingAddress.phone.trim().length < 8 ||
-      shippingAddress.line1.trim().length < 3 ||
-      !shippingAddress.city.trim() ||
-      !shippingAddress.state.trim() ||
-      shippingAddress.postalCode.trim().length < 4);
+  const isAddressComplete = (address: AddressFormState): boolean =>
+    address.fullName.trim().length >= 2 &&
+    address.phone.trim().length >= 8 &&
+    address.line1.trim().length >= 3 &&
+    Boolean(address.city.trim()) &&
+    Boolean(address.state.trim()) &&
+    isValidIndianPinCode(address.postalCode);
+
+  const shippingIncomplete = hasPhysicalItems && !isAddressComplete(shippingAddress);
 
   const billingIncomplete =
-    hasPhysicalItems &&
-    !billingSame &&
-    (!billingAddress.fullName.trim() ||
-      billingAddress.phone.trim().length < 8 ||
-      billingAddress.line1.trim().length < 3 ||
-      !billingAddress.city.trim() ||
-      !billingAddress.state.trim() ||
-      billingAddress.postalCode.trim().length < 4);
+    hasPhysicalItems && !billingSame && !isAddressComplete(billingAddress);
 
   return (
     <div className="rounded-[4px] border border-border bg-white p-6 shadow-card">
@@ -79,19 +79,21 @@ export function CheckoutStepShipping({
               <button
                 key={addr._id}
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  const normalizedState = normalizeIndianStateName(addr.state);
+                  const normalizedCity = normalizeIndianCityName(normalizedState, addr.city);
                   onShippingAddressChange({
                     fullName: addr.fullName,
                     phone: addr.phone,
                     email: defaultEmail,
                     line1: addr.line1,
                     line2: addr.line2 || '',
-                    city: addr.city,
-                    state: addr.state,
+                    city: normalizedCity,
+                    state: normalizedState,
                     postalCode: addr.postalCode,
                     country: addr.country || 'India',
-                  })
-                }
+                  });
+                }}
                 className="rounded-[3px] border border-border bg-ivory/60 p-3 text-left text-xs hover:border-brown"
               >
                 <div className="font-semibold text-brown">{addr.label}</div>
@@ -139,32 +141,12 @@ export function CheckoutStepShipping({
               onShippingAddressChange({ ...shippingAddress, line2: e.target.value })
             }
           />
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Input
-              required
-              placeholder="City *"
-              value={shippingAddress.city}
-              onChange={(e) =>
-                onShippingAddressChange({ ...shippingAddress, city: e.target.value })
-              }
-            />
-            <Input
-              required
-              placeholder="State *"
-              value={shippingAddress.state}
-              onChange={(e) =>
-                onShippingAddressChange({ ...shippingAddress, state: e.target.value })
-              }
-            />
-            <Input
-              required
-              placeholder="PIN Code *"
-              value={shippingAddress.postalCode}
-              onChange={(e) =>
-                onShippingAddressChange({ ...shippingAddress, postalCode: e.target.value })
-              }
-            />
-          </div>
+          <IndiaStateCityPinFields
+            state={shippingAddress.state}
+            city={shippingAddress.city}
+            postalCode={shippingAddress.postalCode}
+            onChange={(patch) => onShippingAddressChange({ ...shippingAddress, ...patch })}
+          />
 
           <label className="flex items-center gap-2 pt-2 text-xs text-brown">
             <input
@@ -202,29 +184,17 @@ export function CheckoutStepShipping({
                   onBillingAddressChange({ ...billingAddress, line1: e.target.value })
                 }
               />
-              <div className="grid gap-2 sm:grid-cols-3">
-                <Input
-                  placeholder="City *"
-                  value={billingAddress.city}
-                  onChange={(e) =>
-                    onBillingAddressChange({ ...billingAddress, city: e.target.value })
-                  }
-                />
-                <Input
-                  placeholder="State *"
-                  value={billingAddress.state}
-                  onChange={(e) =>
-                    onBillingAddressChange({ ...billingAddress, state: e.target.value })
-                  }
-                />
-                <Input
-                  placeholder="PIN Code *"
-                  value={billingAddress.postalCode}
-                  onChange={(e) =>
-                    onBillingAddressChange({ ...billingAddress, postalCode: e.target.value })
-                  }
-                />
-              </div>
+              <IndiaStateCityPinFields
+                state={billingAddress.state}
+                city={billingAddress.city}
+                postalCode={billingAddress.postalCode}
+                onChange={(patch) => onBillingAddressChange({ ...billingAddress, ...patch })}
+                stateAriaLabel="Billing State *"
+                cityAriaLabel="Billing City *"
+                pinPlaceholder="Billing PIN Code *"
+                pinAriaLabel="Billing PIN Code *"
+                className="grid gap-2 sm:grid-cols-3"
+              />
             </div>
           )}
 

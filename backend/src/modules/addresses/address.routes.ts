@@ -6,11 +6,12 @@ import { Address } from '../../models/Address';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
+import { addPostalCodeIssue } from '../../validators/commerce.validators';
 
 const router = Router();
 router.use(authenticate);
 
-const addressSchema = z.object({
+const savedAddressBaseSchema = z.object({
   label: z.string().trim().min(1).max(40).default('Home'),
   fullName: z.string().trim().min(2).max(100),
   phone: z.string().trim().min(8).max(20),
@@ -19,11 +20,18 @@ const addressSchema = z.object({
   landmark: z.string().trim().max(120).optional(),
   city: z.string().trim().min(2).max(80),
   state: z.string().trim().min(2).max(80),
-  postalCode: z.string().trim().min(4).max(15),
+  postalCode: z
+    .string({ required_error: 'PIN code is required' })
+    .trim()
+    .min(1, 'PIN code is required')
+    .max(15),
   country: z.string().trim().min(2).max(60).default('India'),
   isDefaultShipping: z.boolean().optional(),
   isDefaultBilling: z.boolean().optional(),
 });
+
+const addressSchema = savedAddressBaseSchema.superRefine(addPostalCodeIssue);
+const addressPatchSchema = savedAddressBaseSchema.partial().superRefine(addPostalCodeIssue);
 
 router.get(
   '/',
@@ -64,7 +72,7 @@ router.post(
 
 router.patch(
   '/:id',
-  validateRequest({ body: addressSchema.partial() }),
+  validateRequest({ body: addressPatchSchema }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const address = await Address.findOne({ _id: req.params.id, user: req.user!._id });
     if (!address) throw new AppError('Address not found', 404, 'ADDRESS_NOT_FOUND');

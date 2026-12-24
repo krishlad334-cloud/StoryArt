@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { MapPin, Plus, Trash2 } from 'lucide-react';
+import { IndiaStateCityPinFields } from '@/components/checkout/IndiaStateCityPinFields';
 import { Badge, Button, Input } from '@/components/ui/primitives';
+import { isValidIndianPinCode } from '@/data/indiaLocations';
 import { apiFetch } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 import { AddressRecord } from '@/types';
@@ -34,9 +36,37 @@ export default function AccountAddressesPage() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.state.trim() || !form.city.trim()) {
+      pushToast({
+        title: 'State & City required',
+        description: 'Please choose your State and City from the dropdown lists.',
+        variant: 'error',
+      });
+      return;
+    }
+    if (!isValidIndianPinCode(form.postalCode)) {
+      pushToast({
+        title: 'Mandatory PIN Code required',
+        description: 'Please enter a valid 6-digit Indian PIN code.',
+        variant: 'error',
+      });
+      return;
+    }
     try {
       await apiFetch('/addresses', { method: 'POST', body: JSON.stringify(form) });
       setShowForm(false);
+      setForm({
+        label: 'Home',
+        fullName: '',
+        phone: '',
+        line1: '',
+        line2: '',
+        city: '',
+        state: '',
+        postalCode: '',
+        country: 'India',
+        isDefaultShipping: true,
+      });
       load();
       pushToast({ title: 'Address saved', variant: 'success' });
     } catch (err) {
@@ -101,26 +131,12 @@ export default function AccountAddressesPage() {
             value={form.line2}
             onChange={(e) => setForm({ ...form, line2: e.target.value })}
           />
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Input
-              required
-              placeholder="City"
-              value={form.city}
-              onChange={(e) => setForm({ ...form, city: e.target.value })}
-            />
-            <Input
-              required
-              placeholder="State"
-              value={form.state}
-              onChange={(e) => setForm({ ...form, state: e.target.value })}
-            />
-            <Input
-              required
-              placeholder="PIN Code"
-              value={form.postalCode}
-              onChange={(e) => setForm({ ...form, postalCode: e.target.value })}
-            />
-          </div>
+          <IndiaStateCityPinFields
+            state={form.state}
+            city={form.city}
+            postalCode={form.postalCode}
+            onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+          />
           <Button type="submit" size="sm">
             Save Address
           </Button>

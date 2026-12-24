@@ -13,8 +13,10 @@ import {
   AlertCircle,
   CheckCircle2,
 } from 'lucide-react';
+import { IndiaStateCityPinFields } from '@/components/checkout/IndiaStateCityPinFields';
 import { ShareArtworkActions } from '@/components/ui/ShareArtworkActions';
 import { Badge, Button, Input, Skeleton } from '@/components/ui/primitives';
+import { isValidIndianPinCode } from '@/data/indiaLocations';
 import { apiFetch, getSocketBaseUrl, getStoredAccessToken } from '@/lib/api';
 import {
   formatDateTime,
@@ -238,6 +240,22 @@ export default function AuctionDetailPage() {
   const handleWinnerCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auction) return;
+    if (!shipState.trim() || !shipCity.trim()) {
+      pushToast({
+        title: 'State & City required',
+        description: 'Please choose your delivery State and City.',
+        variant: 'error',
+      });
+      return;
+    }
+    if (!isValidIndianPinCode(shipPostal)) {
+      pushToast({
+        title: 'Mandatory PIN Code required',
+        description: 'Please enter a valid 6-digit Indian PIN code.',
+        variant: 'error',
+      });
+      return;
+    }
     setSettling(true);
     try {
       const res = await apiFetch<{ _id: string }>(`/auctions/${auction._id}/checkout`, {
@@ -614,26 +632,16 @@ export default function AuctionDetailPage() {
                       value={shipLine1}
                       onChange={(e) => setShipLine1(e.target.value)}
                     />
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <Input
-                        required
-                        placeholder="City"
-                        value={shipCity}
-                        onChange={(e) => setShipCity(e.target.value)}
-                      />
-                      <Input
-                        required
-                        placeholder="State"
-                        value={shipState}
-                        onChange={(e) => setShipState(e.target.value)}
-                      />
-                      <Input
-                        required
-                        placeholder="PIN Code"
-                        value={shipPostal}
-                        onChange={(e) => setShipPostal(e.target.value)}
-                      />
-                    </div>
+                    <IndiaStateCityPinFields
+                      state={shipState}
+                      city={shipCity}
+                      postalCode={shipPostal}
+                      onChange={(patch) => {
+                        if (patch.state !== undefined) setShipState(patch.state);
+                        if (patch.city !== undefined) setShipCity(patch.city);
+                        if (patch.postalCode !== undefined) setShipPostal(patch.postalCode);
+                      }}
+                    />
                     <Button type="submit" disabled={settling} className="w-full">
                       {settling ? 'Preparing Checkout...' : 'Create Winner Settlement Order'}
                     </Button>

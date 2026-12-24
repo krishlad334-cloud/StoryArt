@@ -23,7 +23,43 @@ export const updateCartItemSchema = z.object({
   variantId: z.string().optional(),
 });
 
-export const addressInputSchema = z.object({
+const INDIAN_PIN_REGEX = /^[1-9][0-9]{5}$/;
+
+export function addPostalCodeIssue(
+  data: { postalCode?: string; country?: string },
+  ctx: z.RefinementCtx
+): void {
+  if (data.postalCode === undefined) return;
+  const trimmed = data.postalCode.trim();
+  if (!trimmed) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['postalCode'],
+      message: 'PIN code is required',
+    });
+    return;
+  }
+  const country = (data.country || 'India').trim().toLowerCase();
+  if (country === 'india' || country === 'in') {
+    if (!INDIAN_PIN_REGEX.test(trimmed)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['postalCode'],
+        message: 'Please enter a valid 6-digit Indian PIN code',
+      });
+    }
+    return;
+  }
+  if (trimmed.length < 4) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['postalCode'],
+      message: 'Postal code must be at least 4 characters',
+    });
+  }
+}
+
+export const addressInputBaseSchema = z.object({
   fullName: z.string().trim().min(2).max(100),
   phone: z.string().trim().min(8).max(20),
   email: z
@@ -43,9 +79,15 @@ export const addressInputSchema = z.object({
     .transform((v) => (v === '' ? undefined : v)),
   city: z.string().trim().min(2).max(80),
   state: z.string().trim().min(2).max(80),
-  postalCode: z.string().trim().min(4).max(15),
+  postalCode: z
+    .string({ required_error: 'PIN code is required' })
+    .trim()
+    .min(1, 'PIN code is required')
+    .max(15),
   country: z.string().trim().default('India'),
 });
+
+export const addressInputSchema = addressInputBaseSchema.superRefine(addPostalCodeIssue);
 
 export const createOrderSchema = z.object({
   idempotencyKey: z.string().uuid().optional(),

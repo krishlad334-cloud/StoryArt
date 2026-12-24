@@ -1,4 +1,16 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+const selectDropdownOption = async (
+  page: Page,
+  comboboxName: RegExp,
+  searchPlaceholder: RegExp,
+  optionLabel: string
+) => {
+  await page.getByRole('combobox', { name: comboboxName }).click();
+  const searchInput = page.getByPlaceholder(searchPlaceholder);
+  await searchInput.fill(optionLabel);
+  await page.getByRole('option', { name: optionLabel, exact: true }).click();
+};
 
 const assertNoOverflow = async (page: import('@playwright/test').Page) => {
   const overflow = await page.evaluate(
@@ -228,7 +240,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
 
     await page.goto(`/product/${product.slug}`);
     await expect(page.getByRole('heading', { name: product.title })).toBeVisible();
-    await expect(page.getByText(/Unframed canvas artwork/i)).toBeVisible();
+    await expect(page.getByText('Unframed canvas artwork', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /Add to Bag/i }).first().click();
 
     await expect(page.getByRole('heading', { name: /Your Gallery Bag/i })).toBeVisible();
@@ -242,10 +254,10 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
 
     await page.getByPlaceholder('Full Name *').fill('E2E Patron');
     await page.getByPlaceholder('Phone Number *').fill('+91 98111 22334');
-    await page.getByPlaceholder('Street / House / Gallery Address Line 1 *').fill('12 Kala Ghoda Lane');
-    await page.getByPlaceholder('City *').fill('Mumbai');
-    await page.getByPlaceholder('State *').fill('Maharashtra');
-    await page.getByPlaceholder('PIN Code *').fill('400001');
+    await page.getByPlaceholder('Street / House / Gallery Address Line 1 *').fill('12 CG Road Navrangpura');
+    await selectDropdownOption(page, /State \*/i, /Search state or UT/i, 'Gujarat');
+    await selectDropdownOption(page, /City \*/i, /Search city in Gujarat/i, 'Ahmedabad');
+    await page.getByPlaceholder('PIN Code *').fill('380009');
     await page.getByRole('button', { name: /Continue to Payment/i }).click();
 
     await page.getByRole('tab', { name: /Cash on Delivery/i }).click();
@@ -383,8 +395,18 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.getByPlaceholder('Full Name *').fill('Ananya Deshmukh');
     await page.getByPlaceholder('Phone Number *').fill('9820011223');
     await page.getByPlaceholder('Street / House / Gallery Address Line 1 *').fill('42 Carter Road');
-    await page.getByPlaceholder('City *').fill('Mumbai');
-    await page.getByPlaceholder('State *').fill('Maharashtra');
+
+    // Verify cascading State -> City dropdown behavior (Gujarat -> Surat) & mandatory 6-digit PIN code
+    await selectDropdownOption(page, /State \*/i, /Search state or UT/i, 'Gujarat');
+    await expect(page.getByRole('combobox', { name: /City \*/i })).toContainText('Select City *');
+    await selectDropdownOption(page, /City \*/i, /Search city in Gujarat/i, 'Surat');
+    await page.getByPlaceholder('PIN Code *').fill('3950');
+    await expect(page.getByText(/Enter 6-digit mandatory PIN code \(4\/6\)/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Continue to Payment/i })).toBeDisabled();
+
+    // Switch back to Maharashtra -> Mumbai with valid 6-digit mandatory PIN code
+    await selectDropdownOption(page, /State \*/i, /Search state or UT/i, 'Maharashtra');
+    await selectDropdownOption(page, /City \*/i, /Search city in Maharashtra/i, 'Mumbai');
     await page.getByPlaceholder('PIN Code *').fill('400050');
     await page.getByRole('button', { name: /Continue to Payment/i }).click();
 

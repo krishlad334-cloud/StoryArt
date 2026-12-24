@@ -18,6 +18,11 @@ import { CheckoutStepShipping } from '@/components/checkout/CheckoutStepShipping
 import { CheckoutSummarySidebar } from '@/components/checkout/CheckoutSummarySidebar';
 import { AddressFormState, EMPTY_ADDRESS } from '@/components/checkout/types';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
+import {
+  isValidIndianPinCode,
+  normalizeIndianCityName,
+  normalizeIndianStateName,
+} from '@/data/indiaLocations';
 import { apiFetch } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
@@ -135,14 +140,16 @@ function CheckoutContent() {
         setSavedAddresses(res.data);
         const def = res.data.find((a) => a.isDefaultShipping) || res.data[0];
         if (def) {
+          const normalizedState = normalizeIndianStateName(def.state);
+          const normalizedCity = normalizeIndianCityName(normalizedState, def.city);
           setShippingAddress({
             fullName: def.fullName,
             phone: def.phone,
             email: user.email,
             line1: def.line1,
             line2: def.line2 || '',
-            city: def.city,
-            state: def.state,
+            city: normalizedCity,
+            state: normalizedState,
             postalCode: def.postalCode,
             country: def.country || 'India',
           });
@@ -450,13 +457,73 @@ function CheckoutContent() {
 
   const handlePlaceOrder = async () => {
     if (createdOrder && createdOrder.paymentStatus !== 'paid') {
-      setPlacingOrder(true);
+      if (cart.hasPhysicalItems) {
+      if (!shippingAddress.state.trim() || !shippingAddress.city.trim()) {
+        pushToast({
+          title: 'Delivery location required',
+          description: 'Please select your State and City before placing the order.',
+          variant: 'error',
+        });
+        setStep(2);
+        return;
+      }
+      if (!isValidIndianPinCode(shippingAddress.postalCode)) {
+        pushToast({
+          title: 'Mandatory PIN Code required',
+          description: 'Please enter a valid 6-digit Indian PIN code.',
+          variant: 'error',
+        });
+        setStep(2);
+        return;
+      }
+      if (!billingSame && !isValidIndianPinCode(billingAddress.postalCode)) {
+        pushToast({
+          title: 'Billing PIN Code required',
+          description: 'Please enter a valid 6-digit PIN code for your billing address.',
+          variant: 'error',
+        });
+        setStep(2);
+        return;
+      }
+    }
+
+    setPlacingOrder(true);
       try {
         await initiateOnlinePayment(createdOrder);
       } finally {
         setPlacingOrder(false);
       }
       return;
+    }
+
+    if (cart.hasPhysicalItems) {
+      if (!shippingAddress.state.trim() || !shippingAddress.city.trim()) {
+        pushToast({
+          title: 'Delivery location required',
+          description: 'Please select your State and City before placing the order.',
+          variant: 'error',
+        });
+        setStep(2);
+        return;
+      }
+      if (!isValidIndianPinCode(shippingAddress.postalCode)) {
+        pushToast({
+          title: 'Mandatory PIN Code required',
+          description: 'Please enter a valid 6-digit Indian PIN code.',
+          variant: 'error',
+        });
+        setStep(2);
+        return;
+      }
+      if (!billingSame && !isValidIndianPinCode(billingAddress.postalCode)) {
+        pushToast({
+          title: 'Billing PIN Code required',
+          description: 'Please enter a valid 6-digit PIN code for your billing address.',
+          variant: 'error',
+        });
+        setStep(2);
+        return;
+      }
     }
 
     setPlacingOrder(true);

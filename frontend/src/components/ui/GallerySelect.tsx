@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface GallerySelectOption {
@@ -19,6 +19,9 @@ interface GallerySelectProps {
   required?: boolean;
   ariaLabel?: string;
   disabled?: boolean;
+  searchable?: boolean;
+  searchPlaceholder?: string;
+  emptyMessage?: string;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
   triggerClassName?: string;
@@ -33,6 +36,9 @@ export function GallerySelect({
   required = false,
   ariaLabel,
   disabled = false,
+  searchable = false,
+  searchPlaceholder = 'Search...',
+  emptyMessage = 'No options available',
   size = 'lg',
   className,
   triggerClassName,
@@ -41,23 +47,53 @@ export function GallerySelect({
   const [open, setOpen] = useState(false);
   const [openUpward, setOpenUpward] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState(-1);
+  const [searchQuery, setSearchQuery] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
 
+  const filteredOptions = useMemo(() => {
+    if (!searchable || !searchQuery.trim()) return options;
+    const query = searchQuery.trim().toLowerCase();
+    const startsWith: GallerySelectOption[] = [];
+    const contains: GallerySelectOption[] = [];
+    for (const opt of options) {
+      const labelLower = opt.label.toLowerCase();
+      if (labelLower.startsWith(query)) {
+        startsWith.push(opt);
+      } else if (labelLower.includes(query)) {
+        contains.push(opt);
+      }
+    }
+    return [...startsWith, ...contains];
+  }, [options, searchable, searchQuery]);
+
+  const optionIndexByValue = useMemo(() => {
+    const map = new Map<string, number>();
+    filteredOptions.forEach((opt, idx) => map.set(opt.value, idx));
+    return map;
+  }, [filteredOptions]);
+
   const selectedOption = options.find((opt) => opt.value === value);
-  const selectedIndex = options.findIndex((opt) => opt.value === value);
+  const selectedFilteredIndex = filteredOptions.findIndex((opt) => opt.value === value);
+
+  const closeMenu = () => {
+    setOpen(false);
+    setSearchQuery('');
+    setFocusedIdx(-1);
+  };
 
   useEffect(() => {
     if (!open) return;
 
     const handleOutside = (event: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
-        setOpen(false);
+        closeMenu();
       }
     };
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setOpen(false);
+        closeMenu();
       }
     };
 
@@ -69,38 +105,60 @@ export function GallerySelect({
     };
   }, [open]);
 
+  useEffect(() => {
+    if (open && searchable) {
+      const frame = requestAnimationFrame(() => {
+        searchInputRef.current?.focus({ preventScroll: true });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    return undefined;
+  }, [open, searchable]);
+
   const toggleOpen = () => {
     if (disabled) return;
     if (!open && rootRef.current) {
       const rect = rootRef.current.getBoundingClientRect();
       const spaceBelow = window.innerHeight - rect.bottom;
-      setOpenUpward(spaceBelow < 240 && rect.top > spaceBelow);
-      setFocusedIdx(selectedIndex >= 0 ? selectedIndex : 0);
+      setOpenUpward(spaceBelow < 260 && rect.top > spaceBelow);
+      setSearchQuery('');
+      setFocusedIdx(selectedFilteredIndex >= 0 ? selectedFilteredIndex : 0);
+      setOpen(true);
+    } else {
+      closeMenu();
     }
-    setOpen((prev) => !prev);
   };
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+  const handleOptionNavKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement | HTMLInputElement>
+  ) => {
     if (disabled) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       if (!open) {
         toggleOpen();
-      } else {
-        setFocusedIdx((idx) => (idx + 1) % Math.max(1, options.length));
+      } else if (filteredOptions.length > 0) {
+        setFocusedIdx((idx) => (idx + 1) % filteredOptions.length);
       }
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       if (!open) {
         toggleOpen();
-      } else {
-        setFocusedIdx((idx) => (idx - 1 + options.length) % Math.max(1, options.length));
+      } else if (filteredOptions.length > 0) {
+        setFocusedIdx((idx) => (idx - 1 + filteredOptions.length) % filteredOptions.length);
       }
-    } else if (event.key === 'Enter' || event.key === ' ') {
-      if (open && focusedIdx >= 0 && options[focusedIdx]) {
+    } else if (event.key === 'Enter' && open) {
+      const targetOption = filteredOptions[focusedIdx >= 0 ? focusedIdx : 0];
+      if (targetOption) {
         event.preventDefault();
-        onChange(options[focusedIdx].value);
-        setOpen(false);
+        onChange(targetOption.value);
+        closeMenu();
+      }
+    } else if (event.key === ' ' && event.currentTarget.tagName === 'BUTTON') {
+      if (open && focusedIdx >= 0 && filteredOptions[focusedIdx]) {
+        event.preventDefault();
+        onChange(filteredOptions[focusedIdx].value);
+        closeMenu();
       }
     }
   };
@@ -111,10 +169,10 @@ export function GallerySelect({
     lg: 'h-11 px-3 text-xs sm:text-sm',
   };
 
-  const hasGroups = options.some((opt) => Boolean(opt.group));
+  const hasGroups = filteredOptions.some((opt) => Boolean(opt.group));
   const groupedSections: Array<{ group?: string; items: GallerySelectOption[] }> = [];
   if (hasGroups) {
-    for (const opt of options) {
+    for (const opt of filteredOptions) {
       const last = groupedSections[groupedSections.length - 1];
       if (!last || last.group !== opt.group) {
         groupedSections.push({ group: opt.group, items: [opt] });
@@ -123,7 +181,7 @@ export function GallerySelect({
       }
     }
   } else {
-    groupedSections.push({ items: options });
+    groupedSections.push({ items: filteredOptions });
   }
 
   return (
@@ -149,9 +207,9 @@ export function GallerySelect({
         aria-haspopup="listbox"
         aria-label={ariaLabel}
         onClick={toggleOpen}
-        onKeyDown={handleKeyDown}
+        onKeyDown={handleOptionNavKeyDown}
         className={cn(
-          'flex w-full items-center justify-between gap-2 rounded-[3px] border bg-white text-left font-medium transition-colors focus-visible:outline-none focus-visible:border-brown focus-visible:ring-1 focus-visible:ring-brown/20 disabled:cursor-not-allowed disabled:opacity-60',
+          'flex w-full items-center justify-between gap-2 rounded-[3px] border bg-white text-left font-medium transition-colors focus-visible:outline-none focus-visible:border-brown focus-visible:ring-1 focus-visible:ring-brown/20 disabled:cursor-not-allowed disabled:bg-ivory/70 disabled:opacity-65',
           open ? 'border-brown ring-1 ring-brown/15' : 'border-border hover:border-brown/45',
           selectedOption ? 'text-brown' : 'text-brown-soft',
           heightClasses[size],
@@ -184,8 +242,45 @@ export function GallerySelect({
               menuClassName
             )}
           >
-            {options.length === 0 ? (
-              <div className="px-3 py-2.5 text-xs text-brown-muted">No options available</div>
+            {searchable && (
+              <div className="sticky top-0 z-10 border-b border-border bg-[#FBF9F4] p-2">
+                <div className="relative flex items-center">
+                  <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-brown-muted" />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setFocusedIdx(0);
+                    }}
+                    onKeyDown={handleOptionNavKeyDown}
+                    placeholder={searchPlaceholder}
+                    aria-label={searchPlaceholder}
+                    className="h-9 w-full rounded-[3px] border border-border bg-white pl-8 pr-7 text-base text-brown placeholder:text-brown-soft focus:border-brown focus:outline-none sm:h-8 sm:text-xs"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setFocusedIdx(0);
+                        searchInputRef.current?.focus({ preventScroll: true });
+                      }}
+                      aria-label="Clear search"
+                      className="absolute right-2 rounded-full p-0.5 text-brown-muted hover:text-brown"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {filteredOptions.length === 0 ? (
+              <div className="px-3 py-2.5 text-xs text-brown-muted">
+                {searchQuery.trim() ? `No match for "${searchQuery.trim()}"` : emptyMessage}
+              </div>
             ) : (
               groupedSections.map((section, sIdx) => (
                 <div key={`${section.group || 'default'}-${sIdx}`}>
@@ -196,7 +291,7 @@ export function GallerySelect({
                   )}
                   {section.items.map((opt) => {
                     const isSelected = opt.value === value;
-                    const optionIdx = options.indexOf(opt);
+                    const optionIdx = optionIndexByValue.get(opt.value) ?? -1;
                     const isFocused = optionIdx === focusedIdx;
                     return (
                       <button
@@ -207,7 +302,7 @@ export function GallerySelect({
                         onMouseEnter={() => setFocusedIdx(optionIdx)}
                         onClick={() => {
                           onChange(opt.value);
-                          setOpen(false);
+                          closeMenu();
                         }}
                         className={cn(
                           'flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-xs transition-colors sm:py-2 sm:text-[13px]',

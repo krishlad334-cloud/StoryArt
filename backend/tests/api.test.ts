@@ -1787,4 +1787,66 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
 
     sendEmailSpy.mockRestore();
   });
+
+  it('Rejects orders and saved addresses without a valid 6-digit Indian PIN code', async () => {
+    const products = await request(app).get('/api/v1/products?limit=48');
+    const product = products.body.data.find(
+      (item: { productType?: string; variants: Array<{ availableStock: number }> }) =>
+        item.productType === 'physical' &&
+        item.variants.some((v) => v.availableStock > 0)
+    );
+    expect(product).toBeTruthy();
+    const variant = product.variants.find(
+      (item: { availableStock: number }) => item.availableStock > 0
+    );
+
+    const invalidOrderRes = await request(app)
+      .post('/api/v1/orders')
+      .set('Cookie', customerCookie)
+      .send({
+        paymentMethod: 'cod',
+        shippingMethod: 'standard',
+        shippingAddress: {
+          fullName: 'Aarav Patel',
+          phone: '9825011223',
+          line1: '101 CG Road',
+          state: 'Gujarat',
+          city: 'Ahmedabad',
+          postalCode: '3800',
+          country: 'India',
+        },
+        directItems: [{ productId: product._id, variantId: variant._id, quantity: 1 }],
+      });
+    expect(invalidOrderRes.status).toBe(400);
+
+    const leadingZeroPinAddressRes = await request(app)
+      .post('/api/v1/addresses')
+      .set('Cookie', customerCookie)
+      .send({
+        label: 'Studio',
+        fullName: 'Aarav Patel',
+        phone: '9825011223',
+        line1: '101 CG Road',
+        state: 'Gujarat',
+        city: 'Ahmedabad',
+        postalCode: '080001',
+        country: 'India',
+      });
+    expect(leadingZeroPinAddressRes.status).toBe(400);
+
+    const validAddressRes = await request(app)
+      .post('/api/v1/addresses')
+      .set('Cookie', customerCookie)
+      .send({
+        label: 'Studio',
+        fullName: 'Aarav Patel',
+        phone: '9825011223',
+        line1: '101 CG Road',
+        state: 'Gujarat',
+        city: 'Ahmedabad',
+        postalCode: '380009',
+        country: 'India',
+      });
+    expect(validAddressRes.status).toBe(201);
+  });
 });

@@ -14,6 +14,7 @@ import { calculateOrderTotals } from '../../services/pricingService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
+import { addressInputSchema } from '../../validators/commerce.validators';
 
 const router = Router();
 
@@ -22,17 +23,7 @@ const placeBidSchema = z.object({
 });
 
 const auctionCheckoutSchema = z.object({
-  shippingAddress: z.object({
-    fullName: z.string().trim().min(2).max(100),
-    phone: z.string().trim().min(8).max(20),
-    email: z.string().trim().email().optional(),
-    line1: z.string().trim().min(3).max(200),
-    line2: z.string().trim().max(200).optional(),
-    city: z.string().trim().min(2).max(80),
-    state: z.string().trim().min(2).max(80),
-    postalCode: z.string().trim().min(4).max(15),
-    country: z.string().trim().default('India'),
-  }),
+  shippingAddress: addressInputSchema,
 });
 
 const AUCTION_STATUS_RANK: Record<string, number> = {
