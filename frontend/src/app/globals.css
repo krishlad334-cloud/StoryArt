@@ -92,6 +92,63 @@ html[data-storyart-loading='true'] .whatsapp-contact-button {
   border-top: 1px solid #e8dfd3;
 }
 
+@keyframes storyart-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.storyart-marquee-mask {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000000 7%,
+    #000000 93%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000000 7%,
+    #000000 93%,
+    transparent 100%
+  );
+}
+
+.storyart-marquee-track {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  will-change: transform;
+  animation: storyart-marquee 18s linear infinite;
+}
+
+.storyart-marquee-mask:hover .storyart-marquee-track,
+.storyart-marquee-mask:active .storyart-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storyart-marquee-mask {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .storyart-marquee-track {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    animation: none !important;
+  }
+
+  .storyart-marquee-duplicate {
+    display: none;
+  }
+}
+
 .editorial-emerald-spotlight {
   background: radial-gradient(
       circle at 70% 35%,

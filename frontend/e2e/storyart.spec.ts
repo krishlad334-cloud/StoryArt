@@ -218,6 +218,22 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await signInAsCollector(page, '/');
     await expect(page.getByRole('banner').getByRole('link', { name: /STORY ART/i }).first()).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Mobile app navigation' })).toBeVisible();
+    const highlightsRegion = page.locator('[aria-label="Gallery highlights"]');
+    await highlightsRegion.scrollIntoViewIfNeeded();
+    const mobileTrack = highlightsRegion.locator('.storyart-marquee-track');
+    await expect(mobileTrack).toBeVisible();
+    const marqueeMetrics = await mobileTrack.evaluate((el) => {
+      const style = window.getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return {
+        animationName: style.animationName,
+        animationPlayState: style.animationPlayState,
+        height: rect.height,
+      };
+    });
+    expect(marqueeMetrics.animationName).toBe('storyart-marquee');
+    expect(marqueeMetrics.animationPlayState).toBe('running');
+    expect(marqueeMetrics.height).toBeLessThan(48);
     await assertNoOverflow(page);
 
     await page.goto('/shop');

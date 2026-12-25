@@ -500,13 +500,59 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
         const items = section.content?.items?.length
           ? section.content.items
           : FALLBACK_COLLECTION_ITEMS;
+        const galleryHighlights = [
+          'Unframed canvas prints',
+          'Multiple sizes to choose from',
+          'Colour for every kind of room',
+        ];
         return (
-          <section id="featured-collections" key={section.sectionKey} data-reveal className="py-16 sm:py-20">
-            <div className="mb-12 border-y border-border bg-champagne/45">
-              <div className="gallery-container grid gap-3 py-4 text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-brown-muted sm:grid-cols-3 sm:py-5 sm:text-xs">
-                <span>Unframed canvas prints</span>
-                <span>Multiple sizes to choose from</span>
-                <span>Colour for every kind of room</span>
+          <section
+            id="featured-collections"
+            key={section.sectionKey}
+            data-reveal
+            className="pt-8 pb-14 sm:py-20"
+          >
+            <div
+              aria-label="Gallery highlights"
+              className="mb-8 border-y border-border bg-champagne/45 sm:mb-12"
+            >
+              {/* Mobile: continuous GPU-composited marquee ticker strip */}
+              <div className="storyart-marquee-mask w-full overflow-hidden py-3 sm:hidden">
+                <div className="storyart-marquee-track">
+                  <div className="flex shrink-0 items-center gap-4 pr-4">
+                    {galleryHighlights.map((highlight) => (
+                      <React.Fragment key={highlight}>
+                        <span className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.16em] text-brown">
+                          {highlight}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="h-1 w-1 shrink-0 rounded-full bg-terracotta/70"
+                        />
+                      </React.Fragment>
+                    ))}
+                  </div>
+                  <div
+                    aria-hidden="true"
+                    className="storyart-marquee-duplicate flex shrink-0 items-center gap-4 pr-4"
+                  >
+                    {galleryHighlights.map((highlight) => (
+                      <React.Fragment key={`dup-${highlight}`}>
+                        <span className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.16em] text-brown">
+                          {highlight}
+                        </span>
+                        <span className="h-1 w-1 shrink-0 rounded-full bg-terracotta/70" />
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Tablet & Desktop: crisp 3-column architectural bar */}
+              <div className="gallery-container hidden grid-cols-3 gap-3 py-5 text-center text-xs font-semibold uppercase tracking-[0.16em] text-brown-muted sm:grid">
+                {galleryHighlights.map((highlight) => (
+                  <span key={highlight}>{highlight}</span>
+                ))}
               </div>
             </div>
             <div className="gallery-container">
