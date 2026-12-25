@@ -484,7 +484,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         </Badge>
                       </div>
                       <p className="mt-0.5 truncate text-[11px] text-brown-muted">
-                        {user.name} · {user.email}
+                        {user.name}
                       </p>
                     </div>
                   </div>

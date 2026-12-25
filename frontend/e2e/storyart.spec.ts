@@ -847,6 +847,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
       await bottomMoreButton.click();
       const studioSheet = page.getByRole('dialog', { name: 'Studio Menu' });
       await expect(studioSheet).toBeVisible();
+      await expect(studioSheet.getByText(/@/)).toHaveCount(0);
       await expect(studioSheet.getByText('Overview & Catalog')).toBeVisible();
       await expect(studioSheet.getByText('Orders & Patrons')).toBeVisible();
       await expect(studioSheet.getByText('Studio & Growth')).toBeVisible();
