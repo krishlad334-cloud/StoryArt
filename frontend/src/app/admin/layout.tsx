@@ -50,6 +50,28 @@ const ADMIN_NAV = [
   { href: '/admin/settings', label: 'Settings & Roles', shortLabel: 'Settings', icon: Settings, perm: 'dashboard:read' },
 ];
 
+const MOBILE_NAV_GROUPS: Array<{ title: string; hrefs: string[] }> = [
+  {
+    title: 'Overview & Catalog',
+    hrefs: ['/admin/dashboard', '/admin/products', '/admin/categories', '/admin/inventory'],
+  },
+  {
+    title: 'Orders & Patrons',
+    hrefs: ['/admin/orders', '/admin/payments', '/admin/shipping', '/admin/customers'],
+  },
+  {
+    title: 'Studio & Growth',
+    hrefs: [
+      '/admin/auctions',
+      '/admin/coupons',
+      '/admin/reviews',
+      '/admin/homepage',
+      '/admin/reports',
+      '/admin/settings',
+    ],
+  },
+];
+
 const PRIORITY_MOBILE_TAB_ROUTES = [
   '/admin/dashboard',
   '/admin/products',
@@ -70,6 +92,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const isSigningOutRef = useRef(false);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileOpen]);
+
   const isLoginPage = pathname === '/admin/login';
 
   useEffect(() => {
@@ -173,67 +206,40 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     (t) => pathname === t.href || pathname.startsWith(`${t.href}/`)
   );
 
-  const SidebarContent = ({ isMobile = false }: { isMobile?: boolean }) => (
+  const handleSignOut = async () => {
+    isSigningOutRef.current = true;
+    setMobileOpen(false);
+    await logout();
+    router.replace('/admin/login');
+  };
+
+  const SidebarContent = () => (
     <div className="flex h-full flex-col bg-white">
       <div
         className={cn(
           'flex h-16 items-center border-b border-border',
-          !isMobile && collapsed ? 'justify-center px-2' : 'justify-between gap-2 px-3.5'
+          collapsed ? 'justify-center px-2' : 'justify-between gap-2 px-3.5'
         )}
       >
-        {isMobile ? (
-          <span className="font-serif text-lg font-medium text-brown">Studio Menu</span>
-        ) : (
-          !collapsed && (
-            <Link
-              href="/admin/dashboard"
-              onClick={() => setMobileOpen(false)}
-              className="min-w-0 shrink overflow-hidden"
-              aria-label="Story Art Admin home"
-            >
-              <StoryArtLogo
-                compact
-                showTagline={false}
-              />
-            </Link>
-          )
-        )}
-        {!isMobile && (
-          <button
-            type="button"
-            onClick={() => setCollapsed((c) => !c)}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-border bg-ivory/80 text-brown-muted transition-colors hover:border-brown/40 hover:bg-champagne/60 hover:text-brown"
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        {!collapsed && (
+          <Link
+            href="/admin/dashboard"
+            className="min-w-0 shrink overflow-hidden"
+            aria-label="Story Art Admin home"
           >
-            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-          </button>
+            <StoryArtLogo compact showTagline={false} />
+          </Link>
         )}
-        {isMobile && (
-          <button
-            type="button"
-            onClick={() => setMobileOpen(false)}
-            aria-label="Close drawer"
-            className="flex h-9 w-9 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/40"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setCollapsed((c) => !c)}
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-border bg-ivory/80 text-brown-muted transition-colors hover:border-brown/40 hover:bg-champagne/60 hover:text-brown"
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+        </button>
       </div>
-
-      {isMobile && (
-        <div className="border-b border-border bg-ivory/70 px-4 py-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="truncate text-xs font-semibold text-brown">{user.name}</div>
-              <div className="truncate text-[11px] text-brown-muted">{user.email}</div>
-            </div>
-            <Badge variant="champagne" className="shrink-0">
-              {formatStatusLabel(user.role)}
-            </Badge>
-          </div>
-        </div>
-      )}
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {permittedNav.map((item) => {
@@ -243,18 +249,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <Link
               key={item.href}
               href={item.href}
-              onClick={() => setMobileOpen(false)}
               title={item.label}
               className={cn(
                 'flex min-h-[42px] items-center rounded-[3px] py-2 text-xs font-medium transition-colors',
-                !isMobile && collapsed ? 'justify-center px-0' : 'gap-3 px-3',
+                collapsed ? 'justify-center px-0' : 'gap-3 px-3',
                 active
                   ? 'bg-brown text-white shadow-xs'
                   : 'text-brown-muted hover:bg-champagne/40 hover:text-brown'
               )}
             >
               <Icon className="h-4 w-4 shrink-0" />
-              {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
+              {!collapsed && <span className="truncate">{item.label}</span>}
             </Link>
           );
         })}
@@ -263,35 +268,39 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="safe-pb space-y-2 border-t border-border p-3">
         <Link
           href="/"
-          onClick={() => setMobileOpen(false)}
           title="View Storefront"
           className={cn(
             'flex min-h-[40px] items-center rounded-[3px] py-2 text-xs text-brown-muted hover:bg-ivory hover:text-brown',
-            !isMobile && collapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
+            collapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
           )}
         >
           <ExternalLink className="h-4 w-4 shrink-0" />
-          {(!collapsed || isMobile) && <span>View Storefront</span>}
+          {!collapsed && <span>View Storefront</span>}
         </Link>
         <button
           type="button"
-          onClick={async () => {
-            isSigningOutRef.current = true;
-            await logout();
-            router.replace('/admin/login');
-          }}
+          onClick={() => void handleSignOut()}
           title="Sign Out"
           className={cn(
             'flex min-h-[40px] w-full items-center rounded-[3px] py-2 text-xs text-[#9E4747] hover:bg-[#F8E4E4]/60',
-            !isMobile && collapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
+            collapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
           )}
         >
           <LogOut className="h-4 w-4 shrink-0" />
-          {(!collapsed || isMobile) && <span>Sign Out</span>}
+          {!collapsed && <span>Sign Out</span>}
         </button>
       </div>
     </div>
   );
+
+  const groupedMobileNav = MOBILE_NAV_GROUPS.map((group) => ({
+    title: group.title,
+    items: group.hrefs
+      .map((href) => permittedNav.find((item) => item.href === href))
+      .filter((item): item is (typeof ADMIN_NAV)[number] => Boolean(item)),
+  })).filter((group) => group.items.length > 0);
+
+  const curatorInitial = (user.name || 'S').trim().charAt(0).toUpperCase();
 
   return (
     <div className="flex min-h-screen bg-ivory print:block print:bg-white">
@@ -404,13 +413,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
           <button
             type="button"
-            onClick={() => setMobileOpen(true)}
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-studio-menu-sheet"
             className={cn(
               'relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] transition-transform active:scale-95',
-              !isBottomTabRoute ? 'font-semibold text-brown' : 'font-medium text-brown-muted hover:text-brown'
+              !isBottomTabRoute || mobileOpen
+                ? 'font-semibold text-brown'
+                : 'font-medium text-brown-muted hover:text-brown'
             )}
           >
-            {!isBottomTabRoute && (
+            {(!isBottomTabRoute || mobileOpen) && (
               <span
                 aria-hidden="true"
                 className="absolute top-0 h-[2.5px] w-7 rounded-b-full bg-brown"
@@ -419,7 +432,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <Menu
               className={cn(
                 'h-[18px] w-[18px] transition-colors',
-                !isBottomTabRoute ? 'text-terracotta' : 'text-brown-muted'
+                !isBottomTabRoute || mobileOpen ? 'text-terracotta' : 'text-brown-muted'
               )}
             />
             <span className="truncate leading-tight">More</span>
@@ -427,7 +440,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
       </nav>
 
-      {/* Mobile Drawer */}
+      {/* Mobile App-Style Studio Menu Bottom Sheet */}
       <AnimatePresence>
         {mobileOpen && (
           <>
@@ -435,16 +448,124 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
               onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 z-50 bg-brown/40 lg:hidden print:hidden"
+              className="fixed inset-0 z-50 bg-brown/45 backdrop-blur-[2px] lg:hidden print:hidden"
             />
             <motion.aside
-              initial={{ x: '-100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '-100%' }}
-              className="fixed bottom-0 left-0 top-0 z-50 w-72 shadow-elevated lg:hidden print:hidden"
+              id="mobile-studio-menu-sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Studio Menu"
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+              className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-hidden rounded-t-2xl border-t border-border bg-ivory shadow-[0_-16px_44px_-8px_rgba(24,61,52,0.28)] lg:hidden print:hidden"
             >
-              <SidebarContent isMobile />
+              {/* Drag indicator & curator header */}
+              <div className="shrink-0 border-b border-border bg-white px-4 pb-3 pt-2">
+                <div
+                  aria-hidden="true"
+                  className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-brown/20"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brown text-xs font-semibold text-ivory">
+                      {curatorInitial}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-serif text-base font-medium leading-none text-brown">
+                          Studio Menu
+                        </span>
+                        <Badge variant="champagne" className="shrink-0 text-[9px]">
+                          {formatStatusLabel(user.role)}
+                        </Badge>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] text-brown-muted">
+                        {user.name} · {user.email}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMobileOpen(false)}
+                    aria-label="Close drawer"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-ivory/70 text-brown transition-colors hover:bg-champagne/60"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Grouped App Tile Grid */}
+              <nav
+                aria-label="Studio sections"
+                className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-3.5 py-3"
+              >
+                {groupedMobileNav.map((group) => (
+                  <div key={group.title} className="space-y-1.5">
+                    <p className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-brown-muted">
+                      {group.title}
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        const active =
+                          pathname === item.href || pathname.startsWith(`${item.href}/`);
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={() => setMobileOpen(false)}
+                            className={cn(
+                              'flex min-h-[42px] items-center gap-2 rounded-xl border px-2.5 py-1.5 transition-all active:scale-[0.98]',
+                              active
+                                ? 'border-brown bg-brown text-white shadow-sm'
+                                : 'border-border bg-white text-brown hover:border-brown/35'
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
+                                active
+                                  ? 'bg-white/15 text-champagne'
+                                  : 'bg-champagne/65 text-brown'
+                              )}
+                            >
+                              <Icon className="h-3.5 w-3.5" />
+                            </span>
+                            <span className="min-w-0 truncate text-xs font-medium">
+                              {item.label}
+                            </span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </nav>
+
+              {/* Balanced Dual Action Footer */}
+              <div className="grid shrink-0 grid-cols-2 gap-2.5 border-t border-border bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                <Link
+                  href="/"
+                  onClick={() => setMobileOpen(false)}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-ivory/80 px-3 text-xs font-semibold text-brown transition-colors hover:bg-champagne/50"
+                >
+                  <ExternalLink className="h-4 w-4 shrink-0" />
+                  <span className="truncate">View Storefront</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#C66B6B]/40 bg-[#F8E4E4]/65 px-3 text-xs font-semibold text-[#9E4747] transition-colors hover:bg-[#F8E4E4]"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
             </motion.aside>
           </>
         )}

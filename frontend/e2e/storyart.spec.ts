@@ -845,6 +845,13 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
       .getByRole('button', { name: 'More' });
     if (await bottomMoreButton.isVisible()) {
       await bottomMoreButton.click();
+      const studioSheet = page.getByRole('dialog', { name: 'Studio Menu' });
+      await expect(studioSheet).toBeVisible();
+      await expect(studioSheet.getByText('Overview & Catalog')).toBeVisible();
+      await expect(studioSheet.getByText('Orders & Patrons')).toBeVisible();
+      await expect(studioSheet.getByText('Studio & Growth')).toBeVisible();
+      await expect(studioSheet.getByRole('link', { name: 'View Storefront' })).toBeVisible();
+      await assertNoOverflow(page);
     }
     await page.getByRole('button', { name: 'Sign Out' }).click();
     await page.waitForURL(/\/login/);
