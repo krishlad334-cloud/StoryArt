@@ -328,6 +328,11 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
       await expect(page.getByRole('button', { name: /Print Bill \/ Invoice/i })).toBeVisible();
       await page.emulateMedia({ media: 'print' });
       await expect(page.getByText(/Tax Invoice \/ Retail Bill/i)).toBeVisible();
+      const orderInvoiceArticle = page.locator('article[aria-label^="Tax Invoice for Order"]');
+      await expect(orderInvoiceArticle.getByText(/Order & Fulfillment Status/i)).toBeVisible();
+      await expect(orderInvoiceArticle.getByText(/Payment Method/i)).toHaveCount(0);
+      await expect(orderInvoiceArticle.getByText(/Payment Status Summary/i)).toHaveCount(0);
+      await expect(orderInvoiceArticle.getByText(/Transaction & UPI Ref ID/i)).toHaveCount(0);
       await expect(page.locator('header')).toBeHidden();
       await expect(page.locator('footer')).toBeHidden();
       await page.emulateMedia({ media: 'screen' });
@@ -560,9 +565,44 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.goto('/admin/orders');
     await expect(page.getByPlaceholder('Search order number or customer email...')).toBeVisible();
     await expect(page.getByText('Update Fulfillment Status')).toBeVisible();
+
+    const viewport = page.viewportSize();
+    if (viewport && viewport.width >= 640) {
+      const ordersHeader = page
+        .locator('div:has(> span:text-is("Image")):has(> span:text-is("Fulfillment"))')
+        .first();
+      await expect(ordersHeader).toBeVisible();
+      const headerTexts = await ordersHeader.locator('> span').allInnerTexts();
+      expect(headerTexts.slice(0, 5)).toEqual(['Order', 'Image', 'Total', 'Payment', 'Fulfillment']);
+    }
+
+    const firstOrderThumb = page.locator('button img:visible').first();
+    if (await firstOrderThumb.count()) {
+      await expect(firstOrderThumb).toBeVisible();
+      await expect
+        .poll(() =>
+          firstOrderThumb.evaluate(
+            (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
+          )
+        )
+        .toBe(true);
+    }
+
     const labelPrintBtn = page.getByRole('button', { name: /Print 4×6 Label/i });
     if (await labelPrintBtn.count()) {
       await expect(labelPrintBtn.first()).toBeVisible();
+    }
+
+    const printBillBtn = page.getByRole('button', { name: /Print Bill \/ Invoice/i });
+    if (await printBillBtn.count()) {
+      await page.emulateMedia({ media: 'print' });
+      const adminInvoiceArticle = page.locator('article[aria-label^="Tax Invoice for Order"]');
+      await expect(adminInvoiceArticle).toBeVisible();
+      await expect(adminInvoiceArticle.getByText(/Order & Fulfillment Status/i)).toBeVisible();
+      await expect(adminInvoiceArticle.getByText(/Payment Method/i)).toHaveCount(0);
+      await expect(adminInvoiceArticle.getByText(/Payment Status Summary/i)).toHaveCount(0);
+      await expect(adminInvoiceArticle.getByText(/Transaction & UPI Ref ID/i)).toHaveCount(0);
+      await page.emulateMedia({ media: 'screen' });
     }
     await assertNoOverflow(page);
 

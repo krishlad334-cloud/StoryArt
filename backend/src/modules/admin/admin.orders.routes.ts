@@ -58,17 +58,40 @@ router.get(
     const p = Math.max(1, Number(page));
     const l = Math.min(50, Number(limit));
 
-    const [orders, total] = await Promise.all([
+    const [rawOrders, total] = await Promise.all([
       Order.find(filter)
         .populate('user', 'name email mobile')
         .populate('paymentRef')
         .populate('shipmentRef')
+        .populate('items.product', 'slug images')
         .sort({ createdAt: -1 })
         .skip((p - 1) * l)
         .limit(l)
         .lean(),
       Order.countDocuments(filter),
     ]);
+
+    const orders = rawOrders.map((order) => ({
+      ...order,
+      items: (order.items || []).map((item) => {
+        const pop =
+          item.product && typeof item.product === 'object' && 'images' in item.product
+            ? (item.product as unknown as {
+                _id?: unknown;
+                slug?: string;
+                images?: Array<{ url: string; isPrimary?: boolean }>;
+              })
+            : null;
+        const primaryUrl =
+          pop?.images?.find((img) => img.isPrimary)?.url || pop?.images?.[0]?.url;
+        return {
+          ...item,
+          product: pop?._id ? pop._id : item.product,
+          slug: item.slug || pop?.slug,
+          image: item.image || primaryUrl,
+        };
+      }),
+    }));
 
     return sendSuccess(res, orders, 'Orders fetched', 200, {
       page: p,

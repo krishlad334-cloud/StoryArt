@@ -12,6 +12,7 @@ import {
   formatDate,
   formatINR,
   formatStatusLabel,
+  getCanvasArtworkImageUrl,
   getFulfillmentStatusTextClass,
   getPaymentStatusBadgeVariant,
 } from '@/lib/utils';
@@ -166,61 +167,102 @@ export default function AdminOrdersPage() {
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="rounded-[4px] border border-border bg-white shadow-card lg:col-span-7 text-xs">
-          <div className="hidden grid-cols-[1.5fr_0.8fr_0.8fr_1fr] items-center gap-3 border-b border-border bg-ivory/70 px-4 py-3 font-semibold text-brown-muted sm:grid">
+          <div className="hidden grid-cols-[1.35fr_0.95fr_0.75fr_0.75fr_1fr] items-center gap-3 border-b border-border bg-ivory/70 px-4 py-3 font-semibold text-brown-muted sm:grid">
             <span>Order</span>
+            <span>Image</span>
             <span>Total</span>
             <span>Payment</span>
             <span>Fulfillment</span>
           </div>
           <div className="divide-y divide-border/70">
-            {orders.map((o) => (
-              <button
-                key={o._id}
-                type="button"
-                onClick={() => {
-                  setSelected(o);
-                  setNextStatus(o.fulfillmentStatus);
-                  if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-                    setTimeout(
-                      () => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-                      60
-                    );
-                  }
-                }}
-                className={`flex w-full flex-col gap-2 p-4 text-left transition-colors sm:grid sm:grid-cols-[1.5fr_0.8fr_0.8fr_1fr] sm:items-center sm:gap-3 sm:py-3 ${
-                  selected?._id === o._id
-                    ? 'border-l-4 border-l-brown bg-champagne/35 sm:border-l-0'
-                    : 'hover:bg-ivory/70'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 sm:block">
-                  <div className="font-semibold text-brown">{o.orderNumber}</div>
-                  <div className="text-[11px] font-normal text-brown-muted">
-                    {formatDate(o.createdAt)}
+            {orders.map((o) => {
+              const previewItems = o.items.slice(0, 2);
+              const extraItemsCount = Math.max(0, o.items.length - previewItems.length);
+              return (
+                <button
+                  key={o._id}
+                  type="button"
+                  onClick={() => {
+                    setSelected(o);
+                    setNextStatus(o.fulfillmentStatus);
+                    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                      setTimeout(
+                        () => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                        60
+                      );
+                    }
+                  }}
+                  className={`flex w-full flex-col gap-2.5 p-4 text-left transition-colors sm:grid sm:grid-cols-[1.35fr_0.95fr_0.75fr_0.75fr_1fr] sm:items-center sm:gap-3 sm:py-3 ${
+                    selected?._id === o._id
+                      ? 'border-l-4 border-l-brown bg-champagne/35 sm:border-l-0'
+                      : 'hover:bg-ivory/70'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 sm:block">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-brown">{o.orderNumber}</div>
+                      <div className="text-[11px] font-normal text-brown-muted">
+                        {formatDate(o.createdAt)}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+                      {previewItems.map((item, idx) => (
+                        <img
+                          key={`${item.sku || idx}-${idx}`}
+                          src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
+                          alt={item.title}
+                          title={item.title}
+                          className="h-10 w-8 rounded-[2px] border border-border object-cover"
+                        />
+                      ))}
+                      {extraItemsCount > 0 && (
+                        <span className="inline-flex h-7 min-w-[24px] items-center justify-center rounded-[2px] border border-border bg-ivory px-1 text-[10px] font-semibold text-brown">
+                          +{extraItemsCount}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="grid grid-cols-[minmax(0,1fr)_82px_92px] items-center gap-2 sm:contents">
-                  <span className="font-semibold tabular-nums text-brown">
-                    {formatINR(o.pricing.grandTotal)}
-                  </span>
-                  <span className="flex justify-center sm:justify-start">
-                    <Badge
-                      variant={getPaymentStatusBadgeVariant(o.paymentStatus)}
-                      className="w-[78px] justify-center text-[10px]"
+
+                  <div className="hidden items-center gap-1.5 sm:flex">
+                    {previewItems.map((item, idx) => (
+                      <img
+                        key={`${item.sku || idx}-${idx}`}
+                        src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
+                        alt={item.title}
+                        title={item.title}
+                        className="h-11 w-9 shrink-0 rounded-[2px] border border-border object-cover"
+                      />
+                    ))}
+                    {extraItemsCount > 0 && (
+                      <span className="inline-flex h-7 min-w-[24px] items-center justify-center rounded-[2px] border border-border bg-ivory px-1 text-[10px] font-semibold text-brown">
+                        +{extraItemsCount}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-[minmax(0,1fr)_82px_92px] items-center gap-2 sm:contents">
+                    <span className="font-semibold tabular-nums text-brown">
+                      {formatINR(o.pricing.grandTotal)}
+                    </span>
+                    <span className="flex justify-center sm:justify-start">
+                      <Badge
+                        variant={getPaymentStatusBadgeVariant(o.paymentStatus)}
+                        className="w-[78px] justify-center text-[10px]"
+                      >
+                        {o.paymentStatus}
+                      </Badge>
+                    </span>
+                    <span
+                      className={`truncate text-right text-[11px] sm:text-left sm:text-xs ${getFulfillmentStatusTextClass(
+                        o.fulfillmentStatus
+                      )}`}
                     >
-                      {o.paymentStatus}
-                    </Badge>
-                  </span>
-                  <span
-                    className={`truncate text-right text-[11px] sm:text-left sm:text-xs ${getFulfillmentStatusTextClass(
-                      o.fulfillmentStatus
-                    )}`}
-                  >
-                    {formatStatusLabel(o.fulfillmentStatus)}
-                  </span>
-                </div>
-              </button>
-            ))}
+                      {formatStatusLabel(o.fulfillmentStatus)}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -240,13 +282,20 @@ export default function AdminOrdersPage() {
                 </p>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {selected.items.map((item, i) => (
-                  <div key={i} className="flex justify-between">
-                    <span>
-                      {item.title} × {item.quantity}
-                    </span>
-                    <span className="font-semibold">{formatINR(item.lineTotal)}</span>
+                  <div key={i} className="flex items-center justify-between gap-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <img
+                        src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
+                        alt={item.title}
+                        className="h-10 w-8 shrink-0 rounded-[2px] border border-border object-cover"
+                      />
+                      <span className="truncate text-brown">
+                        {item.title} × {item.quantity}
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-semibold tabular-nums">{formatINR(item.lineTotal)}</span>
                   </div>
                 ))}
               </div>

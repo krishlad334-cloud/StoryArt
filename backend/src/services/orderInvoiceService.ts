@@ -219,12 +219,11 @@ const loadProductImageAsset = async (
   return null;
 };
 
-/** Generate a downloadable Indian e-commerce PDF Tax Invoice with images, full payment refs & Code 128 barcodes. */
+/** Generate a downloadable Indian e-commerce PDF Tax Invoice with images & Code 128 barcodes. */
 export const generateOrderInvoicePdf = async (
   order: IOrder,
-  payment?: PaymentSnapshot | null
+  _payment?: PaymentSnapshot | null
 ): Promise<Buffer> => {
-  const paymentMeta = buildOrderPaymentPresentation(order, payment);
   const { dateLabel, timeLabel } = formatOrderDateTimeIst(order.createdAt || new Date());
   const orderBarcodePng = generateCode128Png(order.orderNumber, {
     moduleWidth: 2,
@@ -316,7 +315,7 @@ export const generateOrderInvoicePdf = async (
     doc.moveTo(pageLeft, y).lineTo(pageLeft + contentWidth, y).lineWidth(1.5).strokeColor('#183D34').stroke();
     y += 10;
 
-    // Billing & Shipping & Payment Status Strip
+    // Billing & Shipping & Dispatch Details Strip
     const boxHeight = 82;
     doc.rect(pageLeft, y, 256, boxHeight).lineWidth(0.75).strokeColor('#DBD2C1').stroke();
     doc.rect(pageLeft + 266, y, 257, boxHeight).lineWidth(0.75).strokeColor('#DBD2C1').stroke();
@@ -325,7 +324,7 @@ export const generateOrderInvoicePdf = async (
     doc.rect(pageLeft + 266, y, 257, 16).fillColor('#F7F2E7').fill();
 
     doc.font('Helvetica-Bold').fontSize(8).fillColor('#183D34').text('BILL TO & SHIPPING ADDRESS', pageLeft + 8, y + 4);
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#183D34').text('PAYMENT & TRANSACTION SUMMARY', pageLeft + 274, y + 4);
+    doc.font('Helvetica-Bold').fontSize(8).fillColor('#183D34').text('DISPATCH & SHIPPING DETAILS', pageLeft + 274, y + 4);
 
     let leftY = y + 22;
     doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#111827').text(buyerName, pageLeft + 8, leftY, { width: 240 });
@@ -352,30 +351,34 @@ export const generateOrderInvoicePdf = async (
         { width: 240 }
       );
 
+    const shippingMethodLabel =
+      order.orderType === 'digital'
+        ? 'Digital Portal Delivery'
+        : `${String(order.shippingMethod || 'standard').toUpperCase()} Insured Courier`;
+    const fulfillmentLabel = String(order.fulfillmentStatus || 'order_placed')
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+
     let rightY = y + 22;
     doc
       .font('Helvetica-Bold')
-      .fontSize(8)
+      .fontSize(8.5)
       .fillColor('#183D34')
-      .text(paymentMeta.fullStatusText, pageLeft + 274, rightY, { width: 241 });
+      .text(`Invoice: INV-${order.orderNumber}`, pageLeft + 274, rightY, { width: 241 });
     rightY += 14;
     doc
       .font('Helvetica')
       .fontSize(7.5)
       .fillColor('#374151')
-      .text(`Payment Method: ${paymentMeta.modeLabel}`, pageLeft + 274, rightY, { width: 241 });
+      .text(`Order ID: ${order.orderNumber}`, pageLeft + 274, rightY, { width: 241 });
     rightY += 11;
-    doc.text(`Order ID: ${order.orderNumber}`, pageLeft + 274, rightY, { width: 241 });
+    doc.text(`Order Type: ${String(order.orderType || 'physical').toUpperCase()} · ${fulfillmentLabel}`, pageLeft + 274, rightY, {
+      width: 241,
+    });
     rightY += 11;
-    if (paymentMeta.transactionId) {
-      doc.text(`Transaction ID: ${paymentMeta.transactionId}`, pageLeft + 274, rightY, { width: 241 });
-      rightY += 11;
-    }
-    if (paymentMeta.upiReferenceNumber) {
-      doc.text(`UPI Ref No. (RRN): ${paymentMeta.upiReferenceNumber}`, pageLeft + 274, rightY, {
-        width: 241,
-      });
-    }
+    doc.text(`Shipping Mode: ${shippingMethodLabel}`, pageLeft + 274, rightY, { width: 241 });
+    rightY += 11;
+    doc.text(`Dispatch Date: ${dateLabel}`, pageLeft + 274, rightY, { width: 241 });
 
     y += boxHeight + 14;
 

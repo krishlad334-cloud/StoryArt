@@ -1966,4 +1966,119 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     });
     expect(restoredLoginRes.status).toBe(200);
   });
+
+  it('Populates product images in Admin Orders list and omits payment method/status/UPI summary from invoice PDF', async () => {
+    const zlib = await import('zlib');
+    const { Order } = await import('../src/models/Order');
+    const { Product } = await import('../src/models/Product');
+    const { Payment } = await import('../src/models/Payment');
+
+    const adminLoginRes = await request(app).post('/api/v1/auth/login').send({
+      loginId: 'admin@storyart.gallery',
+      password: 'StoryArtAdmin!2026',
+    });
+    expect(adminLoginRes.status).toBe(200);
+    const adminToken = adminLoginRes.body.data.accessToken as string;
+
+    const sampleProduct = await Product.findOne({ 'images.0': { $exists: true } }).lean();
+    expect(sampleProduct).toBeTruthy();
+
+    // Order intentionally omits item.image & item.slug to verify fallback hydration for Admin Orders Image column
+    const imgTestOrder = await Order.create({
+      orderNumber: `SA-IMG-${Date.now().toString().slice(-6)}`,
+      orderType: 'physical',
+      guestEmail: 'admin.img.test@storyart.gallery',
+      items: [
+        {
+          product: sampleProduct!._id,
+          title: sampleProduct!.title,
+          sku: sampleProduct!.variants[0]?.sku || 'SA-SKU-001',
+          productType: 'physical',
+          variantLabel: sampleProduct!.variants[0]?.label,
+          quantity: 1,
+          unitPrice: 4500,
+          effectiveUnitPrice: 4500,
+          lineTotal: 4500,
+          weightGrams: 1200,
+        },
+      ],
+      pricing: {
+        subtotal: 4500,
+        discountTotal: 0,
+        shippingFee: 0,
+        taxRatePercent: 12,
+        taxTotal: 540,
+        grandTotal: 5040,
+        currency: 'INR',
+      },
+      shippingMethod: 'standard',
+      paymentMethod: 'razorpay',
+      paymentStatus: 'paid',
+      fulfillmentStatus: 'processing',
+    });
+
+    await Payment.create({
+      order: imgTestOrder._id,
+      amount: 5040,
+      currency: 'INR',
+      paymentMethod: 'upi',
+      paymentSubMethod: 'UPI / Google Pay (test@okaxis)',
+      upiVpa: 'test@okaxis',
+      upiReferenceNumber: '998877665544',
+      gateway: 'razorpay',
+      gatewayOrderId: 'order_pdf_hide_test',
+      gatewayPaymentId: 'pay_pdf_hide_test',
+      idempotencyKey: `img-pdf-${imgTestOrder.orderNumber}`,
+      status: 'captured',
+    });
+
+    const ordersRes = await request(app)
+      .get(`/api/v1/admin/orders?search=${imgTestOrder.orderNumber}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(ordersRes.status).toBe(200);
+    const listed = (ordersRes.body.data as Array<{
+      _id: string;
+      items: Array<{ image?: string; slug?: string }>;
+    }>).find((o) => String(o._id) === String(imgTestOrder._id));
+    expect(listed).toBeTruthy();
+    expect(listed!.items[0].image).toBe(sampleProduct!.images[0].url);
+    expect(listed!.items[0].slug).toBe(sampleProduct!.slug);
+
+    const pdfRes = await request(app)
+      .get(`/api/v1/admin/orders/${imgTestOrder._id}/invoice/pdf`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(pdfRes.status).toBe(200);
+    expect(pdfRes.headers['content-type']).toContain('application/pdf');
+
+    const pdfBuf = Buffer.isBuffer(pdfRes.body) ? pdfRes.body : Buffer.from(pdfRes.text || '');
+    const decodedChunks: string[] = [];
+    let cursor = 0;
+    while (cursor < pdfBuf.length) {
+      const startMarker = pdfBuf.indexOf('stream', cursor);
+      if (startMarker === -1) break;
+      let streamStart = startMarker + 6;
+      if (pdfBuf[streamStart] === 0x0d && pdfBuf[streamStart + 1] === 0x0a) streamStart += 2;
+      else if (pdfBuf[streamStart] === 0x0a) streamStart += 1;
+      const streamEnd = pdfBuf.indexOf('endstream', streamStart);
+      if (streamEnd === -1) break;
+      const slice = pdfBuf.subarray(streamStart, streamEnd);
+      try {
+        decodedChunks.push(zlib.inflateSync(slice).toString('latin1'));
+      } catch {
+        // non-flate stream
+      }
+      cursor = streamEnd + 9;
+    }
+    const extractedPdfOps = decodedChunks.join('\n');
+    const decodedPdfText = (extractedPdfOps.match(/<[0-9a-fA-F]+>/g) || [])
+      .map((token) => Buffer.from(token.slice(1, -1), 'hex').toString('latin1'))
+      .join('');
+    expect(decodedPdfText).toContain('DISPATCH & SHIPPING DETAILS');
+    expect(decodedPdfText).not.toContain('PAYMENT & TRANSACTION SUMMARY');
+    expect(decodedPdfText).not.toContain('Payment Method:');
+    expect(decodedPdfText).not.toContain('UPI Ref No.');
+
+    await Payment.deleteMany({ order: imgTestOrder._id });
+    await Order.deleteOne({ _id: imgTestOrder._id });
+  });
 });

@@ -3,7 +3,6 @@
 import React from 'react';
 import { BarcodeSvg } from '@/components/orders/BarcodeSvg';
 import {
-  buildOrderPaymentDisplay,
   formatOrderDateAndTime,
   OrderPaymentDetailsInput,
 } from '@/lib/invoice';
@@ -25,13 +24,11 @@ interface OrderTaxInvoiceProps {
 
 /**
  * Standard Indian e-commerce Tax Invoice / Retail Bill layout
- * featuring product thumbnails, Code 128 barcodes, exact order date/time,
- * and complete COD / UPI RRN / Transaction payment settlement details.
+ * featuring product thumbnails, Code 128 barcodes, and exact order date/time.
  */
-export function OrderTaxInvoice({ order, paymentDetails }: OrderTaxInvoiceProps) {
+export function OrderTaxInvoice({ order }: OrderTaxInvoiceProps) {
   const shipping = order.shippingAddressSnapshot;
   const billing = order.billingAddressSnapshot || order.shippingAddressSnapshot;
-  const paymentDisplay = buildOrderPaymentDisplay(order, paymentDetails);
   const { dateLabel, timeLabel } = formatOrderDateAndTime(order.createdAt);
 
   const subtotal = Number(order.pricing?.subtotal || 0);
@@ -179,49 +176,15 @@ export function OrderTaxInvoice({ order, paymentDetails }: OrderTaxInvoiceProps)
         </div>
       </div>
 
-      {/* Complete Payment Type, Settlement Status, Transaction ID & UPI Reference Strip */}
-      <div className="mt-3 grid grid-cols-4 border border-[#D1D5DB] bg-[#F9FAFB] text-[10px]">
+      {/* Fulfillment & Courier Dispatch Strip */}
+      <div className="mt-3 grid grid-cols-2 border border-[#D1D5DB] bg-[#F9FAFB] text-[10px]">
         <div className="border-r border-[#D1D5DB] px-2.5 py-2">
           <p className="text-[9px] font-semibold uppercase tracking-wider text-[#6B7280]">
-            Payment Method
+            Order &amp; Fulfillment Status
           </p>
-          <p className="mt-0.5 font-bold text-[#111827]">{paymentDisplay.modeLabel}</p>
-          {paymentDisplay.upiVpa && (
-            <p className="mt-0.5 font-mono text-[9px] text-[#4B5563]">
-              VPA: {paymentDisplay.upiVpa}
-            </p>
-          )}
-        </div>
-        <div className="border-r border-[#D1D5DB] px-2.5 py-2">
-          <p className="text-[9px] font-semibold uppercase tracking-wider text-[#6B7280]">
-            Payment Status Summary
+          <p className="mt-0.5 font-bold text-[#111827]">
+            {formatStatusLabel(order.orderType)} · {formatStatusLabel(order.fulfillmentStatus)}
           </p>
-          <p className="mt-0.5 font-bold text-[#111827]">{paymentDisplay.fullStatusText}</p>
-        </div>
-        <div className="border-r border-[#D1D5DB] px-2.5 py-2">
-          <p className="text-[9px] font-semibold uppercase tracking-wider text-[#6B7280]">
-            Transaction &amp; UPI Ref ID
-          </p>
-          <p className="mt-0.5 break-words font-mono font-semibold text-[#111827]">
-            {paymentDisplay.transactionId
-              ? `TXN: ${paymentDisplay.transactionId}`
-              : order.paymentMethod === 'cod'
-                ? order.paymentStatus === 'paid'
-                  ? 'Settled via COD'
-                  : 'Collect Cash / UPI on Delivery'
-                : 'Awaiting Settlement ID'}
-          </p>
-          {paymentDisplay.upiReferenceNumber && (
-            <p className="mt-0.5 break-all font-mono text-[9px] font-semibold text-[#111827]">
-              UPI Ref (RRN): {paymentDisplay.upiReferenceNumber}
-            </p>
-          )}
-          {paymentDisplay.gatewayOrderId &&
-            paymentDisplay.gatewayOrderId !== paymentDisplay.transactionId && (
-              <p className="mt-0.5 break-all font-mono text-[9px] text-[#4B5563]">
-                GW Order: {paymentDisplay.gatewayOrderId}
-              </p>
-            )}
         </div>
         <div className="px-2.5 py-2">
           <p className="text-[9px] font-semibold uppercase tracking-wider text-[#6B7280]">
