@@ -153,16 +153,6 @@ export function AnimatedHeroExhibition({
 
   return (
     <section className="relative w-full overflow-hidden bg-[#122E26]">
-      {/* Subtle filmstrip perforated rule across top seam */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none relative z-20 h-[3px] w-full opacity-50"
-        style={{
-          backgroundImage:
-            'repeating-linear-gradient(90deg, rgba(247,242,231,0.55) 0 6px, transparent 6px 12px)',
-        }}
-      />
-
       {/* Full-Bleed Auto-Cycling Artwork Canvas with Smooth Crossfade & Ken Burns Motion */}
       <div
         ref={heroParallaxRef}
