@@ -947,18 +947,25 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.getByRole('link', { name: /Forgot password\?/i }).click();
     await page.waitForURL(/\/forgot-password/);
 
+    // Verify all 3 rows (Email, OTP, Password) are editable together in one step
+    await expect(page.locator('#forgot-email')).toBeVisible();
+    await expect(page.locator('#recovery-otp')).toBeVisible();
+    await expect(page.locator('#forgot-new-password')).toBeVisible();
+    await expect(page.locator('#forgot-confirm-password')).toBeVisible();
+    await assertNoOverflow(page);
+
     const forgotPromise = page.waitForResponse(
       (res) => res.url().includes('/api/v1/auth/forgot-password') && res.request().method() === 'POST'
     );
     await page.locator('#forgot-email').fill(resetEmail);
-    await page.getByRole('button', { name: /Send Reset Code & Link/i }).click();
+    await page.getByRole('button', { name: /^Send OTP$/i }).click();
     const forgotRes = await forgotPromise;
     expect(forgotRes.ok()).toBe(true);
     const forgotBody = (await forgotRes.json()) as { data?: { devOtpPreview?: string } };
     const otp = forgotBody.data?.devOtpPreview;
     expect(otp).toMatch(/^\d{6}$/);
 
-    await expect(page.getByRole('heading', { name: /Enter Recovery Code/i })).toBeVisible();
+    await expect(page.getByText(/6-digit OTP sent to/i)).toBeVisible();
     await page.locator('#recovery-otp').fill(otp!);
     await page.locator('#forgot-new-password').fill('ResetPass!2026');
     await page.locator('#forgot-confirm-password').fill('ResetPass!2026');

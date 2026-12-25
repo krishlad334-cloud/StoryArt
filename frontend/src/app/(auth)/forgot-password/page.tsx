@@ -27,13 +27,14 @@ function ForgotPasswordFlow() {
   const signInHref = fromAdmin ? '/admin/login' : '/login';
 
   const [email, setEmail] = useState('');
-  const [step, setStep] = useState<'request' | 'verify'>('request');
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [cooldown, setCooldown] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [otpSentTo, setOtpSentTo] = useState('');
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [submittingReset, setSubmittingReset] = useState(false);
   const [error, setError] = useState('');
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
@@ -46,60 +47,67 @@ function ForgotPasswordFlow() {
   }, [cooldown]);
 
   const sendRecoveryRequest = async () => {
-    setLoading(true);
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError('Please enter a valid registered email address first.');
+      return;
+    }
+
+    setSendingOtp(true);
     setError('');
     try {
       await apiFetch('/auth/forgot-password', {
         method: 'POST',
-        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+        body: JSON.stringify({ email: cleanEmail }),
       });
-      setStep('verify');
+      setOtpSentTo(cleanEmail);
       setCooldown(30);
       pushToast({
-        title: 'Recovery email sent',
-        description: `Check ${email.trim().toLowerCase()} for your 6-digit code or reset link.`,
+        title: 'Recovery OTP sent',
+        description: `Check ${cleanEmail} for your 6-digit verification code or reset link.`,
         variant: 'success',
       });
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to send password reset code right now.'
+        err instanceof Error ? err.message : 'Unable to send password reset code right now.'
       );
     } finally {
-      setLoading(false);
+      setSendingOtp(false);
     }
-  };
-
-  const handleRequestSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) return;
-    await sendRecoveryRequest();
   };
 
   const handleResetSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const cleanOtp = otp.replace(/\D/g, '').slice(0, 6);
-    if (cleanOtp.length !== 6) {
-      setError('Please enter the 6-digit recovery code sent to your email.');
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError('Please enter a valid registered email address.');
       return;
     }
+
+    const cleanOtp = otp.replace(/\D/g, '').slice(0, 6);
+    if (cleanOtp.length !== 6) {
+      setError('Please enter the 6-digit OTP sent to your email.');
+      return;
+    }
+
     if (newPassword.length < 8) {
       setError('Password must be at least 8 characters long.');
       return;
     }
+
     if (newPassword !== confirmPassword) {
       setError('New password and confirm password do not match.');
       return;
     }
 
-    setLoading(true);
+    setSubmittingReset(true);
     try {
       await apiFetch('/auth/reset-password', {
         method: 'POST',
         body: JSON.stringify({
-          email: email.trim().toLowerCase(),
+          email: cleanEmail,
           otp: cleanOtp,
           password: newPassword,
           confirmPassword,
@@ -112,35 +120,40 @@ function ForgotPasswordFlow() {
       });
       router.replace(`${signInHref}?reset=1`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to verify code and update password.');
+      setError(err instanceof Error ? err.message : 'Unable to verify OTP and update password.');
     } finally {
-      setLoading(false);
+      setSubmittingReset(false);
     }
   };
 
+  const emailMatchesSent = Boolean(otpSentTo && otpSentTo === email.trim().toLowerCase());
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-ivory px-3.5 py-8 sm:px-4 sm:py-12">
-      <div className="w-full max-w-md rounded-[4px] border border-border bg-white p-5 shadow-elevated sm:p-9">
+      <div className="w-full max-w-lg rounded-[4px] border border-border bg-white p-5 shadow-elevated sm:p-9">
         <div className="text-center">
           <Link href="/" className="inline-block">
             <StoryArtLogo />
           </Link>
-          <h1 className="mt-5 font-serif text-3xl font-medium text-brown">
-            {step === 'request' ? 'Reset Password' : 'Enter Recovery Code'}
-          </h1>
+          <h1 className="mt-5 font-serif text-3xl font-medium text-brown">Reset Password</h1>
           <p className="mt-1.5 text-xs text-brown-muted sm:text-sm">
-            {step === 'request'
-              ? 'Enter your registered email address to receive a 6-digit verification code and reset link.'
-              : `We sent a 6-digit verification code and reset link to ${email.trim().toLowerCase()}.`}
+            Enter your email to get an OTP, verify your code, and set a new password in one step.
           </p>
         </div>
 
-        {step === 'request' ? (
-          <form onSubmit={handleRequestSubmit} className="mt-6 space-y-4">
-            <div>
-              <label htmlFor="forgot-email" className="mb-1 block text-xs font-medium text-brown">
-                Registered Email Address *
-              </label>
+        <form onSubmit={handleResetSubmit} className="mt-6 space-y-4">
+          {/* Row 1: Email + Send OTP */}
+          <div className="rounded-[3px] border border-border bg-[#FBF9F4] p-3.5 sm:p-4">
+            <label
+              htmlFor="forgot-email"
+              className="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-brown"
+            >
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brown text-[11px] font-bold text-white">
+                1
+              </span>
+              Registered Email *
+            </label>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <Input
                 id="forgot-email"
                 type="email"
@@ -149,71 +162,89 @@ function ForgotPasswordFlow() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
+                className="min-w-0 bg-white sm:flex-1"
               />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={sendingOtp || cooldown > 0 || !email.trim()}
+                onClick={() => void sendRecoveryRequest()}
+                className="h-11 w-full shrink-0 border-brown/40 bg-white px-4 text-xs font-semibold sm:w-auto"
+              >
+                {sendingOtp ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : emailMatchesSent ? (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                ) : (
+                  <Mail className="h-3.5 w-3.5" />
+                )}
+                {sendingOtp
+                  ? 'Sending...'
+                  : cooldown > 0
+                    ? `Resend (${cooldown}s)`
+                    : emailMatchesSent
+                      ? 'Resend OTP'
+                      : 'Send OTP'}
+              </Button>
             </div>
-
-            {error && (
-              <p className="rounded-[3px] bg-[#F8E4E4] px-3 py-2 text-xs text-[#8E3535]">
-                {error}
+            {emailMatchesSent && (
+              <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-terracotta">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <span>6-digit OTP sent to {otpSentTo} (valid for 15 minutes).</span>
               </p>
             )}
+          </div>
 
-            <Button type="submit" disabled={loading} size="lg" className="w-full">
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
-              {loading ? 'Sending Verification Code...' : 'Send Reset Code & Link'}
-            </Button>
-
-            <Link
-              href={signInHref}
-              className="flex items-center justify-center gap-1.5 text-xs font-medium text-brown-muted hover:text-brown"
+          {/* Row 2: 6-Digit Email OTP */}
+          <div className="rounded-[3px] border border-border bg-[#FBF9F4] p-3.5 sm:p-4">
+            <label
+              htmlFor="recovery-otp"
+              className="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-brown"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              {fromAdmin ? 'Return to Admin Sign In' : 'Return to Sign In'}
-            </Link>
-          </form>
-        ) : (
-          <form onSubmit={handleResetSubmit} className="mt-6 space-y-4">
-            <div className="flex items-center justify-between rounded-[3px] border border-sage/50 bg-sage/15 px-3.5 py-2.5 text-xs text-brown">
-              <div className="flex items-center gap-2 min-w-0">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-terracotta" />
-                <span className="truncate">Check your email inbox (or spam)</span>
-              </div>
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brown text-[11px] font-bold text-white">
+                2
+              </span>
+              Email OTP Code *
+            </label>
+            <Input
+              id="recovery-otp"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+              maxLength={6}
+              value={otp}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              placeholder="Enter 6-digit OTP"
+              className="bg-white font-mono text-base font-semibold tracking-[0.3em]"
+            />
+          </div>
+
+          {/* Row 3: New Password + Confirm Password */}
+          <div className="rounded-[3px] border border-border bg-[#FBF9F4] p-3.5 sm:p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-brown">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brown text-[11px] font-bold text-white">
+                  3
+                </span>
+                Set New Password *
+              </span>
               <button
                 type="button"
-                onClick={() => {
-                  setError('');
-                  setOtp('');
-                  setStep('request');
-                }}
-                className="shrink-0 font-semibold text-terracotta underline"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-brown-muted hover:text-brown"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
-                Change
+                {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                <span>{showPassword ? 'Hide' : 'Show'}</span>
               </button>
             </div>
 
-            <div>
-              <label htmlFor="recovery-otp" className="mb-1 block text-xs font-medium text-brown">
-                6-Digit Recovery Code *
-              </label>
-              <Input
-                id="recovery-otp"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                required
-                maxLength={6}
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="123456"
-                className="font-mono text-base font-semibold tracking-[0.3em]"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="forgot-new-password" className="mb-1 block text-xs font-medium text-brown">
-                New Password (min 8 characters) *
-              </label>
-              <div className="relative">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="forgot-new-password" className="mb-1 block text-xs font-medium text-brown">
+                  New Password *
+                </label>
                 <Input
                   id="forgot-new-password"
                   type={showPassword ? 'text' : 'password'}
@@ -222,85 +253,72 @@ function ForgotPasswordFlow() {
                   autoComplete="new-password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="pr-10"
+                  placeholder="Min 8 characters"
+                  className="bg-white"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-brown-muted hover:text-brown"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="forgot-confirm-password"
+                  className="mb-1 block text-xs font-medium text-brown"
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+                  Confirm Password *
+                </label>
+                <Input
+                  id="forgot-confirm-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Repeat password"
+                  className="bg-white"
+                />
               </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="forgot-confirm-password"
-                className="mb-1 block text-xs font-medium text-brown"
+            <div className="mt-2 flex flex-wrap gap-3 text-[11px]">
+              <span
+                className={newPassword.length >= 8 ? 'font-medium text-terracotta' : 'text-brown-muted'}
               >
-                Confirm New Password *
-              </label>
-              <Input
-                id="forgot-confirm-password"
-                type={showPassword ? 'text' : 'password'}
-                required
-                minLength={8}
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Repeat new password"
-              />
-              <div className="mt-1.5 flex flex-wrap gap-3 text-[11px]">
-                <span className={newPassword.length >= 8 ? 'font-medium text-terracotta' : 'text-brown-muted'}>
-                  ✓ At least 8 characters
-                </span>
-                <span
-                  className={
-                    confirmPassword && newPassword === confirmPassword
-                      ? 'font-medium text-terracotta'
-                      : 'text-brown-muted'
-                  }
-                >
-                  ✓ Passwords match
-                </span>
-              </div>
+                ✓ At least 8 characters
+              </span>
+              <span
+                className={
+                  confirmPassword && newPassword === confirmPassword
+                    ? 'font-medium text-terracotta'
+                    : 'text-brown-muted'
+                }
+              >
+                ✓ Passwords match
+              </span>
             </div>
+          </div>
 
-            {error && (
-              <p className="rounded-[3px] bg-[#F8E4E4] px-3 py-2 text-xs text-[#8E3535]">
-                {error}
-              </p>
+          {error && (
+            <p className="rounded-[3px] bg-[#F8E4E4] px-3 py-2 text-xs text-[#8E3535]">{error}</p>
+          )}
+
+          <Button type="submit" disabled={submittingReset || sendingOtp} size="lg" className="w-full">
+            {submittingReset ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <LockKeyhole className="h-4 w-4" />
             )}
+            {submittingReset ? 'Updating Password...' : 'Reset Password'}
+            <ArrowRight className="h-4 w-4" />
+          </Button>
 
-            <Button type="submit" disabled={loading} size="lg" className="w-full">
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <LockKeyhole className="h-4 w-4" />
-              )}
-              {loading ? 'Updating Password...' : 'Reset Password'}
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-              <Link href={signInHref} className="text-brown-muted underline hover:text-brown">
-                {fromAdmin ? 'Back to Admin Sign In' : 'Back to Sign In'}
-              </Link>
-              <button
-                type="button"
-                disabled={loading || cooldown > 0}
-                onClick={() => void sendRecoveryRequest()}
-                className="inline-flex items-center gap-1 font-semibold text-brown disabled:text-brown-soft"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend Code'}
-              </button>
-            </div>
-          </form>
-        )}
+          <Link
+            href={signInHref}
+            className="flex items-center justify-center gap-1.5 pt-1 text-xs font-medium text-brown-muted hover:text-brown"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            {fromAdmin ? 'Return to Admin Sign In' : 'Return to Sign In'}
+          </Link>
+        </form>
       </div>
     </div>
   );
