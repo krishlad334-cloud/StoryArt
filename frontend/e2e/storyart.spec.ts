@@ -510,11 +510,21 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
       expect(toastBox.x + toastBox.width).toBeLessThanOrEqual(viewport.width + 1);
     }
     await expect(page.getByText(/Total Revenue/i)).toBeVisible();
+    await expect(page.getByText(/Media: MongoDB Atlas/i)).toHaveCount(0);
+    await expect(page.getByText(/Shiprocket:/i)).toHaveCount(0);
+    await expect(page.getByText(/Email OTP:/i)).toHaveCount(0);
+    await expect(page.getByText(/SMS OTP:/i)).toHaveCount(0);
+    await expect(page.getByText(/^Razorpay:/i)).toHaveCount(0);
 
     // Verify full browser refresh preserves authenticated admin session
     await page.reload({ waitUntil: 'networkidle' });
     await expect(page).toHaveURL(/\/admin\/dashboard/);
     await expect(page.getByText(/Total Revenue/i)).toBeVisible();
+    await expect(page.getByText(/Media: MongoDB Atlas/i)).toHaveCount(0);
+    await expect(page.getByText(/Shiprocket:/i)).toHaveCount(0);
+    await expect(page.getByText(/Email OTP:/i)).toHaveCount(0);
+    await expect(page.getByText(/SMS OTP:/i)).toHaveCount(0);
+    await expect(page.getByText(/^Razorpay:/i)).toHaveCount(0);
     await assertNoOverflow(page);
 
     // Verify newly seeded multi-image canvas artwork renders and switches thumbnails
@@ -610,6 +620,11 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.waitForURL(/\/admin\/dashboard/);
 
     await expect(page.getByText(/Total Revenue/i)).toBeVisible();
+    await expect(page.getByText(/Media: MongoDB Atlas/i)).toHaveCount(0);
+    await expect(page.getByText(/Shiprocket:/i)).toHaveCount(0);
+    await expect(page.getByText(/Email OTP:/i)).toHaveCount(0);
+    await expect(page.getByText(/SMS OTP:/i)).toHaveCount(0);
+    await expect(page.getByText(/^Razorpay:/i)).toHaveCount(0);
     const viewportWidth = page.viewportSize()?.width ?? 1440;
     if (viewportWidth < 1024) {
       const mobileAdminNav = page.getByRole('navigation', { name: 'Mobile admin app navigation' });

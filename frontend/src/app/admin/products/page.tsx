@@ -839,7 +839,7 @@ export default function AdminProductsPage() {
                     </h3>
                     <p className="text-[11px] text-brown-muted">
                       Add primary &amp; angle gallery photos, upload files (compressed WebP/JPG up
-                      to 5 MB stored on MongoDB Atlas), or select from the Studio Canvas Library.
+                      to 5 MB), or select from the Studio Canvas Library.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">

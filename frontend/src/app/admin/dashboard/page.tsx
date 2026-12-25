@@ -14,7 +14,6 @@ import { GalleryDatePicker } from '@/components/ui/GalleryDatePicker';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import {
-  formatBytes,
   formatINR,
   formatNumber,
   formatStatusLabel,
@@ -165,41 +164,6 @@ export default function AdminDashboardPage() {
               />
             </div>
           )}
-        </div>
-
-        <div className="flex flex-wrap gap-1.5 text-[10.5px] sm:gap-2 sm:text-[11px]">
-          <Badge variant={data.integrations.razorpayConfigured ? 'sage' : 'champagne'}>
-            Razorpay:{' '}
-            {data.integrations.razorpayConfigured
-              ? data.integrations.razorpayMode === 'live'
-                ? 'Live Active'
-                : 'Test Mode Active'
-              : 'Pending Config'}
-          </Badge>
-          <Badge
-            variant={
-              (data.metrics.mediaStorageUsedBytes || 0) > 350 * 1024 * 1024 &&
-              !data.integrations.gcsConfigured &&
-              !data.integrations.cloudinaryConfigured
-                ? 'terracotta'
-                : 'sage'
-            }
-          >
-            {data.integrations.gcsConfigured
-              ? 'Media: Google Bucket'
-              : data.integrations.cloudinaryConfigured
-                ? 'Media: Cloudinary'
-                : `Media: MongoDB Atlas (${formatBytes(data.metrics.mediaStorageUsedBytes || 0)})`}
-          </Badge>
-          <Badge variant={data.integrations.shiprocketConfigured ? 'sage' : 'champagne'}>
-            Shiprocket: {data.integrations.shiprocketConfigured ? 'Configured' : 'Manual Mode'}
-          </Badge>
-          <Badge variant={data.integrations.emailConfigured ? 'sage' : 'champagne'}>
-            Email OTP: {data.integrations.emailConfigured ? 'Ready' : 'Pending Config'}
-          </Badge>
-          <Badge variant={data.integrations.smsConfigured ? 'sage' : 'champagne'}>
-            SMS OTP: {data.integrations.smsConfigured ? 'Ready' : 'Optional / Pending'}
-          </Badge>
         </div>
       </div>
 
