@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, Info, X, AlertCircle } from 'lucide-react';
-import { RouteProgressBar } from '@/components/layout/RouteProgressBar';
 import { getSocketBaseUrl, getStoredAccessToken } from '@/lib/api';
 import { detectDevicePerformanceTier } from '@/lib/devicePerformance';
 import { useStoryArtStore } from '@/store/useStore';
@@ -123,7 +122,6 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <MotionConfig reducedMotion="user">
-        <RouteProgressBar />
         {children}
 
       {/* Toast Notifications Viewport — anchored at upper side across all viewports */}

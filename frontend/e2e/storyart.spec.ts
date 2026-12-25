@@ -737,6 +737,16 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+
+    // Navigating via navbar never renders the floating reload-logo badge over the header
+    await expect(page.locator('[aria-label="Loading view"]')).toHaveCount(0);
+    const navShopLink =
+      viewportWidth >= 1024
+        ? header.getByRole('link', { name: 'Shop', exact: true })
+        : page.getByRole('navigation', { name: 'Mobile app navigation' }).getByRole('link', { name: 'Shop' });
+    await navShopLink.click();
+    await expect(page.locator('[aria-label="Loading view"]')).toHaveCount(0);
+    await page.waitForURL(/\/shop/);
   });
 
   test('Fresh on canvas section displays canvas paintings, interactive tabs, and panoramic showcase', async ({
