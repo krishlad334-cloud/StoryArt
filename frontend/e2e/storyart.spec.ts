@@ -664,7 +664,26 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await assertNoOverflow(page);
 
     await page.goto('/admin/payments');
-    await expect(page.getByText(/Security Policy:/i)).toBeVisible();
+    await expect(page.getByText(/Razorpay Gateway Status:/i)).toHaveCount(0);
+    await expect(page.getByText(/TEST MODE/i)).toHaveCount(0);
+    const paymentsHeader = page.locator('table thead tr').first();
+    if (await paymentsHeader.isVisible()) {
+      const colTexts = await paymentsHeader.locator('th').allInnerTexts();
+      expect(colTexts).toEqual([
+        'Order',
+        'Customer',
+        'Gateway / Method',
+        'Transaction ID',
+        'Amount',
+        'Status',
+        'Date',
+      ]);
+      await expect(page.locator('table tbody td', { hasText: /^Guest$/i })).toHaveCount(0);
+    }
+    const paymentThumb = page.locator('img:visible').first();
+    if (await paymentThumb.count()) {
+      await assertVisibleImagesLoaded(page);
+    }
     await assertNoOverflow(page);
 
     await page.goto('/admin/shipping');

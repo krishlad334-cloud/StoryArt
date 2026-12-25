@@ -1,9 +1,17 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge } from '@/components/ui/primitives';
-import { apiFetch, getApiBaseUrl } from '@/lib/api';
-import { formatDate, formatINR } from '@/lib/utils';
+import { apiFetch } from '@/lib/api';
+import { formatDate, formatINR, getCanvasArtworkImageUrl } from '@/lib/utils';
+
+interface PaymentOrderItem {
+  title: string;
+  slug?: string;
+  sku?: string;
+  image?: string;
+}
 
 interface PaymentRow {
   _id: string;
@@ -14,17 +22,15 @@ interface PaymentRow {
   gatewayPaymentId?: string;
   status: string;
   createdAt: string;
-  order?: { orderNumber: string };
-  user?: { name: string; email: string } | null;
+  order?: {
+    orderNumber: string;
+    items?: PaymentOrderItem[];
+  } | null;
+  user?: { name?: string; email?: string } | null;
 }
 
 export default function AdminPaymentsPage() {
   const [payments, setPayments] = useState<PaymentRow[]>([]);
-  const [gatewayInfo, setGatewayInfo] = useState<{
-    razorpayConfigured?: boolean;
-    razorpayMode?: string;
-    razorpayWebhookConfigured?: boolean;
-  }>({});
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -33,22 +39,18 @@ export default function AdminPaymentsPage() {
       .catch((err) =>
         setError(err instanceof Error ? err.message : 'Could not load payment records')
       );
-    apiFetch<{
-      integrations?: {
-        razorpayConfigured?: boolean;
-        razorpayMode?: string;
-        razorpayWebhookConfigured?: boolean;
-      };
-    }>('/settings', { cache: 'no-store' })
-      .then((res) => {
-        if (res.data?.integrations) {
-          setGatewayInfo(res.data.integrations);
-        }
-      })
-      .catch(() => undefined);
   }, []);
 
-  const webhookUrl = `${getApiBaseUrl()}/payments/webhook`;
+  // Exclude any guest / unlinked customer payment entries
+  const registeredCustomerPayments = useMemo(
+    () =>
+      payments.filter((p) => {
+        const email = p.user?.email?.trim();
+        const name = p.user?.name?.trim();
+        return Boolean(p.user && (email || name));
+      }),
+    [payments]
+  );
 
   return (
     <div className="space-y-4">
@@ -57,61 +59,69 @@ export default function AdminPaymentsPage() {
           {error}
         </div>
       )}
-      <div className="space-y-2 rounded-[4px] border border-border bg-white p-4 text-xs text-brown-muted shadow-card">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-semibold text-brown">
-            Razorpay Gateway Status:{' '}
-            {gatewayInfo.razorpayConfigured
-              ? gatewayInfo.razorpayMode === 'live'
-                ? 'Live Payments Active'
-                : 'Free Test Mode Active (rzp_test_)'
-              : 'Pending Keys in backend/.env & Render'}
-          </span>
-          <Badge variant={gatewayInfo.razorpayConfigured ? 'sage' : 'champagne'}>
-            {gatewayInfo.razorpayConfigured
-              ? gatewayInfo.razorpayMode === 'live'
-                ? 'Live Mode'
-                : 'Test Mode'
-              : 'Setup Needed'}
-          </Badge>
-        </div>
-        <p>
-          Security Policy: Online Razorpay payments are settled strictly upon server cryptographic
-          signature or verified webhook confirmation. Manual confirmation of unverified online
-          payments is disabled.
-        </p>
-        <p className="break-all font-mono text-[11px] text-brown">
-          Webhook Endpoint: {webhookUrl} · Events: payment.captured, order.paid, payment.failed
-        </p>
-      </div>
 
       {/* Mobile Payment Cards */}
       <div className="space-y-3 md:hidden">
-        {payments.map((p) => (
-          <div key={p._id} className="rounded-[4px] border border-border bg-white p-4 shadow-card space-y-2 text-xs">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="font-semibold text-brown">{p.order?.orderNumber || 'Order'}</p>
-                <p className="truncate text-[11px] text-brown-muted">{p.user?.email || 'Guest'}</p>
+        {registeredCustomerPayments.map((p) => {
+          const items = p.order?.items || [];
+          const previewItems = items.slice(0, 2);
+          const extraCount = Math.max(0, items.length - previewItems.length);
+          return (
+            <div
+              key={p._id}
+              className="space-y-2 rounded-[4px] border border-border bg-white p-4 text-xs shadow-card"
+            >
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {previewItems.length > 0 && (
+                    <div className="flex shrink-0 items-center gap-1">
+                      {previewItems.map((item, idx) => (
+                        <SafeImage
+                          key={`${item.sku || idx}-${idx}`}
+                          src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
+                          fallbackSeed={item.slug || item.title}
+                          alt={item.title}
+                          title={item.title}
+                          className="h-10 w-10 rounded-[3px] border border-[#E3D9C7] bg-[#FBF9F4] p-0.5 object-cover"
+                        />
+                      ))}
+                      {extraCount > 0 && (
+                        <span className="inline-flex h-6 min-w-[22px] items-center justify-center rounded-[2px] border border-border bg-ivory px-1 text-[10px] font-semibold text-brown">
+                          +{extraCount}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="font-semibold text-brown">{p.order?.orderNumber || 'Order'}</p>
+                    <p className="truncate text-[11px] text-brown-muted">
+                      {p.user?.email || p.user?.name}
+                    </p>
+                  </div>
+                </div>
+                <Badge
+                  variant={
+                    p.status === 'captured' ? 'sage' : p.status === 'failed' ? 'danger' : 'champagne'
+                  }
+                >
+                  {p.status}
+                </Badge>
               </div>
-              <Badge variant={p.status === 'captured' ? 'sage' : p.status === 'failed' ? 'danger' : 'champagne'}>
-                {p.status}
-              </Badge>
+              <div className="flex items-center justify-between border-t border-border/60 pt-2">
+                <span className="uppercase text-brown-muted">
+                  {p.gateway} ({p.paymentMethod})
+                </span>
+                <span className="font-semibold tabular-nums text-brown">{formatINR(p.amount)}</span>
+              </div>
+              <p className="break-all font-mono text-[11px] text-brown-muted">
+                TXN: {p.gatewayPaymentId || p.gatewayOrderId || '—'} · {formatDate(p.createdAt)}
+              </p>
             </div>
-            <div className="flex items-center justify-between border-t border-border/60 pt-2">
-              <span className="uppercase text-brown-muted">
-                {p.gateway} ({p.paymentMethod})
-              </span>
-              <span className="font-semibold tabular-nums text-brown">{formatINR(p.amount)}</span>
-            </div>
-            <p className="break-all font-mono text-[11px] text-brown-muted">
-              TXN: {p.gatewayPaymentId || p.gatewayOrderId || '—'} · {formatDate(p.createdAt)}
-            </p>
-          </div>
-        ))}
-        {payments.length === 0 && (
+          );
+        })}
+        {registeredCustomerPayments.length === 0 && (
           <div className="rounded-[4px] border border-border bg-white p-6 text-center text-xs text-brown-muted">
-            No payment records recorded yet.
+            No registered customer payment records yet.
           </div>
         )}
       </div>
@@ -130,29 +140,66 @@ export default function AdminPaymentsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-border/70">
-            {payments.map((p) => (
-              <tr key={p._id}>
-                <td className="px-4 py-3 font-semibold text-brown">
-                  {p.order?.orderNumber || 'Order'}
+            {registeredCustomerPayments.map((p) => {
+              const items = p.order?.items || [];
+              const previewItems = items.slice(0, 2);
+              const extraCount = Math.max(0, items.length - previewItems.length);
+              return (
+                <tr key={p._id} className="hover:bg-ivory/40">
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2.5">
+                      {previewItems.length > 0 && (
+                        <div className="flex shrink-0 items-center gap-1">
+                          {previewItems.map((item, idx) => (
+                            <SafeImage
+                              key={`${item.sku || idx}-${idx}`}
+                              src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
+                              fallbackSeed={item.slug || item.title}
+                              alt={item.title}
+                              title={item.title}
+                              className="h-10 w-10 rounded-[3px] border border-[#E3D9C7] bg-[#FBF9F4] p-0.5 object-cover"
+                            />
+                          ))}
+                          {extraCount > 0 && (
+                            <span className="inline-flex h-6 min-w-[22px] items-center justify-center rounded-[2px] border border-border bg-ivory px-1 text-[10px] font-semibold text-brown">
+                              +{extraCount}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <span className="whitespace-nowrap font-semibold text-brown">
+                        {p.order?.orderNumber || 'Order'}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-brown-muted">{p.user?.email || p.user?.name}</td>
+                  <td className="px-4 py-3 uppercase">
+                    {p.gateway} ({p.paymentMethod})
+                  </td>
+                  <td className="px-4 py-3 font-mono text-[11px]">
+                    {p.gatewayPaymentId || p.gatewayOrderId || '—'}
+                  </td>
+                  <td className="px-4 py-3 font-semibold tabular-nums">{formatINR(p.amount)}</td>
+                  <td className="px-4 py-3">
+                    <Badge
+                      variant={
+                        p.status === 'captured' ? 'sage' : p.status === 'failed' ? 'danger' : 'champagne'
+                      }
+                    >
+                      {p.status}
+                    </Badge>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">{formatDate(p.createdAt)}</td>
+                </tr>
+              );
+            })}
+            {registeredCustomerPayments.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-brown-muted">
+                  No registered customer payment records yet.
                 </td>
-                <td className="px-4 py-3 text-brown-muted">
-                  {p.user?.email || 'Guest'}
-                </td>
-                <td className="px-4 py-3 uppercase">
-                  {p.gateway} ({p.paymentMethod})
-                </td>
-                <td className="px-4 py-3 font-mono text-[11px]">
-                  {p.gatewayPaymentId || p.gatewayOrderId || '—'}
-                </td>
-                <td className="px-4 py-3 font-semibold tabular-nums">{formatINR(p.amount)}</td>
-                <td className="px-4 py-3">
-                  <Badge variant={p.status === 'captured' ? 'sage' : p.status === 'failed' ? 'danger' : 'champagne'}>
-                    {p.status}
-                  </Badge>
-                </td>
-                <td className="px-4 py-3">{formatDate(p.createdAt)}</td>
               </tr>
-            ))}
+            )}
           </tbody>
         </table>
       </div>

@@ -2095,4 +2095,135 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     await Payment.deleteMany({ order: imgTestOrder._id });
     await Order.deleteOne({ _id: imgTestOrder._id });
   });
+
+  it('Excludes guest payments and hydrates product images on Admin Payments list', async () => {
+    const { Order } = await import('../src/models/Order');
+    const { Payment } = await import('../src/models/Payment');
+    const { Product } = await import('../src/models/Product');
+    const { User } = await import('../src/models/User');
+
+    const adminLoginRes = await request(app).post('/api/v1/auth/login').send({
+      loginId: 'admin@storyart.gallery',
+      password: 'StoryArtAdmin!2026',
+    });
+    expect(adminLoginRes.status).toBe(200);
+    const adminToken = adminLoginRes.body.data.accessToken as string;
+
+    const collector = await User.findOne({ email: 'collector@storyart.gallery' }).lean();
+    const product = await Product.findOne({ 'images.0': { $exists: true } }).lean();
+    expect(collector).toBeTruthy();
+    expect(product).toBeTruthy();
+
+    const regOrder = await Order.create({
+      orderNumber: `SA-PAYREG-${Date.now().toString().slice(-5)}`,
+      orderType: 'physical',
+      user: collector!._id,
+      items: [
+        {
+          product: product!._id,
+          title: product!.title,
+          sku: product!.variants[0]?.sku || 'SA-PAY-01',
+          productType: 'physical',
+          quantity: 1,
+          unitPrice: 4200,
+          effectiveUnitPrice: 4200,
+          lineTotal: 4200,
+          weightGrams: 1100,
+        },
+      ],
+      pricing: {
+        subtotal: 4200,
+        discountTotal: 0,
+        shippingFee: 0,
+        taxRatePercent: 12,
+        taxTotal: 504,
+        grandTotal: 4704,
+        currency: 'INR',
+      },
+      shippingMethod: 'standard',
+      paymentMethod: 'razorpay',
+      paymentStatus: 'paid',
+      fulfillmentStatus: 'processing',
+    });
+
+    const guestOrder = await Order.create({
+      orderNumber: `SA-PAYGST-${Date.now().toString().slice(-5)}`,
+      orderType: 'physical',
+      guestEmail: 'guest.hide@example.com',
+      items: [
+        {
+          product: product!._id,
+          title: product!.title,
+          sku: product!.variants[0]?.sku || 'SA-PAY-02',
+          productType: 'physical',
+          quantity: 1,
+          unitPrice: 4200,
+          effectiveUnitPrice: 4200,
+          lineTotal: 4200,
+          weightGrams: 1100,
+        },
+      ],
+      pricing: {
+        subtotal: 4200,
+        discountTotal: 0,
+        shippingFee: 0,
+        taxRatePercent: 12,
+        taxTotal: 504,
+        grandTotal: 4704,
+        currency: 'INR',
+      },
+      shippingMethod: 'standard',
+      paymentMethod: 'razorpay',
+      paymentStatus: 'pending',
+      fulfillmentStatus: 'order_placed',
+    });
+
+    const regPayment = await Payment.create({
+      order: regOrder._id,
+      user: collector!._id,
+      amount: 4704,
+      currency: 'INR',
+      paymentMethod: 'upi',
+      gateway: 'razorpay',
+      gatewayOrderId: 'order_reg_vis',
+      gatewayPaymentId: 'pay_reg_vis',
+      idempotencyKey: `reg-pay-${regOrder.orderNumber}`,
+      status: 'captured',
+    });
+
+    const guestPayment = await Payment.create({
+      order: guestOrder._id,
+      user: null,
+      amount: 4704,
+      currency: 'INR',
+      paymentMethod: 'upi',
+      gateway: 'razorpay',
+      gatewayOrderId: 'order_guest_hide',
+      idempotencyKey: `guest-pay-${guestOrder.orderNumber}`,
+      status: 'failed',
+    });
+
+    const payRes = await request(app)
+      .get('/api/v1/admin/payments')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(payRes.status).toBe(200);
+
+    const rows = payRes.body.data as Array<{
+      _id: string;
+      user?: { email?: string } | null;
+      order?: { orderNumber?: string; items?: Array<{ image?: string; slug?: string }> } | null;
+    }>;
+
+    expect(rows.some((r) => String(r._id) === String(guestPayment._id))).toBe(false);
+    expect(rows.every((r) => Boolean(r.user?.email))).toBe(true);
+
+    const foundReg = rows.find((r) => String(r._id) === String(regPayment._id));
+    expect(foundReg).toBeTruthy();
+    expect(foundReg!.order?.orderNumber).toBe(regOrder.orderNumber);
+    expect(foundReg!.order?.items?.[0]?.image).toBe(product!.images[0].url);
+    expect(foundReg!.order?.items?.[0]?.slug).toBe(product!.slug);
+
+    await Payment.deleteMany({ _id: { $in: [regPayment._id, guestPayment._id] } });
+    await Order.deleteMany({ _id: { $in: [regOrder._id, guestOrder._id] } });
+  });
 });

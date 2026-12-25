@@ -248,7 +248,7 @@ router.post(
   })
 );
 
-// PAYMENTS
+// PAYMENTS (Registered Customer Payments Only; Guest Records Excluded)
 router.get(
   '/payments',
   requirePermission('payments:read'),
@@ -256,16 +256,50 @@ router.get(
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.min(50, Number(req.query.limit || 25));
 
-    const [payments, total] = await Promise.all([
-      Payment.find()
-        .populate('order', 'orderNumber fulfillmentStatus')
+    const filter = { user: { $ne: null } };
+
+    const [rawPayments, total] = await Promise.all([
+      Payment.find(filter)
+        .populate({
+          path: 'order',
+          select: 'orderNumber fulfillmentStatus items',
+          populate: {
+            path: 'items.product',
+            select: 'slug images',
+          },
+        })
         .populate('user', 'name email')
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
-      Payment.countDocuments(),
+      Payment.countDocuments(filter),
     ]);
+
+    const visiblePayments = rawPayments.filter((p) => {
+      const popUser = p.user as { name?: string; email?: string } | null | undefined;
+      return Boolean(popUser && (popUser.email || popUser.name));
+    });
+
+    const ordersToHydrate = visiblePayments
+      .map((p) => p.order)
+      .filter((o): o is NonNullable<typeof o> & Record<string, unknown> => Boolean(o && typeof o === 'object'));
+
+    const hydratedOrders = await hydrateOrderItemsWithValidImages(ordersToHydrate);
+    const hydratedById = new Map(
+      hydratedOrders.map((o) => [String((o as { _id?: unknown })._id), o])
+    );
+
+    const payments = visiblePayments.map((p) => {
+      const ordId =
+        p.order && typeof p.order === 'object' && '_id' in p.order
+          ? String((p.order as { _id: unknown })._id)
+          : null;
+      return {
+        ...p,
+        order: ordId ? hydratedById.get(ordId) || p.order : p.order,
+      };
+    });
 
     return sendSuccess(res, payments, 'Payments fetched', 200, {
       page,
