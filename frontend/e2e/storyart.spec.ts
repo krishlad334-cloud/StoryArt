@@ -85,6 +85,18 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await assertCanvasPhotoAssetsAreHealthy(page);
     await assertVisibleImagesLoaded(page);
 
+    const waButton = page.locator('a[aria-label="Message STORY ART Curator on WhatsApp"]');
+    await expect(waButton).toBeVisible();
+    await expect
+      .poll(async () => decodeURIComponent((await waButton.getAttribute('href')) || ''))
+      .toContain(
+        'Hello StoryArt, Art Made To Live With. I saw your collection on the website and want guidance on selecting a canvas artwork and wall blinders for my wall.'
+      );
+    const homeOrigin = new URL(page.url()).origin;
+    await expect
+      .poll(async () => decodeURIComponent((await waButton.getAttribute('href')) || ''))
+      .toContain(`Website: ${homeOrigin}/`);
+
     await page.goto('/landing');
     await expect(page.getByRole('heading', { name: /Canvas art for walls with a story/i })).toBeVisible();
     await assertNoOverflow(page);
