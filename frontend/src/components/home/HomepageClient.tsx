@@ -17,6 +17,7 @@ import {
   WhyChooseUsSection,
 } from '@/components/home/HomepageEditorialSections';
 import { ProductCard } from '@/components/shop/ProductCard';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Button, SectionHeading } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import {
@@ -537,8 +538,9 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                         idx === 0 ? 'aspect-[4/3] md:min-h-0 md:flex-1' : 'aspect-[4/3]'
                       }`}
                     >
-                      <img
-                        src={resolveImageUrl(col.image)}
+                      <SafeImage
+                        src={resolveImageUrl(col.image, col.title)}
+                        fallbackSeed={col.title}
                         alt={col.title}
                         loading="lazy"
                         decoding="async"
@@ -585,8 +587,9 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                     className="group w-[min(78vw,18rem)] min-w-0 snap-start shrink-0 overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card transition-transform hover:-translate-y-1 sm:w-[172px] lg:w-auto"
                   >
                     <div className="aspect-square w-full overflow-hidden bg-ivory">
-                      <img
+                      <SafeImage
                         src={getCanvasCategoryImageUrl(cat.slug, cat.image)}
+                        fallbackSeed={cat.slug || cat.name}
                         alt={getCanvasCategoryLabel(cat.slug, cat.name)}
                         loading="lazy"
                         decoding="async"
@@ -755,8 +758,9 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                       className="group relative flex flex-col overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card transition-shadow hover:shadow-elevated sm:flex-row"
                     >
                       <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-ivory sm:aspect-auto sm:w-[54%]">
-                        <img
+                        <SafeImage
                           src="/images/canvas-art/tuscan-triptych-canvas.jpg"
+                          fallbackSrc="/images/canvas-earth-horizon.jpg"
                           alt="Tuscan Sunlit Cypress Three-Panel Canvas Set"
                           loading="lazy"
                           decoding="async"
@@ -794,8 +798,9 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                       className="group relative flex flex-col overflow-hidden rounded-[2px] border border-border bg-[#FBF9F4] shadow-card transition-shadow hover:shadow-elevated sm:flex-row"
                     >
                       <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-ivory sm:aspect-auto sm:w-[54%]">
-                        <img
+                        <SafeImage
                           src="/images/canvas-art/seascape-bench-canvas.jpg"
+                          fallbackSrc="/images/canvas-earth-horizon.jpg"
                           alt="Coastal Horizon Panoramic Statement Canvas in Sunlit Room"
                           loading="lazy"
                           decoding="async"

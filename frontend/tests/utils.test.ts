@@ -177,6 +177,25 @@ describe('STORY ART Frontend Utilities', () => {
     }
   });
 
+  it('heals missing, legacy, relative, and old backend host upload URLs cleanly', async () => {
+    const { getFallbackCanvasImage } = await import('../src/lib/utils');
+    expect(resolveImageUrl(null, 'Majestic Mountain')).toBe(
+      getFallbackCanvasImage('Majestic Mountain')
+    );
+    expect(resolveImageUrl('undefined', 'Majestic Mountain')).toBe(
+      getFallbackCanvasImage('Majestic Mountain')
+    );
+    expect(resolveImageUrl('images\\canvas-art\\coastal-horizon-canvas.jpg')).toBe(
+      '/images/canvas-art/coastal-horizon-canvas.jpg'
+    );
+    expect(resolveImageUrl('uploads/story-art/gallery/art.jpg')).toBe(
+      'http://localhost:5000/uploads/story-art/gallery/art.jpg'
+    );
+    expect(
+      resolveImageUrl('https://storyart-backend.onrender.com/uploads/story-art/gallery/art.jpg')
+    ).toBe('http://localhost:5000/uploads/story-art/gallery/art.jpg');
+  });
+
   it('classifies 4GB/saveData vs 8GB+/12GB+ hardware tiers cleanly', async () => {
     const { detectDevicePerformanceTier } = await import('../src/lib/devicePerformance');
     const prevNav = globalThis.navigator;

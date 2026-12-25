@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Heart, ShoppingBag, Trash2 } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatINR, resolveImageUrl } from '@/lib/utils';
@@ -51,8 +52,9 @@ export default function AccountWishlistPage() {
               className="flex flex-col overflow-hidden rounded-[4px] border border-border bg-white shadow-card"
             >
               <Link href={`/product/${product.slug}`} className="aspect-square overflow-hidden bg-ivory">
-                <img
-                  src={resolveImageUrl(product.images[0]?.url)}
+                <SafeImage
+                  src={resolveImageUrl(product.images[0]?.url, product.slug || product.title)}
+                  fallbackSeed={product.slug || product.title}
                   alt={product.title}
                   className="h-full w-full object-cover"
                 />

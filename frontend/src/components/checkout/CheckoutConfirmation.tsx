@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, FileDown, MapPin, Printer } from 'lucide-react';
 import { BarcodeSvg } from '@/components/orders/BarcodeSvg';
 import { OrderTaxInvoice } from '@/components/orders/OrderTaxInvoice';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button } from '@/components/ui/primitives';
 import {
   buildOrderPaymentDisplay,
@@ -171,10 +172,11 @@ export function CheckoutConfirmation({ order, gatewayPendingConfig, paymentDetai
           <div className="mt-3 divide-y divide-border/70">
             {order.items.map((item, idx) => (
               <div key={idx} className="flex items-center gap-3 py-2.5 text-xs">
-                <img
+                <SafeImage
                   src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
+                  fallbackSeed={item.slug || item.title}
                   alt={item.title}
-                  className="h-12 w-10 shrink-0 rounded-[2px] border border-border object-cover"
+                  className="h-12 w-12 shrink-0 rounded-[2px] border border-border bg-[#FBF9F4] object-cover"
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-brown">{item.title}</p>

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Frame, ImagePlus, Layers, Check, ShoppingBag, Sparkles } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatINR, resolveImageUrl } from '@/lib/utils';
@@ -251,8 +252,9 @@ export default function CustomFrameBuilderPage() {
                   className={`h-full w-full transition-all duration-300 ${activeMat.paddingClass} ${activeMat.bgClass}`}
                 >
                   <div className="h-full w-full overflow-hidden border border-black/10 bg-white shadow-inner">
-                    <img
+                    <SafeImage
                       src={resolveImageUrl(uploadedImageUrl)}
+                      fallbackSrc="/images/canvas-earth-horizon.jpg"
                       alt="Custom Frame Artwork Preview"
                       className="h-full w-full bg-white object-contain"
                     />

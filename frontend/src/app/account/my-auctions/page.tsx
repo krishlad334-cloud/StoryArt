@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Award, Gavel } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatDateTime, formatINR, formatStatusLabel, resolveImageUrl } from '@/lib/utils';
@@ -55,10 +56,11 @@ export default function AccountMyAuctionsPage() {
               className="flex flex-wrap items-center justify-between gap-4 rounded-[4px] border border-terracotta bg-white p-5 shadow-card"
             >
               <div className="flex items-center gap-4">
-                <img
-                  src={resolveImageUrl(a.mainImage)}
+                <SafeImage
+                  src={resolveImageUrl(a.mainImage, a.slug || a.title)}
+                  fallbackSeed={a.slug || a.title}
                   alt={a.title}
-                  className="h-16 w-16 rounded-[3px] object-cover"
+                  className="h-16 w-16 rounded-[3px] bg-[#FBF9F4] object-cover"
                 />
                 <div>
                   <h3 className="font-serif text-xl font-medium text-brown">{a.title}</h3>

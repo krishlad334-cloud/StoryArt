@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Minus, Plus, ShoppingBag, Trash2, X, ArrowRight } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Button } from '@/components/ui/primitives';
 import {
   formatINR,
@@ -81,10 +82,11 @@ export function CartDrawer() {
                         exit={{ opacity: 0, x: 30 }}
                         className="flex gap-4 rounded-[3px] border border-border bg-white p-3.5"
                       >
-                        <img
+                        <SafeImage
                           src={getCanvasArtworkImageUrl(item.slug, item.image)}
+                          fallbackSeed={item.slug || item.title}
                           alt={item.title}
-                          className="h-24 w-20 shrink-0 rounded-[2px] border border-border/60 object-cover"
+                          className="h-24 w-20 shrink-0 rounded-[2px] border border-border/60 bg-[#FBF9F4] object-cover"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">

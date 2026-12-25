@@ -11,6 +11,7 @@ import {
   Save,
   Trash2,
 } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Input, Textarea } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { resolveImageUrl } from '@/lib/utils';
@@ -370,10 +371,12 @@ export default function AdminHomepagePage() {
                       </div>
                       <div className="flex items-end">
                         {(sec.content?.image || sec.content?.highlightImage) && (
-                          <img
+                          <SafeImage
                             src={resolveImageUrl(
-                              String(sec.content?.image || sec.content?.highlightImage)
+                              String(sec.content?.image || sec.content?.highlightImage),
+                              sec.sectionKey
                             )}
+                            fallbackSeed={sec.sectionKey}
                             alt={sec.title}
                             className="h-12 w-20 rounded-[3px] border border-border object-cover"
                           />

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { apiFetch } from '@/lib/api';
 import {
   getCanvasCategoryDescription,
@@ -63,8 +64,9 @@ export function CollectionsClient({ initialCategories }: { initialCategories: Ca
           className="group flex flex-col overflow-hidden rounded-[4px] border border-border bg-white shadow-card transition-all hover:-translate-y-1 hover:shadow-elevated"
         >
           <div className="aspect-[4/3] overflow-hidden bg-champagne/30">
-            <img
+            <SafeImage
               src={getCanvasCategoryImageUrl(cat.slug, cat.image)}
+              fallbackSeed={cat.slug || cat.name}
               alt={getCanvasCategoryLabel(cat.slug, cat.name)}
               loading="lazy"
               decoding="async"

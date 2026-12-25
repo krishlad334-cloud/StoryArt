@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Minus, Plus, ShoppingBag, Tag, Trash2, ArrowRight, X } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import {
   formatINR,
@@ -68,10 +69,11 @@ export default function CartPage() {
                 key={item._id}
                 className="flex flex-row items-start gap-3.5 rounded-[4px] border border-border bg-white p-3.5 shadow-card sm:items-center sm:gap-4 sm:p-5"
               >
-                <img
+                <SafeImage
                   src={getCanvasArtworkImageUrl(item.slug, item.image)}
+                  fallbackSeed={item.slug || item.title}
                   alt={item.title}
-                  className="h-24 w-20 shrink-0 rounded-[2px] border border-border object-cover sm:h-28 sm:w-24"
+                  className="h-24 w-20 shrink-0 rounded-[2px] border border-border bg-[#FBF9F4] object-cover sm:h-28 sm:w-24"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-3">

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { IndiaStateCityPinFields } from '@/components/checkout/IndiaStateCityPinFields';
 import { ShareArtworkActions } from '@/components/ui/ShareArtworkActions';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Input, Skeleton } from '@/components/ui/primitives';
 import { isValidIndianPinCode } from '@/data/indiaLocations';
 import { apiFetch, getSocketBaseUrl, getStoredAccessToken } from '@/lib/api';
@@ -351,8 +352,9 @@ export default function AuctionDetailPage() {
         {/* Left: Artwork Gallery & Provenance */}
         <div className="lg:col-span-6">
           <div className="relative aspect-square overflow-hidden rounded-[4px] border border-border bg-white shadow-card">
-            <img
-              src={resolveImageUrl(activeImage || getAuctionArtworkImage(auction))}
+            <SafeImage
+              src={resolveImageUrl(activeImage || getAuctionArtworkImage(auction), auction.slug || auction.title)}
+              fallbackSeed={auction.slug || auction.title}
               alt={auction.title}
               className="h-full w-full object-cover"
             />
@@ -377,7 +379,7 @@ export default function AuctionDetailPage() {
                     activeImage === img ? 'border-brown ring-2 ring-terracotta/60' : 'border-border'
                   }`}
                 >
-                  <img src={resolveImageUrl(img)} alt="" className="h-full w-full object-cover" />
+                  <SafeImage src={resolveImageUrl(img, auction.slug || auction.title)} fallbackSeed={auction.slug || auction.title} alt={`${auction.title} detail`} className="h-full w-full object-cover" />
                 </button>
               ))}
             </div>

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { ShieldCheck, Tag, X } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatINR, getCanvasArtworkImageUrl, getCanvasVariantLabel } from '@/lib/utils';
@@ -82,10 +83,11 @@ export function CheckoutSummarySidebar({ createdOrder, cart, shippingMethod }: P
         <div className="mt-4 max-h-64 space-y-3 overflow-y-auto pr-1">
           {items.map((item, idx) => (
             <div key={idx} className="flex items-center gap-3 border-b border-border/60 pb-3">
-              <img
+              <SafeImage
                 src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
+                fallbackSeed={item.slug || item.title}
                 alt={item.title}
-                className="h-14 w-12 shrink-0 rounded-[2px] border border-border object-cover"
+                className="h-14 w-12 shrink-0 rounded-[2px] border border-border bg-[#FBF9F4] object-cover"
               />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-brown">{item.title}</p>

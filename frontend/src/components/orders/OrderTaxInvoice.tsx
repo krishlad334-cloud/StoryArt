@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { BarcodeSvg } from '@/components/orders/BarcodeSvg';
+import { SafeImage } from '@/components/ui/SafeImage';
 import {
   formatOrderDateAndTime,
   OrderPaymentDetailsInput,
@@ -52,8 +53,9 @@ export function OrderTaxInvoice({ order }: OrderTaxInvoiceProps) {
       <div className="flex items-start justify-between gap-4 border-b-2 border-[#111827] pb-3.5">
         <div>
           <div className="flex items-center gap-2.5">
-            <img
+            <SafeImage
               src="/images/brand/storyart-mark.png"
+              fallbackSrc="/images/brand/storyart-mark.png"
               alt="STORY ART"
               className="h-9 w-9 object-contain"
             />
@@ -222,8 +224,9 @@ export function OrderTaxInvoice({ order }: OrderTaxInvoiceProps) {
               </td>
               <td className="border border-[#D1D5DB] px-2.5 py-2">
                 <div className="flex items-start gap-2.5">
-                  <img
+                  <SafeImage
                     src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
+                    fallbackSeed={item.slug || item.title}
                     alt={item.title}
                     className="h-14 w-12 shrink-0 rounded-[2px] border border-[#D1D5DB] object-cover"
                   />

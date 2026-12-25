@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 
 export default function AboutPage() {
   return (
@@ -8,8 +9,9 @@ export default function AboutPage() {
       <section className="w-full overflow-hidden border-b-2 border-brown bg-ivory">
         <div className="grid grid-cols-1 lg:grid-cols-2 lg:min-h-[560px] xl:min-h-[620px]">
           <div className="relative min-h-[320px] overflow-hidden bg-[#e8dccb] sm:min-h-[420px] lg:min-h-full">
-            <img
+            <SafeImage
               src="/images/canvas-art/wall-art-living-room.jpg"
+              fallbackSrc="/images/canvas-earth-horizon.jpg"
               alt="Unframed canvas artwork styled in a warm, sunlit living room"
               className="absolute inset-0 h-full w-full object-cover"
             />

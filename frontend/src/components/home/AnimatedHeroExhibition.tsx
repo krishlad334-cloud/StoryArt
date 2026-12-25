@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Sparkles } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { detectDevicePerformanceTier, type DevicePerformanceTier } from '@/lib/devicePerformance';
 import { resolveImageUrl } from '@/lib/utils';
 import { HomepageSection } from '@/types';
@@ -171,8 +172,9 @@ export function AnimatedHeroExhibition({
             }}
             className="absolute inset-0 h-full w-full will-change-transform"
           >
-            <img
-              src={resolveImageUrl(currentSlide.src)}
+            <SafeImage
+              src={resolveImageUrl(currentSlide.src, currentSlide.title)}
+              fallbackSrc="/images/hero-gallery.jpg"
               alt={currentSlide.title}
               decoding="async"
               fetchPriority={activeIdx === 0 ? 'high' : 'auto'}

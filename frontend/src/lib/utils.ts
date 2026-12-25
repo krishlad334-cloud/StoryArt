@@ -116,6 +116,25 @@ export function formatBytes(bytes: number): string {
   return `${val.toFixed(1)} ${units[idx]}`;
 }
 
+export const GALLERY_FALLBACK_IMAGES = [
+  '/images/canvas-earth-horizon.jpg',
+  '/images/impasto-terracotta-oak.jpg',
+  '/images/canvas-art/coastal-horizon-canvas.jpg',
+  '/images/canvas-art/emerald-mist-valleys-canvas.jpg',
+  '/images/canvas-art/travertine-arches-canvas.jpg',
+  '/images/canvas-art/ochre-forest-abstract-canvas.jpg',
+] as const;
+
+export function getFallbackCanvasImage(seed?: string | null): string {
+  const input = (seed || '').trim();
+  if (!input) return GALLERY_FALLBACK_IMAGES[0];
+  let hash = 0;
+  for (let i = 0; i < input.length; i += 1) {
+    hash = (hash * 31 + input.charCodeAt(i)) >>> 0;
+  }
+  return GALLERY_FALLBACK_IMAGES[hash % GALLERY_FALLBACK_IMAGES.length];
+}
+
 const LEGACY_SVG_REPLACEMENTS: Record<string, string> = {
   '/images/canvas-art/hero-room.svg': '/images/canvas-art/wall-art-living-room.jpg',
   '/images/canvas-art/terracotta-horizon.svg': '/images/impasto-terracotta-oak.jpg',
@@ -124,29 +143,49 @@ const LEGACY_SVG_REPLACEMENTS: Record<string, string> = {
   '/images/canvas-art/meadow.svg': '/images/canvas-art/wildflower-meadow-canvas.jpg',
 };
 
-export function resolveImageUrl(url?: string | null): string {
-  if (!url) return '/images/canvas-earth-horizon.jpg';
+const KNOWN_UPLOAD_BACKEND_URL_RE =
+  /^https?:\/\/(localhost|127\.0\.0\.1|storyart-backend\.onrender\.com|api\.storyart\.studio)(:\d+)?(\/uploads\/.+)$/i;
 
-  const normalized = LEGACY_SVG_REPLACEMENTS[url] || url;
+export function resolveImageUrl(url?: string | null, fallbackSeed?: string): string {
+  if (!url || typeof url !== 'string') {
+    return getFallbackCanvasImage(fallbackSeed);
+  }
+
+  const cleaned = url.trim().replace(/\\/g, '/');
+  if (!cleaned || cleaned === 'null' || cleaned === 'undefined') {
+    return getFallbackCanvasImage(fallbackSeed);
+  }
+
+  if (cleaned.startsWith('data:image/')) {
+    return cleaned;
+  }
+
+  const withLeadingSlash =
+    cleaned.startsWith('images/') || cleaned.startsWith('uploads/')
+      ? `/${cleaned}`
+      : cleaned;
+
+  const normalized = LEGACY_SVG_REPLACEMENTS[withLeadingSlash] || withLeadingSlash;
   const backendOrigin = getBackendOrigin();
 
   if (normalized.startsWith('/images/')) {
     return normalized;
   }
 
-  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/uploads\//i.test(normalized)) {
-    const uploadPath = normalized.replace(/^https?:\/\/[^/]+/i, '');
-    return `${backendOrigin}${uploadPath}`;
-  }
-
-  if (normalized.startsWith('http://') || normalized.startsWith('https://')) {
-    return normalized;
+  const uploadMatch = normalized.match(KNOWN_UPLOAD_BACKEND_URL_RE);
+  if (uploadMatch?.[3]) {
+    return `${backendOrigin}${uploadMatch[3]}`;
   }
 
   if (normalized.startsWith('/uploads/')) {
     return `${backendOrigin}${normalized}`;
   }
-  return normalized;
+
+  if (normalized.startsWith('http://') || normalized.startsWith('https://')) {
+    return normalized.replace(/^http:\/\/res\.cloudinary\.com\//i, 'https://res.cloudinary.com/');
+  }
+
+  return normalized.startsWith('/') ? normalized : getFallbackCanvasImage(fallbackSeed);
 }
 
 export function getAuctionArtworkImage(auction: {
@@ -196,7 +235,7 @@ const CANVAS_CATEGORY_DESCRIPTIONS: Record<string, string> = {
 };
 
 export function getCanvasArtworkImageUrl(slug: string, url?: string | null): string {
-  return CANVAS_ARTWORK_IMAGES[slug] || resolveImageUrl(url);
+  return CANVAS_ARTWORK_IMAGES[slug] || resolveImageUrl(url, slug);
 }
 
 export function getCanvasCategoryImageUrl(slug: string, url?: string | null): string {

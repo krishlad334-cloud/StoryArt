@@ -2001,6 +2001,18 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
           lineTotal: 4500,
           weightGrams: 1200,
         },
+        {
+          title: 'Majestic Mountain Peak Canvas',
+          sku: 'SA-LEGACY-MOUNT',
+          image: '/uploads/story-art/deleted-majestic-mountain-preview.jpg',
+          productType: 'physical',
+          variantLabel: '24x36 in',
+          quantity: 1,
+          unitPrice: 5600,
+          effectiveUnitPrice: 5600,
+          lineTotal: 5600,
+          weightGrams: 1500,
+        },
       ],
       pricing: {
         subtotal: 4500,
@@ -2043,6 +2055,8 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(listed).toBeTruthy();
     expect(listed!.items[0].image).toBe(sampleProduct!.images[0].url);
     expect(listed!.items[0].slug).toBe(sampleProduct!.slug);
+    expect(listed!.items[1].image).toMatch(/^\/images\/.+\.(jpg|jpeg)$/i);
+    expect(listed!.items[1].image).not.toContain('deleted-majestic-mountain');
 
     const pdfRes = await request(app)
       .get(`/api/v1/admin/orders/${imgTestOrder._id}/invoice/pdf`)

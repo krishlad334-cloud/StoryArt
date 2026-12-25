@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { GallerySelect } from '@/components/ui/GallerySelect';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Input, Textarea } from '@/components/ui/primitives';
 import { ApiClientError, apiFetch } from '@/lib/api';
 import { formatINR, getCanvasArtworkImageUrl, resolveImageUrl } from '@/lib/utils';
@@ -607,10 +608,11 @@ export default function AdminProductsPage() {
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <img
+                    <SafeImage
                       src={getCanvasArtworkImageUrl(p.slug, p.images[0]?.url)}
+                      fallbackSeed={p.slug || p.title}
                       alt={p.title}
-                      className={`h-12 w-11 shrink-0 rounded-[2px] border border-border ${
+                      className={`h-12 w-12 shrink-0 rounded-[3px] border border-[#E3D9C7] bg-[#FBF9F4] p-0.5 ${
                         p.orientation === 'landscape' ? 'object-contain' : 'object-cover'
                       } md:h-11 md:w-11`}
                     />
@@ -872,8 +874,9 @@ export default function AdminProductsPage() {
                         onClick={() => handleAddImageUrl(preset.url)}
                         className="group overflow-hidden rounded-[2px] border border-border text-left hover:border-brown"
                       >
-                        <img
+                        <SafeImage
                           src={preset.url}
+                          fallbackSrc={preset.url}
                           alt={preset.label}
                           className="h-16 w-full object-cover transition-transform group-hover:scale-105"
                         />
@@ -909,10 +912,11 @@ export default function AdminProductsPage() {
                       key={`${img.url}-${idx}`}
                       className="flex items-center gap-2.5 rounded-[3px] border border-border bg-white p-2"
                     >
-                      <img
-                        src={resolveImageUrl(img.url)}
+                      <SafeImage
+                        src={resolveImageUrl(img.url, form.title)}
+                        fallbackSeed={form.title}
                         alt={img.alt || form.title}
-                        className="h-14 w-12 shrink-0 rounded-[2px] object-cover"
+                        className="h-14 w-12 shrink-0 rounded-[2px] bg-[#FBF9F4] object-cover"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-mono text-[10px] text-brown-muted">

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { FileDown, Printer } from 'lucide-react';
 import { OrderTaxInvoice } from '@/components/orders/OrderTaxInvoice';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { buildOrderPaymentDisplay, downloadOrderInvoicePdf } from '@/lib/invoice';
@@ -140,10 +141,11 @@ export default function OrderDetailPage() {
         <div className="mt-4 divide-y divide-border">
           {order.items.map((item, i) => (
             <div key={i} className="flex items-center gap-4 py-3.5">
-              <img
-                src={resolveImageUrl(item.image)}
+              <SafeImage
+                src={resolveImageUrl(item.image, item.slug || item.title)}
+                fallbackSeed={item.slug || item.title}
                 alt={item.title}
-                className="h-16 w-14 rounded-[2px] border border-border object-cover"
+                className="h-16 w-14 rounded-[2px] border border-border bg-[#FBF9F4] object-cover"
               />
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-brown">{item.title}</p>

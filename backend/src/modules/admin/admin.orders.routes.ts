@@ -16,6 +16,7 @@ import { createShiprocketOrder } from '../../services/shiprocketService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
+import { hydrateOrderItemsWithValidImages } from '../../utils/orderImageHelper';
 
 const router = Router();
 router.use(requireAdmin);
@@ -71,27 +72,7 @@ router.get(
       Order.countDocuments(filter),
     ]);
 
-    const orders = rawOrders.map((order) => ({
-      ...order,
-      items: (order.items || []).map((item) => {
-        const pop =
-          item.product && typeof item.product === 'object' && 'images' in item.product
-            ? (item.product as unknown as {
-                _id?: unknown;
-                slug?: string;
-                images?: Array<{ url: string; isPrimary?: boolean }>;
-              })
-            : null;
-        const primaryUrl =
-          pop?.images?.find((img) => img.isPrimary)?.url || pop?.images?.[0]?.url;
-        return {
-          ...item,
-          product: pop?._id ? pop._id : item.product,
-          slug: item.slug || pop?.slug,
-          image: item.image || primaryUrl,
-        };
-      }),
-    }));
+    const orders = await hydrateOrderItemsWithValidImages(rawOrders);
 
     return sendSuccess(res, orders, 'Orders fetched', 200, {
       page: p,
@@ -110,9 +91,11 @@ router.get(
       .populate('user', 'name email mobile')
       .populate('paymentRef')
       .populate('shipmentRef')
+      .populate('items.product', 'slug images')
       .lean();
     if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
-    return sendSuccess(res, order);
+    const [hydrated] = await hydrateOrderItemsWithValidImages([order]);
+    return sendSuccess(res, hydrated);
   })
 );
 

@@ -22,6 +22,7 @@ import { prepareCheckoutItems } from '../../services/orderPreparationService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
+import { hydrateOrderItemsWithValidImages } from '../../utils/orderImageHelper';
 import { createOrderSchema } from '../../validators/commerce.validators';
 
 const router = Router();
@@ -363,16 +364,19 @@ router.get(
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.min(30, Math.max(1, Number(req.query.limit || 10)));
 
-    const [orders, total] = await Promise.all([
+    const [rawOrders, total] = await Promise.all([
       Order.find({ user: req.user!._id })
         .populate('paymentRef')
         .populate('shipmentRef')
+        .populate('items.product', 'slug images')
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
       Order.countDocuments({ user: req.user!._id }),
     ]);
+
+    const orders = await hydrateOrderItemsWithValidImages(rawOrders);
 
     return sendSuccess(res, orders, 'Orders fetched', 200, {
       page,
@@ -392,10 +396,12 @@ router.get(
     })
       .populate('paymentRef')
       .populate('shipmentRef')
+      .populate('items.product', 'slug images')
       .lean();
 
     if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
-    return sendSuccess(res, order);
+    const [hydrated] = await hydrateOrderItemsWithValidImages([order]);
+    return sendSuccess(res, hydrated);
   })
 );
 

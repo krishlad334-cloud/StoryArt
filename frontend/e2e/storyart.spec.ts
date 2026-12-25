@@ -579,14 +579,27 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     const firstOrderThumb = page.locator('button img:visible').first();
     if (await firstOrderThumb.count()) {
       await expect(firstOrderThumb).toBeVisible();
-      await expect
-        .poll(() =>
-          firstOrderThumb.evaluate(
-            (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
-          )
-        )
-        .toBe(true);
+      await assertVisibleImagesLoaded(page);
     }
+
+    // Verify SafeImage automatically heals broken 404 image URLs across Admin Orders
+    await page.route('**/api/v1/admin/orders*', async (route) => {
+      const response = await route.fetch();
+      const json = (await response.json()) as {
+        data?: Array<{
+          items?: Array<{ image?: string; slug?: string }>;
+        }>;
+      };
+      if (json.data?.[0]?.items?.[0]) {
+        json.data[0].items[0].image = '/images/non-existent-broken-art.jpg';
+        json.data[0].items[0].slug = 'majestic-mountain-broken';
+      }
+      await route.fulfill({ response, json });
+    });
+    await page.reload();
+    await expect(page.locator('button img:visible').first()).toBeVisible();
+    await assertVisibleImagesLoaded(page);
+    await page.unroute('**/api/v1/admin/orders*');
 
     const labelPrintBtn = page.getByRole('button', { name: /Print 4×6 Label/i });
     if (await labelPrintBtn.count()) {

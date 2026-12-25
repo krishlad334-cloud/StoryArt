@@ -2,6 +2,7 @@
 
 import React, { useMemo, useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { resolveImageUrl } from '@/lib/utils';
@@ -136,7 +137,7 @@ export default function AdminReviewsPage() {
                     rel="noreferrer"
                     className="block h-14 w-14 overflow-hidden rounded-[3px] border border-border bg-ivory"
                   >
-                    <img
+                    <SafeImage
                       src={resolveImageUrl(imgUrl)}
                       alt={`Customer review photo ${idx + 1}`}
                       className="h-full w-full object-cover"

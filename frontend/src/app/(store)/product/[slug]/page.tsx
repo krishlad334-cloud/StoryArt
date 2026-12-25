@@ -21,6 +21,7 @@ import {
 import { ProductCard } from '@/components/shop/ProductCard';
 import { RoomScaleVisualizer } from '@/components/shop/RoomScaleVisualizer';
 import { ShareArtworkActions } from '@/components/ui/ShareArtworkActions';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Input, Skeleton, Textarea } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import {
@@ -346,8 +347,9 @@ export default function ProductDetailPage() {
               onMouseLeave={() => setZoomed(false)}
               className="relative aspect-[4/4.5] cursor-zoom-in overflow-hidden rounded-[4px] border border-border bg-white shadow-card"
             >
-              <img
+              <SafeImage
                 src={currentImg}
+                fallbackSeed={product.slug || product.title}
                 alt={product.title}
                 style={{ transformOrigin: zoomOrigin }}
                 className={`h-full w-full ${
@@ -377,8 +379,9 @@ export default function ProductDetailPage() {
                         : 'border-border opacity-75 hover:opacity-100'
                     }`}
                   >
-                    <img
-                      src={resolveImageUrl(img.url)}
+                    <SafeImage
+                      src={resolveImageUrl(img.url, product.slug || product.title)}
+                      fallbackSeed={product.slug || product.title}
                       alt={img.alt || product.title}
                       className="h-full w-full object-cover"
                     />
@@ -696,7 +699,7 @@ export default function ProductDetailPage() {
                             key={`rev-upload-${idx}`}
                             className="relative h-14 w-14 overflow-hidden rounded-[3px] border border-border bg-ivory"
                           >
-                            <img
+                            <SafeImage
                               src={resolveImageUrl(url)}
                               alt={`Uploaded review ${idx + 1}`}
                               className="h-full w-full object-cover"
@@ -756,7 +759,7 @@ export default function ProductDetailPage() {
                             rel="noreferrer"
                             className="block h-16 w-16 overflow-hidden rounded-[3px] border border-border bg-ivory transition-transform hover:scale-105"
                           >
-                            <img
+                            <SafeImage
                               src={resolveImageUrl(imgUrl)}
                               alt={`${rev.title} customer photo ${idx + 1}`}
                               className="h-full w-full object-cover"

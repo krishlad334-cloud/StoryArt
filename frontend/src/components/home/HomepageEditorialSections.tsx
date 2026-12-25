@@ -13,6 +13,7 @@ import {
   Instagram,
   Sparkles,
 } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Button, SectionHeading } from '@/components/ui/primitives';
 import {
   formatINR,
@@ -191,14 +192,16 @@ export function WallArtSection({ section }: { section: HomepageSection }) {
         </div>
 
         <div className="relative min-h-[300px] overflow-hidden bg-[#e8dccb] sm:min-h-[420px] lg:min-h-full">
-          <img
+          <SafeImage
             src={resolveImageUrl(
               String(
                 section.content?.image ||
                   section.content?.highlightImage ||
                   '/images/canvas-art/wall-art-living-room.jpg'
-              )
+              ),
+              'wall-art'
             )}
+            fallbackSrc="/images/canvas-art/wall-art-living-room.jpg"
             alt="Unframed canvas artworks styled in a sunlit modern living room"
             loading="lazy"
             decoding="async"
@@ -223,8 +226,9 @@ export function CustomFramePromoSection({ section }: { section: HomepageSection 
       <div className="grid grid-cols-1 lg:grid-cols-2 lg:min-h-[560px] xl:min-h-[620px]">
         {/* Left: Full-Bleed Edge-to-Edge Workshop Photography */}
         <div className="relative order-2 min-h-[300px] overflow-hidden bg-[#183D34] sm:min-h-[420px] lg:order-1 lg:min-h-full">
-          <img
-            src={resolveImageUrl(section.content?.image || '/images/custom-frame-studio.jpg')}
+          <SafeImage
+            src={resolveImageUrl(section.content?.image || '/images/custom-frame-studio.jpg', 'custom-frame')}
+            fallbackSrc="/images/custom-frame-studio.jpg"
             alt="Custom Framing Atelier Bench"
             loading="lazy"
             decoding="async"
@@ -314,8 +318,12 @@ export function AuctionHighlightSection({
             <div className="mx-auto w-full max-w-sm lg:col-span-5 lg:max-w-md">
               <div className="overflow-hidden rounded-[2px] border border-[#F7F2E7]/20 bg-[#102B24] shadow-[0_28px_60px_-15px_rgba(0,0,0,0.65)]">
                 <div className="relative aspect-[4/5] overflow-hidden bg-[#0E2620]">
-                  <img
-                    src={resolveImageUrl(getAuctionArtworkImage(featuredAuction))}
+                  <SafeImage
+                    src={resolveImageUrl(
+                      getAuctionArtworkImage(featuredAuction),
+                      featuredAuction.slug || featuredAuction.title
+                    )}
+                    fallbackSrc="/images/auction-mediterranean-dusk.jpg"
                     alt={featuredAuction.title}
                     loading="lazy"
                     decoding="async"
@@ -407,8 +415,9 @@ export function AuctionHighlightSection({
         ) : (
           <div className="mx-auto grid max-w-[980px] items-center overflow-hidden rounded-[2px] border border-[#F7F2E7]/25 bg-[#102B24]/70 md:grid-cols-2">
             <div className="aspect-[4/3] overflow-hidden bg-[#0E2620]">
-              <img
+              <SafeImage
                 src="/images/auction-mediterranean-dusk.jpg"
+                fallbackSrc="/images/canvas-earth-horizon.jpg"
                 alt="Dusk Over Siena live auction artwork"
                 loading="lazy"
                 decoding="async"
@@ -545,8 +554,9 @@ export function SocialGallerySection({ section }: { section: HomepageSection }) 
               key={idx}
               className="group relative aspect-square overflow-hidden rounded-[2px] border border-border bg-white"
             >
-              <img
-                src={resolveImageUrl(img.src)}
+              <SafeImage
+                src={resolveImageUrl(img.src, img.caption)}
+                fallbackSeed={img.caption}
                 alt={img.caption}
                 loading="lazy"
                 decoding="async"

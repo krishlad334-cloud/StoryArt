@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, X } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button } from '@/components/ui/primitives';
 import {
   formatINR,
@@ -74,8 +75,9 @@ export function QuickViewModal() {
           </button>
 
           <div className="aspect-square bg-ivory md:aspect-auto">
-            <img
+            <SafeImage
               src={getCanvasArtworkImageUrl(product.slug, product.images[0]?.url)}
+              fallbackSeed={product.slug || product.title}
               alt={product.title}
               className="h-full w-full object-cover"
             />

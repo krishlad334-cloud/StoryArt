@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Eye, Heart, ShoppingBag } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge } from '@/components/ui/primitives';
 import {
   cn,
@@ -67,8 +68,9 @@ export function ProductCard({ product }: { product: Product }) {
           )}
         >
           <Link href={`/product/${product.slug}`} className="relative block h-full w-full">
-            <img
+            <SafeImage
               src={primaryImage}
+              fallbackSeed={product.slug || product.title}
               alt={product.title}
               loading="lazy"
               decoding="async"
@@ -81,8 +83,9 @@ export function ProductCard({ product }: { product: Product }) {
               )}
             />
             {secondaryImageUrl && hoverLoaded && (
-              <img
+              <SafeImage
                 src={secondaryImageUrl}
+                fallbackSeed={`${product.slug}-alt`}
                 alt={`${product.title} studio angle`}
                 decoding="async"
                 aria-hidden="true"

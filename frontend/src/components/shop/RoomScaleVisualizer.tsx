@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { Maximize2 } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -98,7 +99,7 @@ export function RoomScaleVisualizer({
           style={{ width: `${dims.widthPct}%`, aspectRatio: dims.aspectRatio }}
           className="relative mb-4 max-h-[168px] min-h-[54px] overflow-hidden border border-[#DED4C4] bg-white shadow-[0_14px_26px_-8px_rgba(61,44,32,0.34)] transition-all duration-300"
         >
-          <img src={imageUrl} alt={`${title} wall scale preview`} className="h-full w-full object-cover" />
+          <SafeImage src={imageUrl} fallbackSeed={title} alt={`${title} wall scale preview`} className="h-full w-full object-cover" />
         </div>
 
         {/* 84-inch Modern Sofa Reference Silhouette */}

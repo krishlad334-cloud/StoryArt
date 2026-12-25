@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Clock, Gavel, ArrowRight } from 'lucide-react';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import {
@@ -112,8 +113,9 @@ export default function AuctionListingPage() {
                 href={`/auction/${auction._id}`}
                 className="relative aspect-[4/5] overflow-hidden bg-ivory"
               >
-                <img
-                  src={resolveImageUrl(getAuctionArtworkImage(auction))}
+                <SafeImage
+                  src={resolveImageUrl(getAuctionArtworkImage(auction), auction.slug || auction.title)}
+                  fallbackSeed={auction.slug || auction.title}
                   alt={auction.title}
                   loading="lazy"
                   decoding="async"

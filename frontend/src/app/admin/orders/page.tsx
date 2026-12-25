@@ -5,6 +5,7 @@ import { FileDown, Printer, Truck, RefreshCcw, Tag } from 'lucide-react';
 import { OrderShippingLabel } from '@/components/orders/OrderShippingLabel';
 import { OrderTaxInvoice } from '@/components/orders/OrderTaxInvoice';
 import { GallerySelect } from '@/components/ui/GallerySelect';
+import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { downloadOrderInvoicePdf } from '@/lib/invoice';
@@ -207,12 +208,13 @@ export default function AdminOrdersPage() {
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
                       {previewItems.map((item, idx) => (
-                        <img
+                        <SafeImage
                           key={`${item.sku || idx}-${idx}`}
                           src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
+                          fallbackSeed={item.slug || item.title}
                           alt={item.title}
                           title={item.title}
-                          className="h-10 w-8 rounded-[2px] border border-border object-cover"
+                          className="h-10 w-10 rounded-[3px] border border-[#E3D9C7] bg-[#FBF9F4] p-0.5 object-cover"
                         />
                       ))}
                       {extraItemsCount > 0 && (
@@ -225,12 +227,13 @@ export default function AdminOrdersPage() {
 
                   <div className="hidden items-center gap-1.5 sm:flex">
                     {previewItems.map((item, idx) => (
-                      <img
+                      <SafeImage
                         key={`${item.sku || idx}-${idx}`}
                         src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
+                        fallbackSeed={item.slug || item.title}
                         alt={item.title}
                         title={item.title}
-                        className="h-11 w-9 shrink-0 rounded-[2px] border border-border object-cover"
+                        className="h-11 w-11 shrink-0 rounded-[3px] border border-[#E3D9C7] bg-[#FBF9F4] p-0.5 object-cover"
                       />
                     ))}
                     {extraItemsCount > 0 && (
@@ -286,10 +289,11 @@ export default function AdminOrdersPage() {
                 {selected.items.map((item, i) => (
                   <div key={i} className="flex items-center justify-between gap-2.5">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <img
+                      <SafeImage
                         src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
+                        fallbackSeed={item.slug || item.title}
                         alt={item.title}
-                        className="h-10 w-8 shrink-0 rounded-[2px] border border-border object-cover"
+                        className="h-11 w-11 shrink-0 rounded-[3px] border border-[#E3D9C7] bg-[#FBF9F4] p-0.5 object-cover"
                       />
                       <span className="truncate text-brown">
                         {item.title} × {item.quantity}
