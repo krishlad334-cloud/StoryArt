@@ -786,6 +786,18 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await assertNoOverflow(page);
 
     await page.goto('/admin/reports');
+    const reportGroup = page.getByRole('group', { name: 'Report categories' });
+    await expect(reportGroup).toBeVisible();
+    if (viewportWidth < 640) {
+      const salesBox = await reportGroup.getByRole('button', { name: 'Sales', exact: true }).boundingBox();
+      const revenueBox = await reportGroup.getByRole('button', { name: 'Revenue', exact: true }).boundingBox();
+      const auctionsBox = await reportGroup.getByRole('button', { name: 'Auctions', exact: true }).boundingBox();
+      expect(salesBox && revenueBox && auctionsBox).toBeTruthy();
+      if (salesBox && revenueBox && auctionsBox) {
+        expect(Math.abs(salesBox.y - revenueBox.y)).toBeLessThan(2);
+        expect(auctionsBox.x).toBeGreaterThan(salesBox.x + salesBox.width);
+      }
+    }
     await expect(page.getByRole('button', { name: 'Inventory', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Export CSV' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Export Excel/i })).toBeVisible();

@@ -1,7 +1,21 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, FileSpreadsheet, Mail, Search } from 'lucide-react';
+import {
+  Box,
+  CreditCard,
+  Download,
+  FileSpreadsheet,
+  Gavel,
+  IndianRupee,
+  Mail,
+  Package,
+  RotateCcw,
+  Search,
+  ShoppingBag,
+  TrendingUp,
+  Users,
+} from 'lucide-react';
 import { GalleryDatePicker } from '@/components/ui/GalleryDatePicker';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch, getApiBaseUrl, getStoredAccessToken } from '@/lib/api';
@@ -9,15 +23,15 @@ import { formatINR, formatNumber } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 
 const REPORT_TYPES = [
-  { key: 'sales', label: 'Sales' },
-  { key: 'orders', label: 'Orders' },
-  { key: 'revenue', label: 'Revenue' },
-  { key: 'products', label: 'Products' },
-  { key: 'inventory', label: 'Inventory' },
-  { key: 'customers', label: 'Customers' },
-  { key: 'payments', label: 'Payments' },
-  { key: 'refunds', label: 'Refunds' },
-  { key: 'auctions', label: 'Auctions' },
+  { key: 'sales', label: 'Sales', icon: TrendingUp },
+  { key: 'orders', label: 'Orders', icon: Package },
+  { key: 'revenue', label: 'Revenue', icon: IndianRupee },
+  { key: 'products', label: 'Products', icon: ShoppingBag },
+  { key: 'inventory', label: 'Inventory', icon: Box },
+  { key: 'customers', label: 'Customers', icon: Users },
+  { key: 'payments', label: 'Payments', icon: CreditCard },
+  { key: 'refunds', label: 'Refunds', icon: RotateCcw },
+  { key: 'auctions', label: 'Auctions', icon: Gavel },
 ];
 
 export default function AdminReportsPage() {
@@ -196,22 +210,35 @@ export default function AdminReportsPage() {
   return (
     <div className="space-y-5">
       {/* Report Type Selector + Exports */}
-      <div className="space-y-4 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-5">
-        <div className="flex flex-wrap gap-2">
-          {REPORT_TYPES.map((r) => (
-            <button
-              key={r.key}
-              type="button"
-              onClick={() => setType(r.key)}
-              className={`rounded-[3px] border px-3 py-1.5 text-xs font-medium transition-colors ${
-                type === r.key
-                  ? 'border-brown bg-brown text-white'
-                  : 'border-border bg-ivory text-brown-muted hover:text-brown'
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
+      <div className="space-y-4 rounded-[4px] border border-border bg-white p-3.5 shadow-card sm:p-5">
+        <div
+          role="group"
+          aria-label="Report categories"
+          className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:gap-2"
+        >
+          {REPORT_TYPES.map((r) => {
+            const Icon = r.icon;
+            const active = type === r.key;
+            return (
+              <button
+                key={r.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setType(r.key)}
+                className={`flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-lg border px-1.5 py-2 text-[11px] font-semibold transition-all active:scale-[0.98] sm:min-h-0 sm:flex-row sm:gap-1.5 sm:rounded-[3px] sm:px-3 sm:py-1.5 sm:text-xs sm:font-medium ${
+                  active
+                    ? 'border-brown bg-brown text-white shadow-sm'
+                    : 'border-border bg-ivory/80 text-brown hover:border-brown/35 hover:bg-champagne/40 sm:text-brown-muted sm:hover:text-brown'
+                }`}
+              >
+                <Icon
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-champagne' : 'text-terracotta sm:text-current'}`}
+                />
+                <span className="truncate">{r.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="grid gap-3 border-t border-border/70 pt-4 text-xs sm:grid-cols-2 lg:grid-cols-12">
