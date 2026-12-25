@@ -11,7 +11,6 @@ import {
 import {
   AuctionHighlightSection,
   CustomFramePromoSection,
-  NewsletterSection,
   SocialGallerySection,
   TestimonialsSection,
   WallArtSection,
@@ -28,7 +27,6 @@ import {
   isRollerBlindProduct,
   resolveImageUrl,
 } from '@/lib/utils';
-import { useStoryArtStore } from '@/store/useStore';
 import { Auction, Category, HomepageSection, Product } from '@/types';
 
 export interface HomepagePayload {
@@ -51,7 +49,6 @@ const DEFAULT_FALLBACK_SECTIONS = [
   { sectionKey: 'wall_art', sectionType: 'wall_art', title: 'A little more life on your walls', subtitle: 'Art that brings texture, warmth, and a point of view to everyday spaces.', content: {} },
   { sectionKey: 'auction_highlight', sectionType: 'auction_highlight', title: 'Seven Days Live Auction', subtitle: 'Collector canvas posters and gallery originals open for real-time bidding.', content: {} },
   { sectionKey: 'why_choose_us', sectionType: 'why_choose_us', title: 'Made for everyday living', subtitle: 'Thoughtful materials, rich colour, and a finish made to enjoy for years.', content: {} },
-  { sectionKey: 'newsletter', sectionType: 'newsletter', title: 'A little art in your inbox', subtitle: 'New canvas releases, styling ideas, and studio notes.', content: {} },
 ] as HomepageSection[];
 
 const RETRY_DELAYS_MS = [2000, 3500, 5000, 7500];
@@ -326,10 +323,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   const [syncingExhibition, setSyncingExhibition] = useState(
     initialData.categories.length === 0 && initialData.bestsellers.length === 0
   );
-  const [newsletterEmail, setNewsletterEmail] = useState('');
-  const [newsletterBusy, setNewsletterBusy] = useState(false);
   const [freshFilter, setFreshFilter] = useState<'all' | 'canvas' | 'blinds'>('all');
-  const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const orderedFreshNewArrivals = useMemo(() => {
     const portraitOrSquareCanvases = data.newArrivals.filter(
@@ -469,28 +463,6 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
       .filter((section) => section.isVisible !== false)
       .sort((a, b) => a.displayOrder - b.displayOrder || a._fallbackIdx - b._fallbackIdx);
   }, [data.sections]);
-
-  const handleNewsletter = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newsletterEmail.trim()) return;
-    setNewsletterBusy(true);
-    try {
-      await apiFetch('/newsletter', {
-        method: 'POST',
-        body: JSON.stringify({ email: newsletterEmail, source: 'homepage' }),
-      });
-      setNewsletterEmail('');
-      pushToast({ title: 'Subscribed to the STORY ART Journal', variant: 'success' });
-    } catch (err) {
-      pushToast({
-        title: 'Subscription failed',
-        description: err instanceof Error ? err.message : undefined,
-        variant: 'error',
-      });
-    } finally {
-      setNewsletterBusy(false);
-    }
-  };
 
   const renderSection = (section: HomepageSection) => {
     switch (section.sectionType) {
@@ -928,16 +900,8 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
         return <SocialGallerySection key={section.sectionKey} section={section} />;
 
       case 'newsletter':
-        return (
-          <NewsletterSection
-            key={section.sectionKey}
-            section={section}
-            email={newsletterEmail}
-            busy={newsletterBusy}
-            onEmailChange={setNewsletterEmail}
-            onSubmit={handleNewsletter}
-          />
-        );
+        // Single Collector Journal & Inquiry box lives cleanly in Landing Footer
+        return null;
 
       default:
         return null;

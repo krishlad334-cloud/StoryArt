@@ -16,6 +16,7 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const redirect = searchParams.get('redirect') || '';
   const verifyToken = searchParams.get('verify') || '';
+  const resetSuccess = searchParams.get('reset') === '1';
   const isAdminIntent = redirect.startsWith('/admin');
 
   const [loginId, setLoginId] = useState('');
@@ -125,6 +126,11 @@ function LoginForm() {
 
         {verifyMsg && (
           <div className="mt-5 rounded-[3px] bg-sage/20 p-3 text-xs text-brown">{verifyMsg}</div>
+        )}
+        {resetSuccess && !verifyMsg && (
+          <div className="mt-5 rounded-[3px] bg-sage/20 p-3 text-xs text-brown">
+            Password updated successfully. Sign in below with your new password.
+          </div>
         )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">

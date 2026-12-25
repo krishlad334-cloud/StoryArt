@@ -10,6 +10,7 @@ import { Order } from '../../models/Order';
 import { Product } from '../../models/Product';
 import { Setting } from '../../models/Setting';
 import { Shipment } from '../../models/Shipment';
+import { User } from '../../models/User';
 import { sendEmail, wrapStoryArtEmail } from '../../services/emailService';
 import { processAuctionLifecycle } from '../../services/auctionService';
 import { AppError } from '../../utils/AppError';
@@ -165,19 +166,92 @@ router.get(
   })
 );
 
+const escapeHtml = (input: string): string =>
+  input
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const getAdminInquiryRecipients = async (): Promise<string[]> => {
+  const admins = await User.find({ role: 'super_admin', accountStatus: 'active' })
+    .select('email')
+    .lean();
+  const emails = new Set<string>();
+  for (const admin of admins) {
+    if (admin.email) emails.add(admin.email.toLowerCase().trim());
+  }
+  if (emails.size === 0) {
+    const fallback = (process.env.ADMIN_EMAIL || env.smtpUser || '').toLowerCase().trim();
+    if (fallback) emails.add(fallback);
+  }
+  return Array.from(emails);
+};
+
+const notifyAdminsOfVisitorInquiry = async (params: {
+  visitorEmail: string;
+  visitorName?: string;
+  subject: string;
+  title: string;
+  detailsHtml: string;
+  textSummary: string;
+}): Promise<void> => {
+  const recipients = await getAdminInquiryRecipients();
+  if (recipients.length === 0) return;
+
+  const html = wrapStoryArtEmail(
+    params.title,
+    `<p>A visitor submitted an inquiry on STORY ART:</p>
+     <div style="margin:16px 0;padding:14px 16px;background:#F8F4EC;border:1px solid #E8D8C5;border-radius:3px;">
+       <p style="margin:0 0 6px;"><strong>Email:</strong> ${escapeHtml(params.visitorEmail)}</p>
+       ${params.visitorName ? `<p style="margin:0 0 6px;"><strong>Name:</strong> ${escapeHtml(params.visitorName)}</p>` : ''}
+       ${params.detailsHtml}
+       <p style="margin:6px 0 0;font-size:12px;color:#6E7D78;">Received: ${escapeHtml(
+         new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
+       )} IST</p>
+     </div>`,
+    {
+      label: 'View Inquiries in Admin Panel',
+      url: `${env.frontendUrl}/admin/customers`,
+    }
+  );
+
+  await Promise.all(
+    recipients.map((adminEmail) =>
+      sendEmail({
+        to: adminEmail,
+        subject: params.subject,
+        html,
+        text: params.textSummary,
+      }).catch(() => undefined)
+    )
+  );
+};
+
 router.post(
   '/contact',
   validateRequest({ body: contactSchema }),
   asyncHandler(async (req, res) => {
     const inquiry = await ContactInquiry.create(req.body);
-    void sendEmail({
-      to: req.body.email,
-      subject: `We Received Your Inquiry — ${req.body.subject}`,
-      html: wrapStoryArtEmail(
-        'Thank You for Reaching Out to STORY ART',
-        `<p>Dear ${req.body.name},</p><p>Our gallery curators have received your inquiry ("${req.body.subject}") and will reply within 1 business day.</p>`
-      ),
-    });
+    await Promise.all([
+      sendEmail({
+        to: req.body.email,
+        subject: `We Received Your Inquiry — ${req.body.subject}`,
+        html: wrapStoryArtEmail(
+          'Thank You for Reaching Out to STORY ART',
+          `<p>Dear ${escapeHtml(req.body.name)},</p><p>Our gallery curators have received your inquiry ("${escapeHtml(req.body.subject)}") and will reply within 1 business day.</p>`
+        ),
+      }).catch(() => undefined),
+      notifyAdminsOfVisitorInquiry({
+        visitorEmail: req.body.email,
+        visitorName: req.body.name,
+        subject: `New Gallery Inquiry: ${req.body.subject}`,
+        title: 'New Collector Contact Inquiry',
+        detailsHtml: `<p style="margin:0 0 6px;"><strong>Type:</strong> ${escapeHtml(req.body.inquiryType)}</p><p style="margin:0;"><strong>Message:</strong> ${escapeHtml(req.body.message)}</p>`,
+        textSummary: `New inquiry from ${req.body.name} (${req.body.email}): ${req.body.subject} — ${req.body.message}`,
+      }),
+    ]);
     return sendSuccess(res, inquiry, 'Thank you. Our gallery concierge will contact you shortly.', 201);
   })
 );
@@ -186,14 +260,57 @@ router.post(
   '/newsletter',
   validateRequest({ body: newsletterSchema }),
   asyncHandler(async (req, res) => {
-    const existing = await NewsletterSubscriber.findOne({ email: req.body.email });
+    const subscriberEmail = req.body.email.toLowerCase().trim();
+    const derivedName = req.body.name?.trim() || subscriberEmail.split('@')[0] || 'Collector';
+
+    let existing = await NewsletterSubscriber.findOne({ email: subscriberEmail });
+    const createdNew = !existing;
     if (existing) {
       existing.isSubscribed = true;
       await existing.save();
-      return sendSuccess(res, existing, 'You are subscribed to the STORY ART Journal');
+    } else {
+      existing = await NewsletterSubscriber.create({
+        email: subscriberEmail,
+        name: req.body.name?.trim(),
+        source: 'landing_collector_list',
+      });
     }
-    const sub = await NewsletterSubscriber.create(req.body);
-    return sendSuccess(res, sub, 'Welcome to the STORY ART Collector Journal', 201);
+
+    await ContactInquiry.create({
+      name: derivedName,
+      email: subscriberEmail,
+      subject: 'Private Collector List Inquiry',
+      message: `Collector submitted ${subscriberEmail} via the landing page Private Collector List form.`,
+      inquiryType: 'general',
+    }).catch(() => undefined);
+
+    await Promise.all([
+      notifyAdminsOfVisitorInquiry({
+        visitorEmail: subscriberEmail,
+        visitorName: req.body.name?.trim(),
+        subject: `New Collector Inquiry from ${subscriberEmail}`,
+        title: 'New Landing Page Collector Email Inquiry',
+        detailsHtml: `<p style="margin:0 0 6px;"><strong>Source:</strong> Private Collector List (Landing Page)</p><p style="margin:0;"><strong>Status:</strong> Subscribed &amp; logged in Admin Inquiries</p>`,
+        textSummary: `New landing page collector email inquiry from ${subscriberEmail}. View in ${env.frontendUrl}/admin/customers`,
+      }),
+      sendEmail({
+        to: subscriberEmail,
+        subject: 'Welcome to the STORY ART Private Collector List',
+        html: wrapStoryArtEmail(
+          'Welcome to STORY ART',
+          `<p>Thank you for joining the STORY ART Private Collector List (${escapeHtml(subscriberEmail)}).</p><p>Our gallery team has received your email and will share private auction previews, new canvas editions, and bespoke sizing guidance with you.</p>`,
+          { label: 'Explore Canvas Collection', url: `${env.frontendUrl}/shop` }
+        ),
+        text: 'Thank you for joining the STORY ART Private Collector List. Our team has received your inquiry.',
+      }).catch(() => undefined),
+    ]);
+
+    return sendSuccess(
+      res,
+      existing,
+      'Thank you! Your inquiry has been sent to our gallery team.',
+      createdNew ? 201 : 200
+    );
   })
 );
 

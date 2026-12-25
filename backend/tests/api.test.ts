@@ -1854,4 +1854,116 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(paymentConfigRes.body.data).toHaveProperty('configured');
     expect(['live', 'test', 'unconfigured']).toContain(paymentConfigRes.body.data.mode);
   });
+
+  it('Records landing collector email inquiry in database and notifies active admin email(s)', async () => {
+    const emailService = await import('../src/services/emailService');
+    const { User } = await import('../src/models/User');
+    const { ContactInquiry } = await import('../src/models/Engagement');
+    const sendEmailSpy = vi
+      .spyOn(emailService, 'sendEmail')
+      .mockResolvedValue({ status: 'sent' });
+
+    try {
+      const admins = await User.find({ role: 'super_admin', accountStatus: 'active' })
+        .select('email')
+        .lean();
+      expect(admins.length).toBeGreaterThan(0);
+
+      const visitorEmail = `collector.inquiry.${Date.now()}@example.com`;
+      const res = await request(app).post('/api/v1/newsletter').send({
+        email: visitorEmail,
+        name: 'Meera Nair',
+      });
+      expect(res.status).toBe(201);
+
+      const recordedInquiry = await ContactInquiry.findOne({ email: visitorEmail }).lean();
+      expect(recordedInquiry).toBeTruthy();
+      expect(recordedInquiry?.subject).toBe('Private Collector List Inquiry');
+
+      for (const admin of admins) {
+        expect(sendEmailSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            to: admin.email.toLowerCase(),
+            subject: expect.stringContaining(visitorEmail),
+          })
+        );
+      }
+
+      expect(sendEmailSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: visitorEmail,
+          subject: expect.stringContaining('Private Collector List'),
+        })
+      );
+    } finally {
+      sendEmailSpy.mockRestore();
+    }
+  });
+
+  it('Supports end-to-end forgot-password recovery via 6-digit OTP and reset token link', async () => {
+    const resetTargetEmail = 'collector@storyart.gallery';
+
+    // 1. Request reset OTP & token, and reject mismatched confirmPassword or wrong OTP
+    const forgotRes = await request(app).post('/api/v1/auth/forgot-password').send({
+      email: resetTargetEmail,
+    });
+    expect(forgotRes.status).toBe(200);
+    const { devOtpPreview, devResetTokenPreview } = forgotRes.body.data || {};
+    expect(devOtpPreview).toMatch(/^\d{6}$/);
+    expect(devResetTokenPreview).toBeTruthy();
+
+    const mismatchRes = await request(app).post('/api/v1/auth/reset-password').send({
+      email: resetTargetEmail,
+      otp: devOtpPreview,
+      password: 'NewPassword!2026',
+      confirmPassword: 'DifferentPassword!2026',
+    });
+    expect(mismatchRes.status).toBe(400);
+
+    const wrongOtp = devOtpPreview === '111111' ? '222222' : '111111';
+    const wrongOtpRes = await request(app).post('/api/v1/auth/reset-password').send({
+      email: resetTargetEmail,
+      otp: wrongOtp,
+      password: 'NewPassword!2026',
+      confirmPassword: 'NewPassword!2026',
+    });
+    expect(wrongOtpRes.status).toBe(400);
+    expect(wrongOtpRes.body.code).toBe('INVALID_RESET_OTP');
+
+    // 2. Valid 6-digit OTP resets password and allows sign-in with the new password
+    const otpResetRes = await request(app).post('/api/v1/auth/reset-password').send({
+      email: resetTargetEmail,
+      otp: devOtpPreview,
+      password: 'NewPassword!2026',
+      confirmPassword: 'NewPassword!2026',
+    });
+    expect(otpResetRes.status).toBe(200);
+
+    const newLoginRes = await request(app).post('/api/v1/auth/login').send({
+      loginId: resetTargetEmail,
+      password: 'NewPassword!2026',
+    });
+    expect(newLoginRes.status).toBe(200);
+
+    // 3. Request another recovery and reset back via token link to restore Collector!2026
+    const forgotSecondRes = await request(app).post('/api/v1/auth/forgot-password').send({
+      email: resetTargetEmail,
+    });
+    expect(forgotSecondRes.status).toBe(200);
+    const secondToken = forgotSecondRes.body.data?.devResetTokenPreview;
+    expect(secondToken).toBeTruthy();
+
+    const tokenResetRes = await request(app).post('/api/v1/auth/reset-password').send({
+      token: secondToken,
+      password: 'Collector!2026',
+      confirmPassword: 'Collector!2026',
+    });
+    expect(tokenResetRes.status).toBe(200);
+
+    const restoredLoginRes = await request(app).post('/api/v1/auth/login').send({
+      loginId: resetTargetEmail,
+      password: 'Collector!2026',
+    });
+    expect(restoredLoginRes.status).toBe(200);
+  });
 });

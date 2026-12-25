@@ -2,17 +2,24 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { ShieldCheck } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { apiFetch } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 
 export function StoreFooter() {
+  const pathname = usePathname() || '/';
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const user = useStoryArtStore((s) => s.user);
   const pushToast = useStoryArtStore((s) => s.pushToast);
   const isAdminUser = Boolean(user && user.role !== 'customer');
+
+  const isLandingPage = pathname === '/' || pathname === '/landing';
+  if (!isLandingPage) {
+    return null;
+  }
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,7 +32,8 @@ export function StoreFooter() {
       });
       setEmail('');
       pushToast({
-        title: 'Welcome to the STORY ART Collector Journal',
+        title: 'Inquiry sent to Story Art',
+        description: 'Our gallery team has received your email on our studio desk.',
         variant: 'success',
       });
     } catch (err) {
@@ -118,13 +126,13 @@ export function StoreFooter() {
             </ul>
           </div>
 
-          {/* Policies & Newsletter */}
+          {/* Policies & Single Landing Collector Inquiry / Journal */}
           <div className="col-span-2 min-w-0 lg:col-span-4">
             <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-brown">
-              Collector Journal
+              Private Collector List
             </h3>
             <p className="mt-3 text-sm text-brown-muted">
-              New canvas releases, room inspiration, and notes from the Story Art studio.
+              Enter your email for new canvas releases, private auction previews, and gallery inquiries.
             </p>
             <form onSubmit={handleSubscribe} className="mt-4 flex flex-col gap-2 sm:flex-row">
               <input

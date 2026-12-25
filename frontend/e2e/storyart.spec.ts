@@ -148,7 +148,16 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     for (const label of ['Home', 'Shop', 'Blinds', 'Auction', 'Sign In']) {
       await expect(mobileBottomNav.getByRole('link', { name: label })).toBeVisible();
     }
+    await expect(page.locator('footer')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Admin Login|Admin Dashboard/i })).toHaveCount(0);
 
+    await page.goto('/collections');
+    await expect(page.locator('footer')).toHaveCount(0);
+    await page.goto('/auction');
+    await expect(page.locator('footer')).toHaveCount(0);
+
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: /A little art in your inbox/i })).toHaveCount(0);
     await page.locator('footer').scrollIntoViewIfNeeded();
     const emailInput = page.locator('footer input[placeholder="Your email address"]');
     const subscribeButton = page.locator('footer form button[type="submit"]');
@@ -156,9 +165,11 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     const inputWidth = await emailInput.evaluate((element) => element.getBoundingClientRect().width);
     const buttonWidth = await subscribeButton.evaluate((element) => element.getBoundingClientRect().width);
     expect(buttonWidth).toBeCloseTo(inputWidth, 1);
+    await expect(
+      page.locator('footer').getByRole('link', { name: /Admin Login|Admin Dashboard/i })
+    ).toBeVisible();
     await assertNoOverflow(page);
 
-    await page.goto('/');
     const categoryHeading = page.getByRole('heading', { name: 'Shop canvas by style' });
     await expect(categoryHeading).toBeVisible();
     const categorySection = categoryHeading.locator('xpath=ancestor::section[1]');
@@ -839,6 +850,124 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     releaseAccountSession();
     await page.waitForURL(/\/login/);
     await expect(page.getByRole('heading', { name: /Collector Sign In/i })).toBeVisible();
+    await assertNoOverflow(page);
+  });
+
+  test('Footer & Admin button appear only on landing pages, newsletter notifies concierge, and forgot-password OTP reset succeeds', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: /A little art in your inbox/i })).toHaveCount(0);
+    await expect(page.locator('footer')).toHaveCount(1);
+    await expect(
+      page.locator('footer').getByRole('link', { name: /Admin Login|Admin Dashboard/i })
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: /Admin Login|Admin Dashboard/i })).toHaveCount(1);
+
+    const subscribePromise = page.waitForResponse(
+      (res) => res.url().includes('/api/v1/newsletter') && res.request().method() === 'POST'
+    );
+    await page
+      .locator('footer input[placeholder="Your email address"]')
+      .fill(`landing.lead.${Date.now()}@example.com`);
+    await page.locator('footer form button[type="submit"]').click();
+    const subscribeRes = await subscribePromise;
+    expect(subscribeRes.ok()).toBe(true);
+
+    await page.goto('/landing');
+    await expect(page.locator('footer')).toHaveCount(1);
+    await expect(
+      page.locator('footer').getByRole('link', { name: /Admin Login|Admin Dashboard/i })
+    ).toBeVisible();
+
+    for (const nonLandingRoute of [
+      '/shop',
+      '/shop?category=roller-blinds',
+      '/collections',
+      '/auction',
+    ]) {
+      await page.goto(nonLandingRoute);
+      await expect(page.locator('footer')).toHaveCount(0);
+      await expect(page.getByRole('link', { name: /Admin Login|Admin Dashboard/i })).toHaveCount(0);
+      await assertNoOverflow(page);
+    }
+
+    // Create an isolated test collector account, then verify full forgot-password OTP reset + login
+    const apiBase = process.env.E2E_API_URL || 'http://127.0.0.1:5059/api/v1';
+    const resetEmail = `reset.flow.${Date.now()}.${Math.floor(Math.random() * 1000)}@storyart.gallery`;
+    const uniqueMobile = `9${Math.floor(100000000 + Math.random() * 899999999)}`;
+
+    const sendRegOtpRes = await page.request.post(`${apiBase}/auth/register/send-otp`, {
+      data: { name: 'Recovery Tester', email: resetEmail, mobile: uniqueMobile, channel: 'email' },
+    });
+    expect(sendRegOtpRes.ok()).toBe(true);
+    const sendRegOtpBody = (await sendRegOtpRes.json()) as {
+      data: { verificationId: string; devOtpPreview: string };
+    };
+
+    const verifyRegOtpRes = await page.request.post(`${apiBase}/auth/register/verify-otp`, {
+      data: {
+        verificationId: sendRegOtpBody.data.verificationId,
+        otp: sendRegOtpBody.data.devOtpPreview,
+      },
+    });
+    expect(verifyRegOtpRes.ok()).toBe(true);
+    const verifyRegOtpBody = (await verifyRegOtpRes.json()) as {
+      data: { completionToken: string };
+    };
+
+    const completeRegRes = await page.request.post(`${apiBase}/auth/register/complete`, {
+      data: {
+        verificationId: sendRegOtpBody.data.verificationId,
+        completionToken: verifyRegOtpBody.data.completionToken,
+        password: 'OldPassword!2026',
+        confirmPassword: 'OldPassword!2026',
+      },
+    });
+    expect(completeRegRes.status()).toBe(201);
+
+    await page.goto('/admin/login');
+    await page.getByRole('link', { name: /Forgot password\?/i }).click();
+    await page.waitForURL(/\/forgot-password\?from=admin/);
+    await expect(page.getByRole('link', { name: /Return to Admin Sign In/i })).toBeVisible();
+
+    await page.goto('/login');
+    await page.getByRole('link', { name: /Forgot password\?/i }).click();
+    await page.waitForURL(/\/forgot-password/);
+
+    const forgotPromise = page.waitForResponse(
+      (res) => res.url().includes('/api/v1/auth/forgot-password') && res.request().method() === 'POST'
+    );
+    await page.locator('#forgot-email').fill(resetEmail);
+    await page.getByRole('button', { name: /Send Reset Code & Link/i }).click();
+    const forgotRes = await forgotPromise;
+    expect(forgotRes.ok()).toBe(true);
+    const forgotBody = (await forgotRes.json()) as { data?: { devOtpPreview?: string } };
+    const otp = forgotBody.data?.devOtpPreview;
+    expect(otp).toMatch(/^\d{6}$/);
+
+    await expect(page.getByRole('heading', { name: /Enter Recovery Code/i })).toBeVisible();
+    await page.locator('#recovery-otp').fill(otp!);
+    await page.locator('#forgot-new-password').fill('ResetPass!2026');
+    await page.locator('#forgot-confirm-password').fill('ResetPass!2026');
+    await assertNoOverflow(page);
+
+    const resetPromise = page.waitForResponse(
+      (res) => res.url().includes('/api/v1/auth/reset-password') && res.request().method() === 'POST'
+    );
+    await page.getByRole('button', { name: /^Reset Password$/i }).click();
+    const resetRes = await resetPromise;
+    expect(resetRes.ok()).toBe(true);
+
+    await page.waitForURL(/\/login\?reset=1/);
+    await expect(
+      page.getByText(/Password updated successfully\. Sign in below with your new password\./i)
+    ).toBeVisible();
+
+    await page.getByLabel(/Email Address, Mobile Number, or Login ID/i).fill(resetEmail);
+    await page.getByLabel(/^Password$/i).fill('ResetPass!2026');
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await page.waitForURL(/\/account\/profile/);
     await assertNoOverflow(page);
   });
 });

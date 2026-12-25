@@ -70,10 +70,34 @@ export const forgotSchema = z.object({
   email: z.string().trim().email().toLowerCase(),
 });
 
-export const resetSchema = z.object({
-  token: z.string().min(10),
-  password: z.string().min(8).max(128),
-});
+export const resetSchema = z
+  .object({
+    token: z.string().trim().min(10).optional(),
+    email: z.string().trim().email('Enter a valid email address').toLowerCase().optional(),
+    otp: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, 'Enter the 6-digit recovery code')
+      .optional(),
+    password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+    confirmPassword: z.string().min(8).max(128).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.token && !(data.email && data.otp)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['otp'],
+        message: 'Enter the 6-digit recovery OTP or use your password reset link',
+      });
+    }
+    if (data.confirmPassword !== undefined && data.password !== data.confirmPassword) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['confirmPassword'],
+        message: 'Passwords do not match',
+      });
+    }
+  });
 
 export const updateProfileSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),

@@ -24,6 +24,9 @@ export interface IUser extends Document {
   emailVerificationExpires?: Date;
   resetPasswordToken?: string;
   resetPasswordExpires?: Date;
+  resetPasswordOtpHash?: string;
+  resetPasswordOtpExpires?: Date;
+  resetPasswordOtpAttempts?: number;
   refreshTokens: IRefreshTokenEntry[];
   lastLoginAt?: Date;
   avatarUrl?: string;
@@ -95,6 +98,9 @@ const userSchema = new Schema<IUser>(
     emailVerificationExpires: { type: Date },
     resetPasswordToken: { type: String },
     resetPasswordExpires: { type: Date },
+    resetPasswordOtpHash: { type: String },
+    resetPasswordOtpExpires: { type: Date },
+    resetPasswordOtpAttempts: { type: Number, default: 0 },
     refreshTokens: { type: [refreshTokenSchema], default: [] },
     lastLoginAt: { type: Date },
     avatarUrl: { type: String },

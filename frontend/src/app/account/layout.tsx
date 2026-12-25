@@ -12,7 +12,6 @@ import {
   Package,
   User as UserIcon,
 } from 'lucide-react';
-import { StoreFooter } from '@/components/layout/StoreFooter';
 import { StoreHeader } from '@/components/layout/StoreHeader';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
@@ -166,7 +165,6 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
             <section className="lg:col-span-9">{children}</section>
           </div>
       </main>
-      <StoreFooter />
       <MobileBottomNav />
     </div>
   );

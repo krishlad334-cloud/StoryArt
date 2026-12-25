@@ -15,6 +15,7 @@ function AdminLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirect = searchParams.get('redirect') || '/admin/dashboard';
+  const resetSuccess = searchParams.get('reset') === '1';
 
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
@@ -102,6 +103,12 @@ function AdminLoginForm() {
           </p>
         </div>
 
+        {resetSuccess && (
+          <div className="mt-5 rounded-[3px] bg-sage/20 p-3 text-xs text-brown">
+            Administrator password updated successfully. Sign in with your new password.
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
             <label htmlFor="admin-login-id" className="mb-1 block text-xs font-medium text-brown">
@@ -123,7 +130,7 @@ function AdminLoginForm() {
               <label htmlFor="admin-password" className="font-medium text-brown">
                 Password
               </label>
-              <Link href="/forgot-password" className="text-brown-muted hover:text-brown">
+              <Link href="/forgot-password?from=admin" className="text-brown-muted hover:text-brown">
                 Forgot password?
               </Link>
             </div>

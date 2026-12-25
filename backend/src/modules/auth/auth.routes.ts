@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { Router, Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { env, integrationStatus } from '../../config/env';
+import { isAllowedCorsOrigin } from '../../config/cors';
 import { authenticate, AuthenticatedRequest, optionalAuth } from '../../middlewares/auth';
 import { authRateLimiter } from '../../middlewares/rateLimiter';
 import { validateRequest } from '../../middlewares/validateRequest';
@@ -862,6 +863,22 @@ router.post(
   })
 );
 
+const resolveResetOrigin = (req: Request): string => {
+  const originHeader =
+    typeof req.headers.origin === 'string' ? req.headers.origin.trim().replace(/\/+$/, '') : '';
+  if (
+    originHeader &&
+    /^https?:\/\//i.test(originHeader) &&
+    isAllowedCorsOrigin(originHeader, env.corsOrigins, env.isProd)
+  ) {
+    return originHeader;
+  }
+  return env.frontendUrl;
+};
+
+const computeRecoveryOtpHash = (email: string, otp: string): string =>
+  hashToken(`recovery-otp:${email.toLowerCase().trim()}:${otp}`);
+
 router.post(
   '/forgot-password',
   authRateLimiter,
@@ -870,29 +887,83 @@ router.post(
     const { email } = req.body;
     const user = await User.findOne({ email });
 
-    if (user) {
+    let devOtpPreview: string | undefined;
+    let devResetTokenPreview: string | undefined;
+
+    if (user && user.accountStatus === 'active') {
       const rawToken = crypto.randomBytes(24).toString('hex');
+      const recoveryOtp = crypto.randomInt(100000, 1000000).toString();
+      const resetOrigin = resolveResetOrigin(req);
+      const resetUrl = `${resetOrigin}/reset-password?token=${rawToken}`;
+
       user.resetPasswordToken = hashToken(rawToken);
       user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000);
+      user.resetPasswordOtpHash = computeRecoveryOtpHash(user.email, recoveryOtp);
+      user.resetPasswordOtpExpires = new Date(Date.now() + 15 * 60 * 1000);
+      user.resetPasswordOtpAttempts = 0;
       await user.save();
+
+      const suppressLiveRecoveryDispatch =
+        env.isTest ||
+        (!env.isProd &&
+          process.env.E2E_HIGH_RATE_LIMIT === 'true' &&
+          /@storyart\.gallery$/i.test(user.email));
+
+      if (suppressLiveRecoveryDispatch) {
+        devOtpPreview = recoveryOtp;
+        devResetTokenPreview = rawToken;
+      } else {
+        if (!integrationStatus.emailConfigured) {
+          throw new AppError(
+            'Password recovery email service is pending SMTP configuration on the server.',
+            503,
+            'EMAIL_PROVIDER_UNCONFIGURED'
+          );
+        }
+
+        const recoveryHtml = wrapStoryArtEmail(
+          'Reset Your STORY ART Password',
+          `<p>Hi ${escapeHtml(user.name)},</p>
+           <p>We received a request to reset the password for your STORY ART account (${escapeHtml(user.email)}).</p>
+           <p>Enter this 6-digit verification code on the Forgot Password screen (valid for 15 minutes):</p>
+           <div style="margin:20px 0;padding:14px 20px;background:#F8F4EC;border:1px solid #E8D8C5;text-align:center;font-size:28px;font-weight:700;letter-spacing:0.35em;color:#183D34;">
+             ${recoveryOtp}
+           </div>
+           <p>Or click the button below to choose a new password directly (valid for 1 hour):</p>`,
+          { label: 'Reset Password', url: resetUrl }
+        );
+
+        const deliveryResult = await sendEmail({
+          to: user.email,
+          subject: `${recoveryOtp} is your STORY ART password reset code`,
+          html: recoveryHtml,
+          text: `Your STORY ART password reset code is ${recoveryOtp} (valid 15 minutes), or open: ${resetUrl}`,
+        });
+
+        if (deliveryResult.status === 'failed') {
+          throw new AppError(
+            `Could not send password reset email: ${deliveryResult.reason || 'delivery failed'}`,
+            502,
+            'RECOVERY_EMAIL_FAILED'
+          );
+        }
+      }
 
       await dispatchNotification({
         userId: user._id,
         type: 'auth',
         title: 'Password Reset Requested',
-        message: 'A password reset link has been sent to your email address.',
-        emailTo: user.email,
-        emailSubject: 'Reset Your STORY ART Password',
-        emailBodyHtml: `<p>Hi ${escapeHtml(user.name)},</p><p>Use the button below to reset your password within 1 hour.</p>`,
-        ctaLabel: 'Reset Password',
-        ctaUrl: `${env.frontendUrl}/reset-password?token=${rawToken}`,
-      });
+        message: 'A password recovery code and reset link were sent to your registered email.',
+      }).catch(() => undefined);
     }
 
     return sendSuccess(
       res,
-      null,
-      'If an account exists with this email, a password reset link has been dispatched.'
+      {
+        ...(devOtpPreview ? { devOtpPreview } : {}),
+        ...(devResetTokenPreview ? { devResetTokenPreview } : {}),
+      },
+      'If an account exists with this email, a verification code and reset link have been sent.'
     );
   })
 );
@@ -902,27 +973,89 @@ router.post(
   authRateLimiter,
   validateRequest({ body: resetSchema }),
   asyncHandler(async (req, res) => {
-    const { token, password } = req.body;
-    const hashed = hashToken(token);
+    const { token, email, otp, password } = req.body;
+    let user: IUser | null = null;
 
-    const user = await User.findOne({
-      resetPasswordToken: hashed,
-      resetPasswordExpires: { $gt: new Date() },
-    });
+    if (token) {
+      const hashed = hashToken(token);
+      user = await User.findOne({
+        resetPasswordToken: hashed,
+        resetPasswordExpires: { $gt: new Date() },
+      });
+      if (!user) {
+        throw new AppError('Reset link is invalid or has expired', 400, 'INVALID_RESET_TOKEN');
+      }
+    } else if (email && otp) {
+      const candidate = await User.findOne({
+        email: email.toLowerCase().trim(),
+        resetPasswordOtpExpires: { $gt: new Date() },
+      });
+      if (!candidate || !candidate.resetPasswordOtpHash) {
+        throw new AppError(
+          'Password reset code has expired or is invalid. Please request a new code.',
+          400,
+          'INVALID_RESET_OTP'
+        );
+      }
+      if ((candidate.resetPasswordOtpAttempts || 0) >= MAX_OTP_ATTEMPTS) {
+        candidate.resetPasswordOtpHash = undefined;
+        candidate.resetPasswordOtpExpires = undefined;
+        await candidate.save();
+        throw new AppError(
+          'Too many incorrect recovery code attempts. Please request a new code.',
+          429,
+          'RESET_OTP_LOCKED'
+        );
+      }
+      const submittedHash = computeRecoveryOtpHash(candidate.email, otp);
+      const validOtp =
+        submittedHash.length === candidate.resetPasswordOtpHash.length &&
+        crypto.timingSafeEqual(
+          Buffer.from(submittedHash),
+          Buffer.from(candidate.resetPasswordOtpHash)
+        );
+      if (!validOtp) {
+        candidate.resetPasswordOtpAttempts = (candidate.resetPasswordOtpAttempts || 0) + 1;
+        await candidate.save();
+        const remaining = Math.max(0, MAX_OTP_ATTEMPTS - candidate.resetPasswordOtpAttempts);
+        throw new AppError(
+          remaining > 0
+            ? `Incorrect recovery code. ${remaining} attempt(s) remaining.`
+            : 'Too many incorrect recovery code attempts. Please request a new code.',
+          400,
+          'INVALID_RESET_OTP'
+        );
+      }
+      user = candidate;
+    }
 
     if (!user) {
-      throw new AppError('Reset token is invalid or has expired', 400, 'INVALID_RESET_TOKEN');
+      throw new AppError('Reset token or verification code is invalid', 400, 'INVALID_RESET_TOKEN');
     }
 
     user.passwordHash = await bcrypt.hash(password, env.bcryptRounds);
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
+    user.resetPasswordOtpHash = undefined;
+    user.resetPasswordOtpExpires = undefined;
+    user.resetPasswordOtpAttempts = 0;
     user.refreshTokens = [];
     await user.save();
 
+    await dispatchNotification({
+      userId: user._id,
+      type: 'auth',
+      title: 'Password Updated',
+      message: 'Your STORY ART account password was successfully changed.',
+    }).catch(() => undefined);
+
     clearAuthCookies(res, req);
 
-    return sendSuccess(res, null, 'Password has been reset successfully. Please sign in.');
+    return sendSuccess(
+      res,
+      null,
+      'Password has been reset successfully. Please sign in with your new password.'
+    );
   })
 );
 
