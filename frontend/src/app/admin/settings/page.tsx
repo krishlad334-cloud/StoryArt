@@ -137,7 +137,7 @@ export default function AdminSettingsPage() {
       );
 
       if (res.data.accessToken || res.data.refreshToken) {
-        setStoredAuthTokens(res.data.accessToken, res.data.refreshToken);
+        setStoredAuthTokens(res.data.accessToken, res.data.refreshToken, res.data.user.role);
       }
       setUser(res.data.user);
       setCurrentPassword('');

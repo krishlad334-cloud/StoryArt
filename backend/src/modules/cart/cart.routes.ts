@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { Types } from 'mongoose';
-import { authenticate, AuthenticatedRequest, optionalAuth } from '../../middlewares/auth';
+import { authenticate, AuthenticatedRequest } from '../../middlewares/auth';
 import { validateRequest } from '../../middlewares/validateRequest';
 import { Cart, ICart } from '../../models/Cart';
 import { Product } from '../../models/Product';
@@ -12,7 +12,7 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { addCartItemSchema, updateCartItemSchema } from '../../validators/commerce.validators';
 
 const router = Router();
-router.use(optionalAuth);
+router.use(authenticate);
 
 const getGuestSessionId = (req: AuthenticatedRequest): string | null => {
   const headerId = req.headers['x-guest-session-id'];

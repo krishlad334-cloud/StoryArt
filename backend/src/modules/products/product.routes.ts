@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { FilterQuery, SortOrder } from 'mongoose';
+import { authenticate } from '../../middlewares/auth';
 import { Category } from '../../models/Category';
 import { DigitalAsset } from '../../models/DigitalAsset';
 import { IProduct, Product } from '../../models/Product';
@@ -16,6 +17,7 @@ import {
 import { getOrSetCache } from '../../utils/memoryCache';
 
 const router = Router();
+router.use(authenticate);
 const CARD_PRODUCT_PROJECTION = '-description -seo -customizerOptions';
 
 const populateProduct = (query: any) =>
@@ -40,7 +42,7 @@ router.get(
       ).lean();
       return interleaveCanvasAndRollerBlinds(items).slice(0, limit);
     });
-    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'private, no-store');
     return sendSuccess(res, data);
   })
 );
@@ -61,7 +63,7 @@ router.get(
       ).lean();
       return interleaveCanvasAndRollerBlinds(items).slice(0, limit);
     });
-    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'private, no-store');
     return sendSuccess(res, data);
   })
 );
@@ -82,7 +84,7 @@ router.get(
       ).lean();
       return interleaveCanvasAndRollerBlinds(items).slice(0, limit);
     });
-    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'private, no-store');
     return sendSuccess(res, data);
   })
 );
@@ -102,7 +104,7 @@ router.get(
           .limit(limit)
       ).lean();
     });
-    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'private, no-store');
     return sendSuccess(res, data);
   })
 );
@@ -265,7 +267,7 @@ router.get(
       return { items, total };
     });
 
-    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'private, no-store');
     return sendSuccess(res, result.items, 'Products fetched', 200, {
       page: pageNum,
       limit: limitNum,
@@ -302,7 +304,7 @@ router.get(
       ).lean()
     );
 
-    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'private, no-store');
     return sendSuccess(res, related);
   })
 );

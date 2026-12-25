@@ -342,7 +342,7 @@ function RegisterFlow() {
       );
 
       if (res.data.accessToken || res.data.refreshToken) {
-        setStoredAuthTokens(res.data.accessToken, res.data.refreshToken);
+        setStoredAuthTokens(res.data.accessToken, res.data.refreshToken, res.data.user.role);
       }
       setUser(res.data.user);
       await mergeGuestCart();
@@ -351,7 +351,7 @@ function RegisterFlow() {
         description: 'You can now sign in with your email address or mobile number.',
         variant: 'success',
       });
-      router.push(redirect.startsWith('/') ? redirect : '/account/profile');
+      router.replace(redirect.startsWith('/') ? redirect : '/account/profile');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration could not be completed');
     } finally {

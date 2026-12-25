@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -33,13 +33,14 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   const user = useStoryArtStore((s) => s.user);
   const authLoaded = useStoryArtStore((s) => s.authLoaded);
   const logout = useStoryArtStore((s) => s.logout);
+  const isSigningOutRef = useRef(false);
 
   useEffect(() => {
     router.prefetch('/login');
   }, [router]);
 
   useEffect(() => {
-    if (authLoaded && !user) {
+    if (authLoaded && !user && !isSigningOutRef.current) {
       const target =
         pathname && pathname !== '/account'
           ? `/login?redirect=${encodeURIComponent(pathname)}`
@@ -77,8 +78,9 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
                 <button
                   type="button"
                   onClick={async () => {
+                    isSigningOutRef.current = true;
                     await logout();
-                    router.push('/');
+                    router.replace('/login');
                   }}
                   className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[3px] border border-[#C66B6B]/40 bg-[#F8E4E4]/50 px-3 text-xs font-semibold text-[#9E4747] transition-colors hover:bg-[#F8E4E4]"
                 >
@@ -150,8 +152,9 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
                   <button
                     type="button"
                     onClick={async () => {
+                      isSigningOutRef.current = true;
                       await logout();
-                      router.push('/');
+                      router.replace('/login');
                     }}
                     className="inline-flex shrink-0 items-center gap-2.5 rounded-[3px] px-3 py-2.5 text-left text-xs font-medium text-[#9E4747] hover:bg-[#F8E4E4]/60"
                   >

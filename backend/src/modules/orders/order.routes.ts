@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { Router } from 'express';
 import { Types } from 'mongoose';
 import { env } from '../../config/env';
-import { authenticate, AuthenticatedRequest, optionalAuth } from '../../middlewares/auth';
+import { authenticate, AuthenticatedRequest } from '../../middlewares/auth';
 import { validateRequest } from '../../middlewares/validateRequest';
 import { Cart } from '../../models/Cart';
 import { Coupon } from '../../models/Coupon';
@@ -23,9 +23,11 @@ import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { hydrateOrderItemsWithValidImages } from '../../utils/orderImageHelper';
+import { isAdminRole } from '../../utils/permissions';
 import { createOrderSchema } from '../../validators/commerce.validators';
 
 const router = Router();
+router.use(authenticate);
 
 const generateOrderNumber = (): string => {
   const d = new Date();
@@ -58,7 +60,6 @@ const rollbackStockReservations = async (
 
 router.post(
   '/',
-  optionalAuth,
   validateRequest({ body: createOrderSchema }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const {
@@ -74,27 +75,14 @@ router.post(
       idempotencyKey,
     } = req.body;
 
-    if (!req.user && !guestEmail) {
-      throw new AppError(
-        'Please sign in or provide a guest email address to place an order',
-        400,
-        'CUSTOMER_INFO_REQUIRED'
-      );
+    if (!req.user) {
+      throw new AppError('Authentication required to place an order', 401, 'AUTH_REQUIRED');
     }
 
-    const guestSessionId =
-      typeof req.headers['x-guest-session-id'] === 'string'
-        ? req.headers['x-guest-session-id']
-        : req.cookies?.guestSessionId;
-
     if (idempotencyKey) {
-      const existingOrder = await Order.findOne({ idempotencyKey }).select('+guestSessionId');
+      const existingOrder = await Order.findOne({ idempotencyKey });
       if (existingOrder) {
-        const sameOwner = req.user
-          ? String(existingOrder.user) === String(req.user._id)
-          : !existingOrder.user &&
-            Boolean(guestSessionId) &&
-            existingOrder.guestSessionId === guestSessionId;
+        const sameOwner = String(existingOrder.user) === String(req.user._id);
         if (!sameOwner) {
           throw new AppError(
             'Idempotency key is already associated with another order',
@@ -107,11 +95,7 @@ router.post(
       }
     }
 
-    const userCart = req.user
-      ? await Cart.findOne({ user: req.user._id })
-      : guestSessionId
-      ? await Cart.findOne({ guestSessionId })
-      : null;
+    const userCart = await Cart.findOne({ user: req.user._id });
 
     const sourceItems =
       directItems && directItems.length > 0
@@ -209,10 +193,9 @@ router.post(
         _id: orderId,
         orderNumber: generateOrderNumber(),
         idempotencyKey,
-        user: req.user?._id || null,
-        guestSessionId: req.user ? undefined : guestSessionId,
-        guestEmail: guestEmail || req.user?.email,
-        guestPhone: guestPhone || req.user?.mobile,
+        user: req.user._id,
+        guestEmail: guestEmail || req.user.email,
+        guestPhone: guestPhone || req.user.mobile,
         orderType,
         items: orderItems,
         pricing: {
@@ -246,12 +229,8 @@ router.post(
       await rollbackStockReservations(reservedSoFar);
       const mongoError = error as { code?: number; keyPattern?: Record<string, unknown> };
       if (idempotencyKey && mongoError.code === 11000 && mongoError.keyPattern?.idempotencyKey) {
-        const existingOrder = await Order.findOne({ idempotencyKey }).select('+guestSessionId');
-        const sameOwner = existingOrder && (req.user
-          ? String(existingOrder.user) === String(req.user._id)
-          : !existingOrder.user &&
-            Boolean(guestSessionId) &&
-            existingOrder.guestSessionId === guestSessionId);
+        const existingOrder = await Order.findOne({ idempotencyKey });
+        const sameOwner = existingOrder && String(existingOrder.user) === String(req.user._id);
         if (existingOrder && sameOwner) {
           existingOrder.guestSessionId = undefined;
           return sendSuccess(res, existingOrder, 'Existing order returned for checkout retry');
@@ -317,7 +296,7 @@ router.post(
 
 router.post(
   '/track-lookup',
-  asyncHandler(async (req, res) => {
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
     const orderNumber = String(req.body?.orderNumber || '').trim().toUpperCase();
     const email = String(req.body?.email || '').trim().toLowerCase();
 
@@ -334,7 +313,17 @@ router.post(
       throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
     }
 
-    const populatedUser = order.user as { email?: string } | null;
+    const populatedUser = order.user as { _id?: unknown; email?: string } | null;
+    const isAdmin = isAdminRole(req.user!.role);
+    const ownsOrder = Boolean(
+      populatedUser?._id
+        ? String(populatedUser._id) === String(req.user!._id)
+        : order.user && String(order.user) === String(req.user!._id)
+    );
+    if (!isAdmin && !ownsOrder) {
+      throw new AppError('You are not authorized to view this order tracking', 403, 'FORBIDDEN');
+    }
+
     const matchesGuest = order.guestEmail?.toLowerCase() === email;
     const matchesShipping = order.shippingAddressSnapshot?.email?.toLowerCase() === email;
     const matchesAccount = populatedUser?.email?.toLowerCase() === email;
@@ -355,8 +344,6 @@ router.post(
     });
   })
 );
-
-router.use(authenticate);
 
 router.get(
   '/',

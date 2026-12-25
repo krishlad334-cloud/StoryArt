@@ -29,10 +29,6 @@ function AdminLoginForm() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
-    router.prefetch('/admin/dashboard');
-  }, [router]);
-
-  useEffect(() => {
     if (authLoaded && user && user.role !== 'customer') {
       const target = redirect.startsWith('/admin') && redirect !== '/admin/login'
         ? redirect
@@ -67,10 +63,10 @@ function AdminLoginForm() {
       }
 
       if (res.data.accessToken || res.data.refreshToken) {
-        setStoredAuthTokens(res.data.accessToken, res.data.refreshToken);
+        setStoredAuthTokens(res.data.accessToken, res.data.refreshToken, res.data.user.role);
       }
-      setUser(res.data.user);
       pushToast({ title: `Welcome to Admin Studio, ${res.data.user.name}`, variant: 'success' });
+      setUser(res.data.user);
 
       const target =
         redirect.startsWith('/admin') && redirect !== '/admin/login'

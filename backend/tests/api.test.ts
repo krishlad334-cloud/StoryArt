@@ -201,6 +201,11 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     });
     expect(admin.status).toBe(200);
     adminCookie = admin.headers['set-cookie'] as unknown as string[];
+    for (const cookieHeader of adminCookie) {
+      if (cookieHeader.startsWith('accessToken=') || cookieHeader.startsWith('refreshToken=')) {
+        expect(cookieHeader).not.toMatch(/\b(Max-Age|Expires)=/i);
+      }
+    }
 
     const refreshedAdmin = await request(app)
       .post('/api/v1/auth/refresh')
@@ -239,6 +244,27 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(adminAllowed.body.data.metrics.totalProducts).toBeGreaterThanOrEqual(10);
   });
 
+  it('Requires authentication across catalog, homepage, cart, orders, auctions, uploads, and payments', async () => {
+    const protectedRequests = await Promise.all([
+      request(app).get('/api/v1/products'),
+      request(app).get('/api/v1/categories'),
+      request(app).get('/api/v1/homepage'),
+      request(app).get('/api/v1/auctions'),
+      request(app).get('/api/v1/cart'),
+      request(app).post('/api/v1/orders').send({}),
+      request(app).post('/api/v1/orders/track-lookup').send({ orderNumber: 'SA-ANY', email: 'a@b.com' }),
+      request(app).get('/api/v1/payments/config'),
+      request(app).post('/api/v1/payments/create').send({}),
+      request(app).post('/api/v1/payments/verify').send({}),
+      request(app).post('/api/v1/uploads/custom-frame'),
+      request(app).post('/api/v1/newsletter').send({ email: 'anon@example.com' }),
+    ]);
+
+    for (const res of protectedRequests) {
+      expect(res.status).toBe(401);
+    }
+  });
+
   it('Limits public product browsing to canvas artwork', async () => {
     const [
       productsRes,
@@ -250,10 +276,10 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       inventoryRes,
     ] =
       await Promise.all([
-        request(app).get('/api/v1/products?limit=48'),
-        request(app).get('/api/v1/categories'),
-        request(app).get('/api/v1/homepage'),
-        request(app).get('/api/v1/products?category=digital-templates'),
+        request(app).get('/api/v1/products?limit=48').set('Cookie', customerCookie),
+        request(app).get('/api/v1/categories').set('Cookie', customerCookie),
+        request(app).get('/api/v1/homepage').set('Cookie', customerCookie),
+        request(app).get('/api/v1/products?category=digital-templates').set('Cookie', customerCookie),
         request(app)
           .get('/api/v1/admin/products?canvasOnly=true&limit=50')
           .set('Cookie', adminCookie),
@@ -327,9 +353,9 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
 
     const { Product } = await import('../src/models/Product');
     const digitalProduct = await Product.findOne({ productType: 'digital' });
-    const hiddenDigitalProduct = await request(app).get(
-      `/api/v1/products/${digitalProduct?.slug}`
-    );
+    const hiddenDigitalProduct = await request(app)
+      .get(`/api/v1/products/${digitalProduct?.slug}`)
+      .set('Cookie', customerCookie);
     expect(hiddenDigitalProduct.status).toBe(404);
   });
 
@@ -398,7 +424,9 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(updated.body.data.variants[0].price).toBe(4500);
     expect(updated.body.data.variants[0].availableStock).toBe(6);
 
-    const customerCatalog = await request(app).get(`/api/v1/products/${slug}`);
+    const customerCatalog = await request(app)
+      .get(`/api/v1/products/${slug}`)
+      .set('Cookie', customerCookie);
     expect(customerCatalog.status).toBe(200);
     expect(customerCatalog.body.data.product.variants[0].price).toBe(4500);
 
@@ -409,7 +437,9 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
   });
 
   it('Returns the same order on checkout retry without reserving inventory twice', async () => {
-    const products = await request(app).get('/api/v1/products?limit=48');
+    const products = await request(app)
+      .get('/api/v1/products?limit=48')
+      .set('Cookie', customerCookie);
     const product = products.body.data.find(
       (item: { variants: Array<{ availableStock: number }> }) =>
         item.variants.some((variant) => variant.availableStock > 1)
@@ -468,27 +498,47 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
   });
 
   it('Filters published products accurately from MongoDB', async () => {
-    const res = await request(app).get('/api/v1/products?category=canvas-art');
+    const res = await request(app)
+      .get('/api/v1/products?category=canvas-art')
+      .set('Cookie', customerCookie);
     expect(res.status).toBe(200);
     expect(res.body.data.length).toBeGreaterThan(0);
     expect(res.body.data.every((p: { productType: string }) => p.productType === 'physical')).toBe(true);
   });
 
-  it('Supports guest cart, login merge, coupon calculation, and blocks COD on digital/mixed orders', async () => {
-    const productsRes = await request(app).get('/api/v1/products?limit=20');
+  it('Requires login on cart endpoints, supports login merge, coupon calculation, and blocks COD on digital/mixed orders', async () => {
+    const productsRes = await request(app)
+      .get('/api/v1/products?limit=20')
+      .set('Cookie', customerCookie);
     const physicalProd = productsRes.body.data.find(
       (p: { productType: string }) => p.productType === 'physical'
     );
     const { Product } = await import('../src/models/Product');
+    const { Cart } = await import('../src/models/Cart');
     const digitalProd = await Product.findOne({ productType: 'digital' }).lean();
     expect(digitalProd).toBeTruthy();
 
     const guestId = 'guest-session-test-12345';
-    const addGuest = await request(app)
+    const addGuestDenied = await request(app)
       .post('/api/v1/cart/items')
       .set('x-guest-session-id', guestId)
       .send({ productId: physicalProd._id, variantId: physicalProd.variants[0]._id, quantity: 1 });
-    expect(addGuest.status).toBe(201);
+    expect(addGuestDenied.status).toBe(401);
+
+    await Cart.deleteMany({ guestSessionId: guestId });
+    await Cart.create({
+      guestSessionId: guestId,
+      items: [
+        {
+          product: physicalProd._id,
+          variantId: physicalProd.variants[0]._id,
+          productType: physicalProd.productType,
+          titleSnapshot: physicalProd.title,
+          unitPriceSnapshot: physicalProd.variants[0].discountPrice || physicalProd.variants[0].price,
+          quantity: 1,
+        },
+      ],
+    });
 
     const mergeRes = await request(app)
       .post('/api/v1/cart/merge')
@@ -643,8 +693,10 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(unauthFile.status).toBe(403);
   });
 
-  it('Clears a guest cart only after captured payment is verified', async () => {
-    const products = await request(app).get('/api/v1/products?limit=48');
+  it('Clears authenticated cart only after captured payment is verified and enforces order ownership', async () => {
+    const products = await request(app)
+      .get('/api/v1/products?limit=48')
+      .set('Cookie', secondCustomerCookie);
     const product = products.body.data.find(
       (item: { variants: Array<{ availableStock: number }> }) =>
         item.variants.some((variant) => variant.availableStock > 0)
@@ -653,28 +705,27 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     const variant = product.variants.find(
       (item: { availableStock: number }) => item.availableStock > 0
     );
-    const guestSessionId = `sa_guest_checkout_${Date.now()}`;
+
+    await request(app).delete('/api/v1/cart').set('Cookie', secondCustomerCookie);
 
     const cartAdded = await request(app)
       .post('/api/v1/cart/items')
-      .set('x-guest-session-id', guestSessionId)
+      .set('Cookie', secondCustomerCookie)
       .send({ productId: product._id, variantId: variant._id, quantity: 1 });
     expect(cartAdded.status).toBe(201);
     expect(cartAdded.body.data.items).toHaveLength(1);
 
     const orderResponse = await request(app)
       .post('/api/v1/orders')
-      .set('x-guest-session-id', guestSessionId)
+      .set('Cookie', secondCustomerCookie)
       .send({
         idempotencyKey: crypto.randomUUID(),
-        guestEmail: 'guest.checkout@storyart.gallery',
-        guestPhone: '9810012345',
         paymentMethod: 'razorpay',
         shippingMethod: 'standard',
         shippingAddress: {
-          fullName: 'Guest Collector',
+          fullName: 'Ananya Collector',
           phone: '9810012345',
-          email: 'guest.checkout@storyart.gallery',
+          email: 'ananya@storyart.gallery',
           line1: '21 Marine Drive',
           city: 'Mumbai',
           state: 'Maharashtra',
@@ -686,10 +737,11 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     const order = orderResponse.body.data;
 
     const { Payment } = await import('../src/models/Payment');
-    const gatewayOrderId = `order_guest_${Date.now()}`;
-    const gatewayPaymentId = `pay_guest_${Date.now()}`;
+    const gatewayOrderId = `order_auth_${Date.now()}`;
+    const gatewayPaymentId = `pay_auth_${Date.now()}`;
     await Payment.create({
       order: order._id,
+      user: order.user,
       amount: order.pricing.grandTotal,
       currency: 'INR',
       gateway: 'razorpay',
@@ -702,6 +754,19 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET!)
       .update(`${gatewayOrderId}|${gatewayPaymentId}`)
       .digest('hex');
+
+    // Another customer cannot verify/hijack someone else's order payment
+    const crossUserVerify = await request(app)
+      .post('/api/v1/payments/verify')
+      .set('Cookie', customerCookie)
+      .send({
+        orderId: order._id,
+        razorpay_order_id: gatewayOrderId,
+        razorpay_payment_id: gatewayPaymentId,
+        razorpay_signature: validSignature,
+      });
+    expect(crossUserVerify.status).toBe(403);
+
     const razorpayService = await import('../src/services/razorpayService');
     const gatewayVerification = vi
       .spyOn(razorpayService, 'isRazorpayPaymentCaptured')
@@ -709,7 +774,7 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
 
     const verified = await request(app)
       .post('/api/v1/payments/verify')
-      .set('x-guest-session-id', guestSessionId)
+      .set('Cookie', secondCustomerCookie)
       .send({
         orderId: order._id,
         razorpay_order_id: gatewayOrderId,
@@ -721,7 +786,7 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
 
     const cartAfterPayment = await request(app)
       .get('/api/v1/cart')
-      .set('x-guest-session-id', guestSessionId);
+      .set('Cookie', secondCustomerCookie);
     expect(cartAfterPayment.status).toBe(200);
     expect(cartAfterPayment.body.data.items).toHaveLength(0);
     gatewayVerification.mockRestore();
@@ -774,13 +839,15 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     );
     expect(created.body.data.status).toBe('scheduled');
 
-    const publicListing = await request(app).get('/api/v1/auctions?status=scheduled');
+    const publicListing = await request(app)
+      .get('/api/v1/auctions?status=scheduled')
+      .set('Cookie', customerCookie);
     const publicAuction = publicListing.body.data.find(
       (auction: { _id: string }) => auction._id === created.body.data._id
     );
     expect(publicAuction?.product.title).toBe(canvasProduct!.title);
 
-    const homepage = await request(app).get('/api/v1/homepage');
+    const homepage = await request(app).get('/api/v1/homepage').set('Cookie', customerCookie);
     expect(homepage.status).toBe(200);
     const featuredAuction = homepage.body.data.liveAuctions.find(
       (auction: { _id: string }) => auction._id === created.body.data._id
@@ -807,7 +874,9 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
   });
 
   it('Enforces Live Auction bidding rules, anti-sniping, simultaneous race safety, and automatic closure', async () => {
-    const allBeforeClose = await request(app).get('/api/v1/auctions');
+    const allBeforeClose = await request(app)
+      .get('/api/v1/auctions')
+      .set('Cookie', customerCookie);
     expect(allBeforeClose.status).toBe(200);
     const statusesBeforeClose = allBeforeClose.body.data.map(
       (auction: { status: string }) => auction.status
@@ -818,7 +887,9 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       expect(statusesBeforeClose.lastIndexOf('live')).toBeLessThan(firstNonLiveIdx);
     }
 
-    const auctionsRes = await request(app).get('/api/v1/auctions?status=live');
+    const auctionsRes = await request(app)
+      .get('/api/v1/auctions?status=live')
+      .set('Cookie', customerCookie);
     expect(auctionsRes.status).toBe(200);
     const liveAuction = auctionsRes.body.data[0];
     expect(liveAuction).toBeTruthy();
@@ -971,7 +1042,9 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       .send({ title: 'Curated Studio Canvas Exhibition' });
     expect(patchHeroRes.status).toBe(200);
 
-    const syncedHomepageRes = await request(app).get('/api/v1/homepage');
+    const syncedHomepageRes = await request(app)
+      .get('/api/v1/homepage')
+      .set('Cookie', customerCookie);
     const publicHero = (syncedHomepageRes.body.data.sections as Array<{ sectionKey: string; title: string }>).find(
       (s) => s.sectionKey === 'hero'
     );
@@ -1019,14 +1092,26 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(bearerPriorityRes.status).toBe(200);
     expect(bearerPriorityRes.body.data.user.email).toBe('collector@storyart.gallery');
 
-    // Track lookup matches signed-in customer email even if shippingAddress.email was omitted
+    // Track lookup matches signed-in customer order & blocks unrelated users
     const { Order } = await import('../src/models/Order');
     const ananyaOrder = await Order.findOne({ orderType: 'auction' }).lean();
     expect(ananyaOrder).toBeTruthy();
-    const trackRes = await request(app).post('/api/v1/orders/track-lookup').send({
-      orderNumber: ananyaOrder!.orderNumber,
-      email: 'ananya@storyart.gallery',
-    });
+    const deniedTrack = await request(app)
+      .post('/api/v1/orders/track-lookup')
+      .set('Cookie', customerCookie)
+      .send({
+        orderNumber: ananyaOrder!.orderNumber,
+        email: 'ananya@storyart.gallery',
+      });
+    expect(deniedTrack.status).toBe(403);
+
+    const trackRes = await request(app)
+      .post('/api/v1/orders/track-lookup')
+      .set('Cookie', secondCustomerCookie)
+      .send({
+        orderNumber: ananyaOrder!.orderNumber,
+        email: 'ananya@storyart.gallery',
+      });
     expect(trackRes.status).toBe(200);
     expect(trackRes.body.data.orderNumber).toBe(ananyaOrder!.orderNumber);
 
@@ -1055,6 +1140,7 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     );
     const uploadRes = await request(app)
       .post('/api/v1/uploads/custom-frame')
+      .set('Cookie', customerCookie)
       .attach('image', samplePng, 'test-frame.png');
     expect(uploadRes.status).toBe(201);
     const pubPath = uploadRes.body.data.publicId as string;
@@ -1072,6 +1158,7 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     misnamedWebp.write('VP8 ', 12, 'ascii');
     const webpUpload = await request(app)
       .post('/api/v1/uploads/custom-frame')
+      .set('Cookie', customerCookie)
       .attach('image', misnamedWebp, 'mismatched.jpg');
     expect(webpUpload.status).toBe(201);
     const webpPath = webpUpload.body.data.publicId as string;
@@ -1126,7 +1213,9 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(custDenied.status).toBe(403);
 
     // 2. Admin multi-image + multi-variant canvas product creation & storefront sync
-    const catRes = await request(app).get('/api/v1/categories');
+    const catRes = await request(app)
+      .get('/api/v1/categories')
+      .set('Cookie', customerCookie);
     const firstCat = catRes.body.data[0];
     expect(firstCat).toBeTruthy();
 
@@ -1192,8 +1281,10 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(createdProduct.images.length).toBe(2);
     expect(createdProduct.variants.length).toBe(2);
 
-    // Syncs directly to public storefront product endpoint
-    const pubDetail = await request(app).get(`/api/v1/products/${createdProduct.slug}`);
+    // Syncs directly to authenticated storefront product endpoint
+    const pubDetail = await request(app)
+      .get(`/api/v1/products/${createdProduct.slug}`)
+      .set('Cookie', customerCookie);
     expect(pubDetail.status).toBe(200);
     expect(pubDetail.body.data.product.images.length).toBe(2);
     expect(pubDetail.body.data.product.variants.length).toBe(2);
@@ -1211,14 +1302,19 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       .delete(`/api/v1/admin/products/${createdProduct._id}?permanent=true`)
       .set('Authorization', `Bearer ${adminBearer}`);
     expect(delProd.status).toBe(200);
-    const afterDel = await request(app).get(`/api/v1/products/${createdProduct.slug}`);
+    const afterDel = await request(app)
+      .get(`/api/v1/products/${createdProduct.slug}`)
+      .set('Cookie', customerCookie);
     expect(afterDel.status).toBe(404);
 
     // 3. Payment failure recording & clean retry with UPI/GPay channel intent
     const { Order } = await import('../src/models/Order');
     const { Payment } = await import('../src/models/Payment');
+    const custMeRes = await request(app).get('/api/v1/auth/me').set('Cookie', customerCookie);
+    expect(custMeRes.status).toBe(200);
     const sampleOrder = await Order.create({
       orderNumber: `SA-RETRY-${Date.now().toString().slice(-5)}`,
+      user: custMeRes.body.data.user._id,
       orderType: 'physical',
       items: [
         {
@@ -1258,7 +1354,10 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       status: 'created',
     });
 
-    const failRes = await request(app).post('/api/v1/payments/failure').send({
+    const failRes = await request(app)
+      .post('/api/v1/payments/failure')
+      .set('Cookie', customerCookie)
+      .send({
       orderId: String(sampleOrder._id),
       gatewayOrderId: 'order_failed_attempt_1',
       reason: 'UPI collect timed out in Google Pay',
@@ -1280,7 +1379,10 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
         keyId: process.env.RAZORPAY_KEY_ID,
       });
 
-    const retryRes = await request(app).post('/api/v1/payments/create').send({
+    const retryRes = await request(app)
+      .post('/api/v1/payments/create')
+      .set('Cookie', customerCookie)
+      .send({
       orderId: String(sampleOrder._id),
       preferredChannel: 'upi',
     });
@@ -1295,7 +1397,7 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     await Order.deleteOne({ _id: sampleOrder._id });
 
     // 4. Homepage feeds interleave Canvas Art and Roller Blinds in 1-to-1 sequence
-    const homepageRes = await request(app).get('/api/v1/homepage');
+    const homepageRes = await request(app).get('/api/v1/homepage').set('Cookie', customerCookie);
     expect(homepageRes.status).toBe(200);
     const { isRollerBlindItem } = await import('../src/utils/canvasCatalog');
     const newArrivalsSeq = homepageRes.body.data.newArrivals as Array<{ slug?: string; tags?: string[] }>;
@@ -1401,7 +1503,9 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(custLogin.status).toBe(200);
     const custToken = custLogin.body.data.accessToken as string;
 
-    const productsRes = await request(app).get('/api/v1/products?limit=4');
+    const productsRes = await request(app)
+      .get('/api/v1/products?limit=4')
+      .set('Authorization', `Bearer ${custToken}`);
     expect(productsRes.status).toBe(200);
     const candidates = (productsRes.body.data as Array<{
       _id: string;
@@ -1641,7 +1745,9 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(custLogin.status).toBe(200);
     const custToken = custLogin.body.data.accessToken as string;
 
-    const prodRes = await request(app).get('/api/v1/products?limit=2');
+    const prodRes = await request(app)
+      .get('/api/v1/products?limit=2')
+      .set('Authorization', `Bearer ${custToken}`);
     expect(prodRes.status).toBe(200);
     const sampleProd = prodRes.body.data[0];
     expect(sampleProd).toBeTruthy();
@@ -1789,7 +1895,9 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
   });
 
   it('Rejects orders and saved addresses without a valid 6-digit Indian PIN code', async () => {
-    const products = await request(app).get('/api/v1/products?limit=48');
+    const products = await request(app)
+      .get('/api/v1/products?limit=48')
+      .set('Cookie', customerCookie);
     const product = products.body.data.find(
       (item: { productType?: string; variants: Array<{ availableStock: number }> }) =>
         item.productType === 'physical' &&
@@ -1849,7 +1957,9 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       });
     expect(validAddressRes.status).toBe(201);
 
-    const paymentConfigRes = await request(app).get('/api/v1/payments/config');
+    const paymentConfigRes = await request(app)
+      .get('/api/v1/payments/config')
+      .set('Cookie', customerCookie);
     expect(paymentConfigRes.status).toBe(200);
     expect(paymentConfigRes.body.data).toHaveProperty('configured');
     expect(['live', 'test', 'unconfigured']).toContain(paymentConfigRes.body.data.mode);
@@ -1870,10 +1980,13 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       expect(admins.length).toBeGreaterThan(0);
 
       const visitorEmail = `collector.inquiry.${Date.now()}@example.com`;
-      const res = await request(app).post('/api/v1/newsletter').send({
-        email: visitorEmail,
-        name: 'Meera Nair',
-      });
+      const res = await request(app)
+        .post('/api/v1/newsletter')
+        .set('Cookie', customerCookie)
+        .send({
+          email: visitorEmail,
+          name: 'Meera Nair',
+        });
       expect(res.status).toBe(201);
 
       const recordedInquiry = await ContactInquiry.findOne({ email: visitorEmail }).lean();

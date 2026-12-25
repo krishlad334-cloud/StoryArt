@@ -1,12 +1,24 @@
 import React from 'react';
+import { cookies } from 'next/headers';
 import { CollectionsClient } from '@/components/collections/CollectionsClient';
-import { API_BASE_URL } from '@/lib/api';
+import { API_BASE_URL, SESSION_ACCESS_COOKIE } from '@/lib/api';
 import { Category } from '@/types';
+
+export const dynamic = 'force-dynamic';
 
 async function getCategories(): Promise<Category[]> {
   try {
+    const cookieStore = await cookies();
+    const token =
+      cookieStore.get(SESSION_ACCESS_COOKIE)?.value || cookieStore.get('accessToken')?.value;
+    if (!token) {
+      return [];
+    }
     const res = await fetch(`${API_BASE_URL}/categories`, {
       cache: 'no-store',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
       signal: AbortSignal.timeout(4000),
     });
     if (res.ok) {

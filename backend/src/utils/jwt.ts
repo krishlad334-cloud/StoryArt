@@ -62,15 +62,14 @@ export const setAuthCookies = (
 ): void => {
   const cookieBase = buildCookieBase(req);
 
+  // Browser-session-only cookies (no maxAge/expires) so closing the browser logs out automatically
   res.cookie('accessToken', accessToken, {
     ...cookieBase,
-    maxAge: 15 * 60 * 1000,
     path: '/',
   });
 
   res.cookie('refreshToken', refreshToken, {
     ...cookieBase,
-    maxAge: 7 * 24 * 60 * 60 * 1000,
     path: '/api/v1/auth',
   });
 };

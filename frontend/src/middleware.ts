@@ -1,0 +1,75 @@
+import { NextRequest, NextResponse } from 'next/server';
+
+const SESSION_ACCESS_COOKIE = 'story_art_session_access';
+const SESSION_REFRESH_COOKIE = 'story_art_session_refresh';
+const SESSION_ROLE_COOKIE = 'story_art_session_role';
+
+const PUBLIC_AUTH_ROUTES = ['/login', '/register', '/forgot-password', '/reset-password', '/admin/login'];
+const PUBLIC_ASSET_PREFIXES = ['/_next', '/api', '/images', '/uploads'];
+const PUBLIC_EXACT_PATHS = new Set(['/favicon.ico', '/icon.png', '/robots.txt', '/sitemap.xml']);
+
+function matchesPrefix(pathname: string, prefixes: string[]): boolean {
+  return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+export function middleware(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+
+  if (
+    PUBLIC_EXACT_PATHS.has(pathname) ||
+    matchesPrefix(pathname, PUBLIC_ASSET_PREFIXES) ||
+    /\.[a-zA-Z0-9]{2,6}$/.test(pathname)
+  ) {
+    return NextResponse.next();
+  }
+
+  if (matchesPrefix(pathname, PUBLIC_AUTH_ROUTES)) {
+    const response = NextResponse.next();
+    response.headers.set('Cache-Control', 'private, no-store, max-age=0');
+    return response;
+  }
+
+  const hasAuthCookie = Boolean(
+    request.cookies.get(SESSION_ACCESS_COOKIE)?.value ||
+      request.cookies.get(SESSION_REFRESH_COOKIE)?.value ||
+      request.cookies.get('accessToken')?.value ||
+      request.cookies.get('refreshToken')?.value
+  );
+  const role = request.cookies.get(SESSION_ROLE_COOKIE)?.value || '';
+  const redirectTarget = `${pathname}${search || ''}`;
+
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    if (!hasAuthCookie) {
+      const url = request.nextUrl.clone();
+      url.pathname = '/admin/login';
+      url.search = `?redirect=${encodeURIComponent(redirectTarget)}`;
+      return NextResponse.redirect(url);
+    }
+
+    if (role === 'customer') {
+      const url = request.nextUrl.clone();
+      url.pathname = '/';
+      url.search = '';
+      return NextResponse.redirect(url);
+    }
+
+    const response = NextResponse.next();
+    response.headers.set('Cache-Control', 'private, no-store, max-age=0');
+    return response;
+  }
+
+  if (!hasAuthCookie) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/login';
+    url.search = redirectTarget && redirectTarget !== '/' ? `?redirect=${encodeURIComponent(redirectTarget)}` : '?redirect=%2F';
+    return NextResponse.redirect(url);
+  }
+
+  const response = NextResponse.next();
+  response.headers.set('Cache-Control', 'private, no-store, max-age=0');
+  return response;
+}
+
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.png).*)'],
+};

@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { Router, Request } from 'express';
 import { Types } from 'mongoose';
 import { z } from 'zod';
-import { authenticate, AuthenticatedRequest, optionalAuth } from '../../middlewares/auth';
+import { authenticate, AuthenticatedRequest } from '../../middlewares/auth';
 import { validateRequest } from '../../middlewares/validateRequest';
 import { Cart } from '../../models/Cart';
 import { IOrder, Order } from '../../models/Order';
@@ -56,6 +56,7 @@ const formatGatewayCardLabel = (meta: {
 
 router.get(
   '/config',
+  authenticate,
   asyncHandler(async (_req, res) => {
     return sendSuccess(res, {
       configured: integrationStatus.razorpayConfigured,
@@ -91,7 +92,7 @@ const failurePaymentSchema = z.object({
 
 router.post(
   '/create',
-  optionalAuth,
+  authenticate,
   validateRequest({ body: createPaymentSchema }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const { orderId, idempotencyKey, preferredChannel, paymentSubLabel } = req.body;
@@ -101,7 +102,7 @@ router.post(
       throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
     }
 
-    if (order.user && (!req.user || String(order.user) !== String(req.user._id))) {
+    if (!order.user || String(order.user) !== String(req.user!._id)) {
       throw new AppError('You are not authorized to pay for this order', 403, 'FORBIDDEN');
     }
 
@@ -282,7 +283,7 @@ router.post(
 
 router.post(
   '/verify',
-  optionalAuth,
+  authenticate,
   validateRequest({ body: verifyPaymentSchema }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
@@ -290,7 +291,7 @@ router.post(
     const order = await Order.findById(orderId).select('+guestSessionId');
     if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
 
-    if (order.user && (!req.user || String(order.user) !== String(req.user._id))) {
+    if (!order.user || String(order.user) !== String(req.user!._id)) {
       throw new AppError('Unauthorized order verification', 403, 'FORBIDDEN');
     }
 
@@ -408,7 +409,7 @@ router.post(
 
 router.post(
   '/failure',
-  optionalAuth,
+  authenticate,
   validateRequest({ body: failurePaymentSchema }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const { orderId, gatewayOrderId, reason, code, cancelledByCustomer } = req.body;
@@ -417,7 +418,7 @@ router.post(
       throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
     }
 
-    if (order.user && (!req.user || String(order.user) !== String(req.user._id))) {
+    if (!order.user || String(order.user) !== String(req.user!._id)) {
       throw new AppError('Unauthorized payment status update', 403, 'FORBIDDEN');
     }
 

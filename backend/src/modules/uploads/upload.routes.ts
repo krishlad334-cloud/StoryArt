@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
-import { authenticate, optionalAuth, requireAdmin } from '../../middlewares/auth';
+import { authenticate, requireAdmin } from '../../middlewares/auth';
 import { uploadPublicImage } from '../../services/cloudinaryService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
@@ -31,7 +31,7 @@ const uploadImage = multer({
 
 router.post(
   '/custom-frame',
-  optionalAuth,
+  authenticate,
   uploadImage.single('image'),
   asyncHandler(async (req, res) => {
     if (!req.file) {

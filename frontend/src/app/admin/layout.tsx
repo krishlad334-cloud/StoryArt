@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -69,6 +69,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const isSigningOutRef = useRef(false);
   const isLoginPage = pathname === '/admin/login';
 
   useEffect(() => {
@@ -78,7 +79,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [isLoginPage, router]);
 
   useEffect(() => {
-    if (!isLoginPage && authLoaded && !user) {
+    if (!isLoginPage && authLoaded && !user && !isSigningOutRef.current) {
       const target =
         pathname && pathname !== '/admin'
           ? `/admin/login?redirect=${encodeURIComponent(pathname)}`
@@ -137,6 +138,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <button
               type="button"
               onClick={async () => {
+                isSigningOutRef.current = true;
                 await logout();
                 router.push(`/admin/login?redirect=${encodeURIComponent(pathname)}`);
               }}
@@ -274,8 +276,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <button
           type="button"
           onClick={async () => {
+            isSigningOutRef.current = true;
             await logout();
-            router.push('/login');
+            router.replace('/admin/login');
           }}
           title="Sign Out"
           className={cn(

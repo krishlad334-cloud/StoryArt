@@ -11,6 +11,7 @@ import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
 
 const router = Router();
+router.use(authenticate);
 
 const createReviewSchema = z.object({
   productId: z.string().min(1),
@@ -54,8 +55,6 @@ router.get(
     return sendSuccess(res, reviews);
   })
 );
-
-router.use(authenticate);
 
 router.get(
   '/my-reviews',

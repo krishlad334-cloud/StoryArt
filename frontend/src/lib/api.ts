@@ -20,26 +20,104 @@ export const SOCKET_BASE_URL = getSocketBaseUrl();
 
 const TOKEN_STORAGE_KEY = 'story_art_access_token';
 const REFRESH_TOKEN_STORAGE_KEY = 'story_art_refresh_token';
+const ROLE_STORAGE_KEY = 'story_art_user_role';
+export const SESSION_ACCESS_COOKIE = 'story_art_session_access';
+export const SESSION_REFRESH_COOKIE = 'story_art_session_refresh';
+export const SESSION_ROLE_COOKIE = 'story_art_session_role';
+const AUTH_BROADCAST_CHANNEL = 'story_art_auth';
+
 let memoryAccessToken: string | null = null;
 let memoryRefreshToken: string | null = null;
+let memoryUserRole: string | null = null;
+let legacyStorageCleaned = false;
 
-function readStorage(key: string): string | null {
-  if (typeof window === 'undefined') return null;
+function cookieNameForStorageKey(key: string): string | null {
+  if (key === TOKEN_STORAGE_KEY) return SESSION_ACCESS_COOKIE;
+  if (key === REFRESH_TOKEN_STORAGE_KEY) return SESSION_REFRESH_COOKIE;
+  if (key === ROLE_STORAGE_KEY) return SESSION_ROLE_COOKIE;
+  return null;
+}
+
+function readCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
   try {
-    return window.localStorage.getItem(key) || window.sessionStorage.getItem(key);
+    const prefix = `${encodeURIComponent(name)}=`;
+    const parts = document.cookie ? document.cookie.split('; ') : [];
+    for (const part of parts) {
+      if (part.startsWith(prefix)) {
+        return decodeURIComponent(part.slice(prefix.length)) || null;
+      }
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
-function writeStorage(key: string, value?: string | null): void {
+function writeSessionCookie(name: string, value?: string | null): void {
+  if (typeof document === 'undefined') return;
+  try {
+    const secure = typeof window !== 'undefined' && window.location?.protocol === 'https:' ? '; Secure' : '';
+    if (value) {
+      // Session-only cookie (no Max-Age/Expires) so closing the entire browser signs out automatically.
+      document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; Path=/; SameSite=Lax${secure}`;
+    } else {
+      document.cookie = `${encodeURIComponent(name)}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+    }
+  } catch {
+    // Ignore cookie write errors
+  }
+}
+
+export function purgeLegacyAuthLocalStorage(): void {
   if (typeof window === 'undefined') return;
   try {
+    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    window.localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+    window.localStorage.removeItem(ROLE_STORAGE_KEY);
+    legacyStorageCleaned = true;
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function readStorage(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  if (!legacyStorageCleaned) {
+    purgeLegacyAuthLocalStorage();
+  }
+  try {
+    const fromSession = window.sessionStorage.getItem(key);
+    if (fromSession) return fromSession;
+    const cookieName = cookieNameForStorageKey(key);
+    if (cookieName) {
+      const fromCookie = readCookie(cookieName);
+      if (fromCookie) {
+        window.sessionStorage.setItem(key, fromCookie);
+        return fromCookie;
+      }
+    }
+    return null;
+  } catch {
+    const cookieName = cookieNameForStorageKey(key);
+    return cookieName ? readCookie(cookieName) : null;
+  }
+}
+
+function writeStorage(key: string, value?: string | null): void {
+  if (typeof window === 'undefined') return;
+  if (!legacyStorageCleaned) {
+    purgeLegacyAuthLocalStorage();
+  }
+  const cookieName = cookieNameForStorageKey(key);
+  if (cookieName) {
+    writeSessionCookie(cookieName, value);
+  }
+  try {
+    window.localStorage.removeItem(key);
     if (value) {
-      window.localStorage.setItem(key, value);
       window.sessionStorage.setItem(key, value);
     } else {
-      window.localStorage.removeItem(key);
       window.sessionStorage.removeItem(key);
     }
   } catch {
@@ -76,19 +154,79 @@ export function setStoredAccessToken(token?: string | null): void {
   writeStorage(TOKEN_STORAGE_KEY, token);
 }
 
-export function setStoredAuthTokens(accessToken?: string | null, refreshToken?: string | null): void {
+export function setStoredAuthTokens(
+  accessToken?: string | null,
+  refreshToken?: string | null,
+  role?: string | null
+): void {
   setStoredAccessToken(accessToken);
   if (refreshToken !== undefined) {
     memoryRefreshToken = refreshToken || null;
     writeStorage(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
   }
+  if (role !== undefined) {
+    memoryUserRole = role || null;
+    writeStorage(ROLE_STORAGE_KEY, role);
+  }
+}
+
+export function syncStoredAuthRole(role?: string | null): void {
+  memoryUserRole = role || null;
+  writeStorage(ROLE_STORAGE_KEY, role);
+}
+
+export function getStoredAuthRole(): string | null {
+  if (memoryUserRole) return memoryUserRole;
+  const stored = readStorage(ROLE_STORAGE_KEY);
+  if (stored) {
+    memoryUserRole = stored;
+  }
+  return stored;
 }
 
 export function clearStoredAccessToken(): void {
   memoryAccessToken = null;
   memoryRefreshToken = null;
+  memoryUserRole = null;
   writeStorage(TOKEN_STORAGE_KEY, null);
   writeStorage(REFRESH_TOKEN_STORAGE_KEY, null);
+  writeStorage(ROLE_STORAGE_KEY, null);
+  purgeLegacyAuthLocalStorage();
+}
+
+export function broadcastAuthEvent(type: 'logout'): void {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
+  try {
+    const channel = new BroadcastChannel(AUTH_BROADCAST_CHANNEL);
+    channel.postMessage({ type, at: Date.now() });
+    channel.close();
+  } catch {
+    // Ignore BroadcastChannel errors
+  }
+}
+
+export function subscribeAuthEvents(onLogout: () => void): () => void {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
+    return () => undefined;
+  }
+  try {
+    const channel = new BroadcastChannel(AUTH_BROADCAST_CHANNEL);
+    channel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+      if (event?.data?.type === 'logout') {
+        clearStoredAccessToken();
+        onLogout();
+      }
+    };
+    return () => {
+      try {
+        channel.close();
+      } catch {
+        // Ignore close errors
+      }
+    };
+  } catch {
+    return () => undefined;
+  }
 }
 
 export class ApiClientError extends Error {
@@ -124,10 +262,14 @@ export async function tryRefreshSession(): Promise<boolean> {
         }
         try {
           const json = (await res.json()) as {
-            data?: { accessToken?: string; refreshToken?: string };
+            data?: { accessToken?: string; refreshToken?: string; user?: { role?: string } };
           };
-          if (json?.data?.accessToken || json?.data?.refreshToken) {
-            setStoredAuthTokens(json.data.accessToken, json.data.refreshToken);
+          if (json?.data?.accessToken || json?.data?.refreshToken || json?.data?.user?.role) {
+            setStoredAuthTokens(
+              json.data.accessToken,
+              json.data.refreshToken,
+              json.data.user?.role
+            );
           }
         } catch {
           // Ignore non-JSON

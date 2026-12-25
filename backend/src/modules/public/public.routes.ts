@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { env, integrationStatus } from '../../config/env';
+import { authenticate } from '../../middlewares/auth';
 import { validateRequest } from '../../middlewares/validateRequest';
 import { Auction } from '../../models/Auction';
 import { Category } from '../../models/Category';
@@ -26,6 +27,7 @@ import { getOrSetCache } from '../../utils/memoryCache';
 const CARD_PRODUCT_PROJECTION = '-description -seo -customizerOptions';
 
 const router = Router();
+router.use(authenticate);
 
 const contactSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -136,7 +138,7 @@ router.get(
       };
     });
 
-    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'private, no-store');
     return sendSuccess(res, payload);
   })
 );
@@ -150,7 +152,7 @@ router.get(
       }).lean()
     );
 
-    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
+    res.setHeader('Cache-Control', 'private, no-store');
     return sendSuccess(res, {
       settings: publicSettings,
       integrations: {

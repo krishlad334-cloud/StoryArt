@@ -44,13 +44,17 @@ function LoginForm() {
   }, [verifyToken]);
 
   useEffect(() => {
-    router.prefetch('/account/profile');
-    router.prefetch('/admin/dashboard');
-  }, [router]);
-
-  useEffect(() => {
-    if (authLoaded && user && isAdminIntent && user.role !== 'customer') {
-      router.replace(redirect || '/admin/dashboard');
+    if (!authLoaded || !user) return;
+    if (user.role !== 'customer') {
+      router.replace(
+        redirect && redirect.startsWith('/admin') && redirect !== '/admin/login'
+          ? redirect
+          : '/admin/dashboard'
+      );
+      return;
+    }
+    if (!isAdminIntent) {
+      router.replace(redirect || '/account/profile');
     }
   }, [authLoaded, user, isAdminIntent, redirect, router]);
 
@@ -69,7 +73,7 @@ function LoginForm() {
       );
 
       if (res.data.accessToken || res.data.refreshToken) {
-        setStoredAuthTokens(res.data.accessToken, res.data.refreshToken);
+        setStoredAuthTokens(res.data.accessToken, res.data.refreshToken, res.data.user.role);
       }
       setUser(res.data.user);
 

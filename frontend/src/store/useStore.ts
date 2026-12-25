@@ -4,6 +4,8 @@ import { create } from 'zustand';
 import {
   apiFetch,
   clearStoredAccessToken,
+  broadcastAuthEvent,
+  syncStoredAuthRole,
   getStoredRefreshToken,
   hasStoredSessionTokens,
   tryRefreshSession,
@@ -135,6 +137,7 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
       }
 
       if (res.data.authenticated && res.data.user) {
+        syncStoredAuthRole(res.data.user.role);
         set({ user: res.data.user, authLoaded: true });
         return res.data.user;
       }
@@ -185,11 +188,7 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
   },
 
   logout: async () => {
-    const refreshToken =
-      typeof window !== 'undefined'
-        ? window.localStorage.getItem('story_art_refresh_token') ||
-          window.sessionStorage.getItem('story_art_refresh_token')
-        : null;
+    const refreshToken = getStoredRefreshToken();
     try {
       await apiFetch('/auth/logout', {
         method: 'POST',
@@ -199,15 +198,16 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
       // Ignore logout network error
     }
     clearStoredAccessToken();
+    broadcastAuthEvent('logout');
     set({
       user: null,
+      authLoaded: true,
       wishlistIds: [],
       cart: emptyCart,
       notifications: [],
       unreadNotificationsCount: 0,
       notificationsError: null,
     });
-    await get().fetchCart();
     get().pushToast({ title: 'Signed out', variant: 'default' });
   },
 

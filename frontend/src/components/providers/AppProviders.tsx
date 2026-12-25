@@ -5,7 +5,13 @@ import { useRouter } from 'next/navigation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, Info, X, AlertCircle } from 'lucide-react';
-import { getSocketBaseUrl, getStoredAccessToken } from '@/lib/api';
+import {
+  clearStoredAccessToken,
+  getSocketBaseUrl,
+  getStoredAccessToken,
+  purgeLegacyAuthLocalStorage,
+  subscribeAuthEvents,
+} from '@/lib/api';
 import { detectDevicePerformanceTier } from '@/lib/devicePerformance';
 import { useStoryArtStore } from '@/store/useStore';
 import { Product } from '@/types';
@@ -35,10 +41,35 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
+    purgeLegacyAuthLocalStorage();
+    return subscribeAuthEvents(() => {
+      clearStoredAccessToken();
+      useStoryArtStore.setState({
+        user: null,
+        authLoaded: true,
+        wishlistIds: [],
+        notifications: [],
+        unreadNotificationsCount: 0,
+        notificationsError: null,
+      });
+      if (typeof window !== 'undefined') {
+        const pathname = window.location.pathname || '/';
+        const publicAuthPaths = ['/login', '/register', '/forgot-password', '/reset-password', '/admin/login'];
+        if (!publicAuthPaths.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
+          const target = pathname.startsWith('/admin')
+            ? `/admin/login?redirect=${encodeURIComponent(pathname)}`
+            : `/login?redirect=${encodeURIComponent(pathname)}`;
+          window.location.replace(target);
+        }
+      }
+    });
+  }, []);
+
+  useEffect(() => {
     const hydrate = async () => {
-      const [me] = await Promise.all([fetchMe(), fetchCart()]);
+      const me = await fetchMe();
       if (me) {
-        void fetchWishlist();
+        void Promise.all([fetchCart(), fetchWishlist()]);
       }
       if (typeof window !== 'undefined') {
         try {

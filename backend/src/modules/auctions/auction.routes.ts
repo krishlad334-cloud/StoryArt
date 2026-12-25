@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { Types } from 'mongoose';
 import { z } from 'zod';
 import { env } from '../../config/env';
-import { authenticate, AuthenticatedRequest, optionalAuth } from '../../middlewares/auth';
+import { authenticate, AuthenticatedRequest } from '../../middlewares/auth';
 import { bidRateLimiter } from '../../middlewares/rateLimiter';
 import { validateRequest } from '../../middlewares/validateRequest';
 import { Auction } from '../../models/Auction';
@@ -17,6 +17,7 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { addressInputSchema } from '../../validators/commerce.validators';
 
 const router = Router();
+router.use(authenticate);
 
 const placeBidSchema = z.object({
   amount: z.number().positive(),
@@ -37,7 +38,6 @@ const AUCTION_STATUS_RANK: Record<string, number> = {
 
 router.get(
   '/',
-  optionalAuth,
   asyncHandler(async (req, res) => {
     await processAuctionLifecycle().catch(() => undefined);
 
@@ -109,7 +109,6 @@ router.get(
 
 router.get(
   '/:auctionId',
-  optionalAuth,
   asyncHandler(async (req, res) => {
     await processAuctionLifecycle().catch(() => undefined);
 

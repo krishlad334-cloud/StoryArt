@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, request as playwrightRequest, test, type Page } from '@playwright/test';
 
 const selectDropdownOption = async (
   page: Page,
@@ -65,11 +65,84 @@ const assertCanvasPhotoAssetsAreHealthy = async (
   }
 };
 
+const signInAsCollector = async (
+  page: Page,
+  redirectTo = '/',
+  email = 'collector@storyart.gallery',
+  password = 'Collector!2026'
+) => {
+  await page.goto(`/login?redirect=${encodeURIComponent(redirectTo)}`);
+  await page.getByLabel(/Email Address, Mobile Number, or Login ID/i).fill(email);
+  await page.getByPlaceholder('••••••••').fill(password);
+  await page.getByRole('button', { name: 'Sign In' }).click();
+  await page.waitForURL((url) => url.pathname === (redirectTo.split('?')[0] || '/'));
+};
+
 test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () => {
+  test('Requires login across the entire site, persists session in open browser/tabs, blocks customer admin access, and clears on browser close', async ({
+    browser,
+    page,
+  }) => {
+    for (const protectedRoute of ['/', '/shop', '/collections', '/auction', '/account/profile']) {
+      await page.goto(protectedRoute);
+      await page.waitForURL(/\/login/);
+      await expect(page.getByRole('heading', { name: /Collector Sign In/i })).toBeVisible();
+    }
+
+    await page.goto('/admin/dashboard');
+    await page.waitForURL(/\/admin\/login/);
+    await expect(page.getByRole('heading', { name: /Administrator Sign In/i })).toBeVisible();
+
+    await signInAsCollector(page, '/');
+    await expect(page.getByRole('heading', { name: /Canvas art for walls with a story/i })).toBeVisible();
+
+    const localStorageAuthCount = await page.evaluate(() =>
+      ['story_art_access_token', 'story_art_refresh_token', 'story_art_user_role'].filter((key) =>
+        Boolean(window.localStorage.getItem(key))
+      ).length
+    );
+    expect(localStorageAuthCount).toBe(0);
+
+    const sessionCookies = await page.context().cookies();
+    const accessCookie = sessionCookies.find((c) => c.name === 'story_art_session_access');
+    expect(accessCookie?.value).toBeTruthy();
+    expect(accessCookie?.expires).toBe(-1);
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { name: /Canvas art for walls with a story/i })).toBeVisible();
+
+    const secondTab = await page.context().newPage();
+    await secondTab.goto('/shop');
+    await expect(secondTab.getByRole('heading', { name: /Canvas Art for Every Room/i })).toBeVisible();
+
+    await page.goto('/admin/dashboard');
+    await expect(page).not.toHaveURL(/\/admin\/dashboard/);
+
+    const freshBrowserContext = await browser.newContext();
+    try {
+      const restartedPage = await freshBrowserContext.newPage();
+      await restartedPage.goto('/');
+      await restartedPage.waitForURL(/\/login/);
+      await expect(restartedPage.getByRole('heading', { name: /Collector Sign In/i })).toBeVisible();
+    } finally {
+      await freshBrowserContext.close();
+    }
+
+    await page.goto('/account/profile');
+    await page.locator('button:visible', { hasText: 'Sign Out' }).first().click();
+    await page.waitForURL(/\/login/);
+    await expect(page.getByRole('heading', { name: /Collector Sign In/i })).toBeVisible();
+    await expect(
+      page.evaluate(() => window.sessionStorage.getItem('story_art_access_token'))
+    ).resolves.toBeNull();
+    await secondTab.waitForURL(/\/login/);
+    await secondTab.close();
+  });
+
   test('Homepage & /landing render the canvas collection with zero horizontal overflow', async ({
     page,
   }) => {
-    await page.goto('/');
+    await signInAsCollector(page, '/');
     await expect(page.getByRole('heading', { name: /Canvas art for walls with a story/i })).toBeVisible();
     await expect(
       page.getByRole('link', { name: 'Shop canvas art', exact: true }).first()
@@ -103,7 +176,8 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
   });
 
   test('An empty homepage feed still shows the supplied canvas artworks', async ({ page }) => {
-    await page.route('**/homepage*', (route) =>
+    await signInAsCollector(page, '/');
+    await page.route('**/api/v1/homepage*', (route) =>
       route.fulfill({
         json: {
           success: true,
@@ -119,7 +193,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
         },
       })
     );
-    await page.goto('/');
+    await page.reload();
 
     for (const title of [
       'Alpine Sunset Five-Panel Canvas Set',
@@ -141,7 +215,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
 
   test('Mobile navigation, category cards, and newsletter controls fit a phone viewport', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto('/');
+    await signInAsCollector(page, '/');
     await expect(page.getByRole('banner').getByRole('link', { name: /STORY ART/i }).first()).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Mobile app navigation' })).toBeVisible();
     await assertNoOverflow(page);
@@ -157,7 +231,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
 
     const mobileBottomNav = page.getByRole('navigation', { name: 'Mobile app navigation' });
     await expect(mobileBottomNav).toBeVisible();
-    for (const label of ['Home', 'Shop', 'Blinds', 'Auction', 'Sign In']) {
+    for (const label of ['Home', 'Shop', 'Blinds', 'Auction', 'Account']) {
       await expect(mobileBottomNav.getByRole('link', { name: label })).toBeVisible();
     }
     await expect(page.locator('footer')).toHaveCount(0);
@@ -207,7 +281,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
   test('Shop and Collections pages filter live MongoDB products with zero horizontal overflow', async ({
     page,
   }) => {
-    await page.goto('/collections');
+    await signInAsCollector(page, '/collections');
     await expect(page.getByRole('heading', { name: /Canvas Collections/i })).toBeVisible();
     await assertNoOverflow(page);
     await assertVisibleImagesLoaded(page);
@@ -251,10 +325,49 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
       'This test creates a COD order; enable it only against an isolated test database.'
     );
 
+    const apiBase = process.env.E2E_API_URL || 'http://localhost:5000/api/v1';
+    const uniqueSuffix = `${Date.now()}${Math.floor(100 + Math.random() * 899)}`;
+    const checkoutEmail = `checkout.e2e.${uniqueSuffix}@storyart.gallery`;
+    const checkoutMobile = `97${uniqueSuffix.slice(-8)}`;
+    const checkoutPassword = 'CheckoutPass!2026';
+
+    const isolatedApi = await playwrightRequest.newContext();
+    try {
+      const otpRes = await isolatedApi.post(`${apiBase}/auth/register/send-otp`, {
+        data: { name: 'E2E Patron', email: checkoutEmail, mobile: checkoutMobile, channel: 'email' },
+      });
+      expect(otpRes.ok()).toBe(true);
+      const otpBody = (await otpRes.json()) as {
+        data: { verificationId: string; devOtpPreview: string };
+      };
+
+      const verifyRes = await isolatedApi.post(`${apiBase}/auth/register/verify-otp`, {
+        data: {
+          verificationId: otpBody.data.verificationId,
+          otp: otpBody.data.devOtpPreview,
+        },
+      });
+      expect(verifyRes.ok()).toBe(true);
+      const verifyBody = (await verifyRes.json()) as { data: { completionToken: string } };
+
+      const completeRes = await isolatedApi.post(`${apiBase}/auth/register/complete`, {
+        data: {
+          verificationId: otpBody.data.verificationId,
+          completionToken: verifyBody.data.completionToken,
+          password: checkoutPassword,
+          confirmPassword: checkoutPassword,
+        },
+      });
+      expect(completeRes.status()).toBe(201);
+    } finally {
+      await isolatedApi.dispose();
+    }
+
+    await signInAsCollector(page, '/', checkoutEmail, checkoutPassword);
+    const token = await page.evaluate(() => window.sessionStorage.getItem('story_art_access_token'));
     const productsResponse = await page.request.get(
-      process.env.E2E_API_URL
-        ? `${process.env.E2E_API_URL}/products?category=canvas-art&limit=1`
-        : 'http://localhost:5000/api/v1/products?category=canvas-art&limit=1'
+      `${apiBase}/products?category=canvas-art&limit=1`,
+      token ? { headers: { Authorization: `Bearer ${token}` } } : undefined
     );
     expect(productsResponse.ok()).toBe(true);
     const productsPayload = (await productsResponse.json()) as {
@@ -273,8 +386,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.waitForURL(/\/checkout/);
     await assertNoOverflow(page);
 
-    await page.getByPlaceholder('collector@example.com').fill('e2e.guest@storyart.gallery');
-    await page.getByPlaceholder('+91 98XXXXXXXX').fill('+91 98111 22334');
+    await expect(page.getByText(/Signed in as E2E Patron/i)).toBeVisible();
     await page.getByRole('button', { name: /Continue to Delivery/i }).click();
 
     await page.getByPlaceholder('Full Name *').fill('E2E Patron');
@@ -349,9 +461,9 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await expect(page.getByText(/Verified Bid History/i)).toBeVisible();
     await assertNoOverflow(page);
 
-    // Collector must not gain access to Admin Portal
+    // Collector must not gain access to Admin Portal (middleware or AdminLayout guard blocks customer role)
     await page.goto('/admin/dashboard');
-    await expect(page.getByRole('heading', { name: /Administrator Role Required/i })).toBeVisible();
+    await expect(page).not.toHaveURL(/\/admin\/dashboard/);
     await page.goto('/admin/login');
     await expect(page.getByText(/Currently signed in as Customer/i)).toHaveCount(0);
     await expect(page.getByRole('heading', { name: /Administrator Sign In/i })).toBeVisible();
@@ -406,7 +518,9 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
 
     // Ensure clean cart before adding item so repeated test runs never hit variant stock cap
     const apiBase = process.env.E2E_API_URL || 'http://localhost:5000/api/v1';
-    const token = await page.evaluate(() => window.localStorage.getItem('story_art_access_token'));
+    const localToken = await page.evaluate(() => window.localStorage.getItem('story_art_access_token'));
+    expect(localToken).toBeNull();
+    const token = await page.evaluate(() => window.sessionStorage.getItem('story_art_access_token'));
     if (token) {
       await page.request.delete(`${apiBase}/cart`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -706,7 +820,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
   });
 
   test('Navbar notification button works properly across desktop and mobile', async ({ page }) => {
-    await page.goto('/');
+    await signInAsCollector(page, '/');
     const header = page.locator('header');
     const bellButton = header.getByRole('button', { name: /^Notifications/i });
     await expect(bellButton).toBeVisible();
@@ -715,8 +829,8 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await bellButton.click();
     const dialog = page.getByRole('dialog', { name: 'Collector notifications' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText(/Collector Alerts/i)).toBeVisible();
-    await expect(dialog.getByRole('link', { name: 'Sign In' })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+    await expect(dialog.getByRole('link', { name: /View all activity/i })).toBeVisible();
 
     const viewportWidth = page.viewportSize()?.width ?? 1440;
     const box = await dialog.boundingBox();
@@ -752,7 +866,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
   test('Fresh on canvas section displays canvas paintings, interactive tabs, and panoramic showcase', async ({
     page,
   }) => {
-    await page.goto('/');
+    await signInAsCollector(page, '/');
     const freshSection = page.locator('#fresh-on-canvas');
     await freshSection.scrollIntoViewIfNeeded();
 
@@ -830,7 +944,8 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     );
     await page.locator('button:visible', { hasText: 'Sign Out' }).first().click();
     await logoutPromise;
-    await page.goto('/login');
+    await page.waitForURL(/\/login/);
+    await expect(page.getByRole('heading', { name: /Collector Sign In/i })).toBeVisible();
 
     await page.getByLabel(/Email Address, Mobile Number, or Login ID/i).fill(uniqueTenDigits);
     await page.getByLabel(/^Password$/i).fill(otpPassword);
@@ -849,7 +964,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
   test('Product room scale visualizer, share actions, live auction priority, and reset-password guard work cleanly', async ({
     page,
   }) => {
-    await page.goto('/');
+    await signInAsCollector(page, '/');
     const firstProductLink = page
       .getByRole('link', { name: /Terracotta Horizon Impasto Canvas/i })
       .first();
@@ -889,6 +1004,18 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
   test('Protected admin & account redirects show branded Story Art icon loader and complete quickly', async ({
     page,
   }) => {
+    await page.goto('/admin');
+    await page.waitForURL(/\/admin\/login/);
+    await expect(page.getByRole('heading', { name: /Administrator Sign In/i })).toBeVisible();
+
+    await page.context().addCookies([
+      {
+        name: 'story_art_session_access',
+        value: 'pending-verification-cookie',
+        url: new URL(page.url()).origin,
+      },
+    ]);
+
     let releaseSession = () => {};
     const sessionGate = new Promise<void>((resolve) => {
       releaseSession = resolve;
@@ -921,6 +1048,13 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await assertNoOverflow(page);
 
     await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.context().addCookies([
+      {
+        name: 'story_art_session_access',
+        value: 'pending-verification-cookie',
+        url: new URL(page.url()).origin,
+      },
+    ]);
     let releaseAccountSession = () => {};
     const accountSessionGate = new Promise<void>((resolve) => {
       releaseAccountSession = resolve;
@@ -950,7 +1084,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
   test('Footer & Admin button appear only on landing pages, newsletter notifies concierge, and forgot-password OTP reset succeeds', async ({
     page,
   }) => {
-    await page.goto('/');
+    await signInAsCollector(page, '/');
     await expect(page.getByRole('heading', { name: /A little art in your inbox/i })).toHaveCount(0);
     await expect(page.locator('footer')).toHaveCount(1);
     await expect(
@@ -986,39 +1120,48 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
       await assertNoOverflow(page);
     }
 
-    // Create an isolated test collector account, then verify full forgot-password OTP reset + login
+    // Sign out before verifying unauthenticated Forgot Password recovery flow
+    await page.goto('/account/profile');
+    await page.locator('button:visible', { hasText: 'Sign Out' }).first().click();
+    await page.waitForURL(/\/login/);
+
+    // Create an isolated test collector account via a separate request context so the browser stays logged out
     const apiBase = process.env.E2E_API_URL || 'http://127.0.0.1:5059/api/v1';
     const resetEmail = `reset.flow.${Date.now()}.${Math.floor(Math.random() * 1000)}@storyart.gallery`;
     const uniqueMobile = `9${Math.floor(100000000 + Math.random() * 899999999)}`;
+    const isolatedApi = await playwrightRequest.newContext();
+    try {
+      const sendRegOtpRes = await isolatedApi.post(`${apiBase}/auth/register/send-otp`, {
+        data: { name: 'Recovery Tester', email: resetEmail, mobile: uniqueMobile, channel: 'email' },
+      });
+      expect(sendRegOtpRes.ok()).toBe(true);
+      const sendRegOtpBody = (await sendRegOtpRes.json()) as {
+        data: { verificationId: string; devOtpPreview: string };
+      };
 
-    const sendRegOtpRes = await page.request.post(`${apiBase}/auth/register/send-otp`, {
-      data: { name: 'Recovery Tester', email: resetEmail, mobile: uniqueMobile, channel: 'email' },
-    });
-    expect(sendRegOtpRes.ok()).toBe(true);
-    const sendRegOtpBody = (await sendRegOtpRes.json()) as {
-      data: { verificationId: string; devOtpPreview: string };
-    };
+      const verifyRegOtpRes = await isolatedApi.post(`${apiBase}/auth/register/verify-otp`, {
+        data: {
+          verificationId: sendRegOtpBody.data.verificationId,
+          otp: sendRegOtpBody.data.devOtpPreview,
+        },
+      });
+      expect(verifyRegOtpRes.ok()).toBe(true);
+      const verifyRegOtpBody = (await verifyRegOtpRes.json()) as {
+        data: { completionToken: string };
+      };
 
-    const verifyRegOtpRes = await page.request.post(`${apiBase}/auth/register/verify-otp`, {
-      data: {
-        verificationId: sendRegOtpBody.data.verificationId,
-        otp: sendRegOtpBody.data.devOtpPreview,
-      },
-    });
-    expect(verifyRegOtpRes.ok()).toBe(true);
-    const verifyRegOtpBody = (await verifyRegOtpRes.json()) as {
-      data: { completionToken: string };
-    };
-
-    const completeRegRes = await page.request.post(`${apiBase}/auth/register/complete`, {
-      data: {
-        verificationId: sendRegOtpBody.data.verificationId,
-        completionToken: verifyRegOtpBody.data.completionToken,
-        password: 'OldPassword!2026',
-        confirmPassword: 'OldPassword!2026',
-      },
-    });
-    expect(completeRegRes.status()).toBe(201);
+      const completeRegRes = await isolatedApi.post(`${apiBase}/auth/register/complete`, {
+        data: {
+          verificationId: sendRegOtpBody.data.verificationId,
+          completionToken: verifyRegOtpBody.data.completionToken,
+          password: 'OldPassword!2026',
+          confirmPassword: 'OldPassword!2026',
+        },
+      });
+      expect(completeRegRes.status()).toBe(201);
+    } finally {
+      await isolatedApi.dispose();
+    }
 
     await page.goto('/admin/login');
     await page.getByRole('link', { name: /Forgot password\?/i }).click();
