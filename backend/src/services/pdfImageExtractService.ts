@@ -226,7 +226,7 @@ export async function extractImagesFromPdfBuffer(
   pdfBuffer: Buffer,
   options: { maxImages?: number; minWidth?: number; minHeight?: number } = {}
 ): Promise<ExtractedPdfImage[]> {
-  const maxImages = options.maxImages ?? 30;
+  const maxImages = options.maxImages ?? 100;
   const minWidth = options.minWidth ?? 96;
   const minHeight = options.minHeight ?? 96;
 

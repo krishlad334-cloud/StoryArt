@@ -303,4 +303,45 @@ describe('Admin Bulk PDF Extraction & Catalog Import (Canvas + Roller Blinds)', 
       }
     }
   });
+
+  it('Supports importing up to 100 images in a single batch and rejects 101+ items', async () => {
+    const items100 = Array.from({ length: 100 }, (_, i) => ({
+      title: `Batch100Blind Edition ${i + 1}`,
+      imageUrl: '/images/roller-blinds/emerald-leaf-trellis-blind.jpg',
+      productLine: 'roller_blind' as const,
+      orientation: 'portrait' as const,
+      basePrice: 3490,
+      stock: 10,
+      status: 'published' as const,
+    }));
+
+    const batchRes = await request(app)
+      .post('/api/v1/admin/products/bulk-import')
+      .set('Cookie', adminCookie)
+      .send({
+        mode: 'individual_products',
+        productLine: 'roller_blind',
+        defaultStatus: 'published',
+        defaultStock: 10,
+        items: items100,
+      });
+
+    expect(batchRes.status).toBe(201);
+    expect(batchRes.body.data.createdCount).toBe(100);
+
+    const { Product } = await import('../src/models/Product');
+    const createdIds = (batchRes.body.data.products as Array<{ _id: string }>).map((p) => p._id);
+    await Product.deleteMany({ _id: { $in: createdIds } });
+
+    const overLimitRes = await request(app)
+      .post('/api/v1/admin/products/bulk-import')
+      .set('Cookie', adminCookie)
+      .send({
+        mode: 'individual_products',
+        productLine: 'canvas',
+        items: [...items100, items100[0]],
+      });
+
+    expect(overLimitRes.status).toBe(400);
+  });
 });

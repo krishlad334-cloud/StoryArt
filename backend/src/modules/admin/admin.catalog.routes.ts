@@ -74,14 +74,16 @@ const uploadDigitalFile = multer({
   },
 });
 
+const BULK_IMPORT_MAX_ITEMS = 100;
+
 const uploadPdfCatalog = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 40 * 1024 * 1024 },
+  limits: { fileSize: 80 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase();
     const mime = (file.mimetype || '').toLowerCase();
     if (ext !== '.pdf' || (mime && mime !== 'application/pdf' && mime !== 'application/octet-stream')) {
-      cb(new AppError('Please upload a valid PDF catalog file (.pdf, up to 40 MB)', 400, 'INVALID_PDF_FILE'));
+      cb(new AppError('Please upload a valid PDF catalog file (.pdf, up to 80 MB)', 400, 'INVALID_PDF_FILE'));
       return;
     }
     cb(null, true);
@@ -126,8 +128,8 @@ const bulkImportProductsSchema = z.object({
   singleProductSku: z.string().trim().max(80).optional(),
   singleProductShortDescription: z.string().trim().max(360).optional(),
   singleProductDescription: z.string().trim().max(4000).optional(),
-  unusedPublicIds: z.array(z.string().trim().max(400)).max(60).optional(),
-  items: z.array(bulkImportItemSchema).min(1).max(30),
+  unusedPublicIds: z.array(z.string().trim().max(400)).max(BULK_IMPORT_MAX_ITEMS * 2).optional(),
+  items: z.array(bulkImportItemSchema).min(1).max(BULK_IMPORT_MAX_ITEMS),
 });
 
 const humanizePdfBaseName = (filename: string): string => {
@@ -284,7 +286,7 @@ router.get(
     const [items, total] = await Promise.all([
       Product.find(productFilter)
         .populate('category', 'name slug')
-        .sort({ createdAt: -1 })
+        .sort({ createdAt: -1, _id: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
@@ -327,7 +329,7 @@ router.get(
 
     let items = await Product.find(productFilter)
       .populate('category', 'name slug')
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .limit(200)
       .lean();
 
@@ -652,7 +654,7 @@ router.post(
     let extractedImages;
     try {
       extractedImages = await extractImagesFromPdfBuffer(req.file.buffer, {
-        maxImages: 30,
+        maxImages: BULK_IMPORT_MAX_ITEMS,
         minWidth: 96,
         minHeight: 96,
       });
@@ -665,19 +667,35 @@ router.post(
     }
 
     const baseTitle = humanizePdfBaseName(req.file.originalname);
-    const uploadedItems = [];
-    for (const img of extractedImages) {
-      const uploaded = await uploadPublicImage(img.buffer, targetFolder);
-      uploadedItems.push({
-        index: img.index,
-        url: uploaded.url,
-        publicId: uploaded.publicId,
-        width: img.width,
-        height: img.height,
-        orientation: img.orientation,
-        mimeType: img.mimeType,
-        suggestedTitle: `${baseTitle} — Edition ${String(img.index).padStart(2, '0')}`,
-      });
+    const uploadedItems: Array<{
+      index: number;
+      url: string;
+      publicId: string;
+      width: number;
+      height: number;
+      orientation: string;
+      mimeType: string;
+      suggestedTitle: string;
+    }> = [];
+    const uploadConcurrency = 5;
+    for (let i = 0; i < extractedImages.length; i += uploadConcurrency) {
+      const batch = extractedImages.slice(i, i + uploadConcurrency);
+      const batchUploaded = await Promise.all(
+        batch.map(async (img) => {
+          const uploaded = await uploadPublicImage(img.buffer, targetFolder);
+          return {
+            index: img.index,
+            url: uploaded.url,
+            publicId: uploaded.publicId,
+            width: img.width,
+            height: img.height,
+            orientation: img.orientation,
+            mimeType: img.mimeType,
+            suggestedTitle: `${baseTitle} — Edition ${String(img.index).padStart(2, '0')}`,
+          };
+        })
+      );
+      uploadedItems.push(...batchUploaded);
     }
 
     return sendSuccess(
@@ -699,7 +717,9 @@ router.post(
   requirePermission('products:write'),
   asyncHandler(async (req, res) => {
     const publicIds = Array.isArray(req.body?.publicIds)
-      ? req.body.publicIds.filter((v: unknown): v is string => typeof v === 'string').slice(0, 60)
+      ? req.body.publicIds
+          .filter((v: unknown): v is string => typeof v === 'string')
+          .slice(0, BULK_IMPORT_MAX_ITEMS * 2)
       : [];
     await cleanupUnusedUploadedMedia(publicIds);
     return sendSuccess(res, { cleaned: publicIds.length });
@@ -875,20 +895,24 @@ router.post(
       };
     };
 
+    const usedSlugs = new Set<string>();
+    const usedSkus = new Set<string>();
     const ensureUniqueSlugAndSku = async (baseTitle: string, requestedSku?: string, prefix = 'SA-CAN') => {
       const baseSlug = slugify(baseTitle) || `artwork-${Date.now().toString().slice(-6)}`;
       let candidateSlug = baseSlug;
-      if (await Product.exists({ slug: candidateSlug })) {
-        candidateSlug = `${baseSlug}-${crypto.randomBytes(2).toString('hex')}`;
+      if (usedSlugs.has(candidateSlug) || (await Product.exists({ slug: candidateSlug }))) {
+        candidateSlug = `${baseSlug}-${crypto.randomBytes(3).toString('hex')}`;
       }
+      usedSlugs.add(candidateSlug);
 
       const rawSku =
         requestedSku?.trim() ||
         `${prefix}-${Date.now().toString().slice(-4)}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
       let candidateSku = rawSku;
-      if (await Product.exists({ sku: candidateSku })) {
+      if (usedSkus.has(candidateSku) || (await Product.exists({ sku: candidateSku }))) {
         candidateSku = `${rawSku}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
       }
+      usedSkus.add(candidateSku);
       return { slug: candidateSlug, sku: candidateSku };
     };
 
@@ -1012,14 +1036,15 @@ router.post(
       );
     }
 
-    const createdProducts = [];
+    const batchStartMs = Date.now();
+    const docsToInsert = [];
     for (let idx = 0; idx < items.length; idx += 1) {
       const item = items[idx];
       const line = item.productLine || defaultLine;
       const prefix = line === 'roller_blind' ? 'SA-RBL' : 'SA-CAN';
       const { slug, sku } = await ensureUniqueSlugAndSku(
         item.title,
-        item.sku || `${prefix}-${Date.now().toString().slice(-4)}-${String(idx + 1).padStart(2, '0')}`,
+        item.sku || `${prefix}-${Date.now().toString().slice(-4)}-${String(idx + 1).padStart(3, '0')}`,
         prefix
       );
       const basePrice = item.basePrice ?? defaultBasePrice ?? (line === 'roller_blind' ? 3490 : 4990);
@@ -1038,12 +1063,12 @@ router.post(
         item.description
       );
 
-      const created = await Product.create({
+      docsToInsert.push({
         title: item.title,
         slug,
         shortDescription: defaults.shortDescription,
         description: defaults.description,
-        productType: 'physical',
+        productType: 'physical' as const,
         category: resolveCategoryForLine(line, item.categoryId),
         tags: defaults.tags,
         images: [
@@ -1068,10 +1093,12 @@ router.post(
         isNewArrival: item.isNewArrival ?? true,
         isLimitedEdition: Boolean(item.isLimitedEdition),
         status: item.status || defaultStatus,
+        createdAt: new Date(batchStartMs + idx),
+        updatedAt: new Date(batchStartMs + idx),
       });
-
-      createdProducts.push(created);
     }
+
+    const createdProducts = await Product.insertMany(docsToInsert);
 
     await cleanupUnusedUploadedMedia(unusedPublicIds);
 

@@ -30,6 +30,8 @@ export type BulkImportMode = 'individual_products' | 'single_product_gallery';
 export type PdfExtractMode = 'auto' | 'embedded' | 'pages';
 export type ProductOrientation = 'portrait' | 'landscape' | 'square' | 'panoramic';
 
+const MAX_BULK_ITEMS = 100;
+
 interface StagedImportItem {
   localId: string;
   selected: boolean;
@@ -276,10 +278,10 @@ export function BulkImportModal({
 
   const processSelectedFiles = async (files: File[]) => {
     if (files.length === 0) return;
-    const remainingSlots = Math.max(0, 30 - stagedItems.length);
+    const remainingSlots = Math.max(0, MAX_BULK_ITEMS - stagedItems.length);
     if (remainingSlots <= 0) {
       pushToast({
-        title: 'Batch limit reached (30 items max)',
+        title: `Batch limit reached (${MAX_BULK_ITEMS} items max)`,
         description: 'Import the current batch first before adding more photos.',
         variant: 'error',
       });
@@ -307,39 +309,50 @@ export function BulkImportModal({
         .slice(0, remainingSlots);
 
       if (imageFiles.length > 0) {
-        for (let idx = 0; idx < imageFiles.length; idx += 1) {
-          const file = imageFiles[idx];
-          setProgressText(`Uploading image ${idx + 1} of ${imageFiles.length}...`);
-          const dims = await measureImageFile(file);
-          const fd = new FormData();
-          fd.append('folder', uploadFolder);
-          fd.append('image', file);
-          const res = await apiFetch<{ url: string; publicId: string }>('/uploads/admin-media', {
-            method: 'POST',
-            body: fd,
-          });
-          const seqNum = baseSeq + added.length + 1;
-          added.push({
-            localId: `${Date.now()}-${seqNum}-${Math.random().toString(36).slice(2, 6)}`,
-            selected: true,
-            sourceLabel: file.name,
-            title: humanizeFilename(file.name),
-            sku: `${skuPrefix}-${Date.now().toString().slice(-3)}${String(seqNum).padStart(2, '0')}`,
-            imageUrl: res.data.url,
-            publicId: res.data.publicId,
-            width: dims.width || undefined,
-            height: dims.height || undefined,
-            orientation: inferOrientation(dims.width, dims.height),
-            productLine,
-            categoryId: activeCategoryId,
-            basePrice: defaultPrice,
-            stock: defaultStock,
-          });
+        const batchConcurrency = 4;
+        for (let start = 0; start < imageFiles.length; start += batchConcurrency) {
+          const chunk = imageFiles.slice(start, start + batchConcurrency);
+          setProgressText(
+            `Uploading images ${start + 1}–${Math.min(start + chunk.length, imageFiles.length)} of ${imageFiles.length}...`
+          );
+          const uploadedChunk = await Promise.all(
+            chunk.map(async (file, offset) => {
+              const dims = await measureImageFile(file);
+              const fd = new FormData();
+              fd.append('folder', uploadFolder);
+              fd.append('image', file);
+              const res = await apiFetch<{ url: string; publicId: string }>(
+                '/uploads/admin-media',
+                {
+                  method: 'POST',
+                  body: fd,
+                }
+              );
+              const seqNum = baseSeq + start + offset + 1;
+              return {
+                localId: `${Date.now()}-${seqNum}-${Math.random().toString(36).slice(2, 6)}`,
+                selected: true,
+                sourceLabel: file.name,
+                title: humanizeFilename(file.name),
+                sku: `${skuPrefix}-${Date.now().toString().slice(-3)}${String(seqNum).padStart(3, '0')}`,
+                imageUrl: res.data.url,
+                publicId: res.data.publicId,
+                width: dims.width || undefined,
+                height: dims.height || undefined,
+                orientation: inferOrientation(dims.width, dims.height),
+                productLine,
+                categoryId: activeCategoryId,
+                basePrice: defaultPrice,
+                stock: defaultStock,
+              };
+            })
+          );
+          added.push(...uploadedChunk);
         }
       }
 
       for (const pdfFile of pdfFiles) {
-        const availableForPdf = Math.max(0, 30 - stagedItems.length - added.length);
+        const availableForPdf = Math.max(0, MAX_BULK_ITEMS - stagedItems.length - added.length);
         if (availableForPdf <= 0) break;
 
         let pdfExtracted: Array<{
@@ -403,7 +416,7 @@ export function BulkImportModal({
             selected: true,
             sourceLabel: pdfFile.name,
             title: img.suggestedTitle,
-            sku: `${skuPrefix}-${Date.now().toString().slice(-3)}${String(seqNum).padStart(2, '0')}`,
+            sku: `${skuPrefix}-${Date.now().toString().slice(-3)}${String(seqNum).padStart(3, '0')}`,
             imageUrl: img.url,
             publicId: img.publicId,
             width: img.width,
@@ -886,7 +899,7 @@ export function BulkImportModal({
                       {extracting ? progressText || 'Extracting photos...' : 'Add More Photos or PDF'}
                     </p>
                     <p className="text-[11px] text-brown-muted">
-                      {stagedItems.length} of 30 batch slots used
+                      {stagedItems.length} of {MAX_BULK_ITEMS} batch slots used
                     </p>
                   </div>
                 </div>
@@ -1145,7 +1158,7 @@ export function BulkImportModal({
               ? importMode === 'single_product_gallery'
                 ? `${selectedItems.length} photo(s) -> 1 product`
                 : `${selectedItems.length} product(s) ready to import`
-              : 'Max 30 photos per batch'}
+              : `Max ${MAX_BULK_ITEMS} photos per batch`}
           </span>
           <div className="flex w-full gap-2.5 sm:w-auto">
             <Button
