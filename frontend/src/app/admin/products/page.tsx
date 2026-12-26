@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Archive,
   CheckCircle2,
+  Download,
   Edit2,
   Eye,
   Plus,
@@ -14,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { BulkImportModal } from '@/components/admin/BulkImportModal';
+import { ExportProductsModal } from '@/components/admin/ExportProductsModal';
 import { GallerySelect } from '@/components/ui/GallerySelect';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Input, Textarea } from '@/components/ui/primitives';
@@ -109,6 +111,7 @@ export default function AdminProductsPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft' | 'archived'>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -587,6 +590,14 @@ export default function AdminProductsPage() {
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
           <Button
             variant="outline"
+            onClick={() => setExportModalOpen(true)}
+            title="Export product catalog as 4-per-page PDF or Word"
+            className="w-full sm:w-auto"
+          >
+            <Download className="h-4 w-4" /> Export
+          </Button>
+          <Button
+            variant="outline"
             onClick={() => setBulkModalOpen(true)}
             title="Bulk import images or multi-photo PDF catalogs"
             className="w-full sm:w-auto"
@@ -716,6 +727,15 @@ export default function AdminProductsPage() {
         existingProducts={products}
         onClose={() => setBulkModalOpen(false)}
         onImported={loadData}
+      />
+
+      {/* Export Catalog Modal (4-per-page PDF & Word lookbook) */}
+      <ExportProductsModal
+        open={exportModalOpen}
+        categories={categories}
+        activeStatus={statusFilter}
+        activeSearch={search}
+        onClose={() => setExportModalOpen(false)}
       />
 
       {/* Add/Edit Modal */}

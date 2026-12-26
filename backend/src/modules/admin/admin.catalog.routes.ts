@@ -19,11 +19,19 @@ import { deleteUploadedImage, uploadPublicImage } from '../../services/cloudinar
 import { savePrivateDigitalFile } from '../../services/digitalStorageService';
 import { adjustVariantStock } from '../../services/inventoryService';
 import { extractImagesFromPdfBuffer } from '../../services/pdfImageExtractService';
+import {
+  ExportCatalogProduct,
+  generateProductsCatalogExport,
+} from '../../services/productCatalogExportService';
 import { isSafeOrderImageUrl } from '../../services/pricingService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
-import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCatalog';
+import {
+  canvasProductFilter,
+  getCanvasCategoryIds,
+  isRollerBlindItem,
+} from '../../utils/canvasCatalog';
 import {
   ALLOWED_DIGITAL_EXTENSIONS,
   detectDigitalAssetMimeType,
@@ -233,31 +241,45 @@ const categorySchema = z.object({
   isActive: z.boolean().default(true),
 });
 
+const buildAdminProductFilter = async (query: {
+  search?: unknown;
+  status?: unknown;
+  canvasOnly?: unknown;
+  category?: unknown;
+}): Promise<FilterQuery<IProduct>> => {
+  const search = sanitizeSearchTerm(query.search);
+  const status = typeof query.status === 'string' ? query.status : 'all';
+  const filter: FilterQuery<IProduct> = {};
+
+  if (status !== 'all') {
+    if (status !== 'draft' && status !== 'published' && status !== 'archived') {
+      throw new AppError('Invalid product status filter', 400, 'INVALID_PRODUCT_STATUS');
+    }
+    filter.status = status;
+  }
+
+  if (search) {
+    const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [{ title: regex }, { sku: regex }];
+  }
+
+  if (typeof query.category === 'string' && /^[a-f0-9]{24}$/i.test(query.category.trim())) {
+    filter.category = query.category.trim();
+  }
+
+  return query.canvasOnly === 'true'
+    ? canvasProductFilter(filter, await getCanvasCategoryIds())
+    : filter;
+};
+
 // PRODUCTS
 router.get(
   '/products',
   requirePermission('products:read'),
   asyncHandler(async (req, res) => {
-    const search = sanitizeSearchTerm(req.query.search);
-    const status = typeof req.query.status === 'string' ? req.query.status : 'all';
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.min(50, Number(req.query.limit || 20));
-
-    const filter: FilterQuery<IProduct> = {};
-    if (status !== 'all') {
-      if (status !== 'draft' && status !== 'published' && status !== 'archived') {
-        throw new AppError('Invalid product status filter', 400, 'INVALID_PRODUCT_STATUS');
-      }
-      filter.status = status;
-    }
-    if (search) {
-      const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [{ title: regex }, { sku: regex }];
-    }
-    const productFilter =
-      req.query.canvasOnly === 'true'
-        ? canvasProductFilter(filter, await getCanvasCategoryIds())
-        : filter;
+    const productFilter = await buildAdminProductFilter(req.query);
 
     const [items, total] = await Promise.all([
       Product.find(productFilter)
@@ -275,6 +297,80 @@ router.get(
       total,
       totalPages: Math.ceil(total / limit),
     });
+  })
+);
+
+router.get(
+  '/products/export',
+  requirePermission('products:read'),
+  asyncHandler(async (req, res) => {
+    const formatRaw =
+      typeof req.query.format === 'string' ? req.query.format.toLowerCase().trim() : 'pdf';
+    if (formatRaw !== 'pdf' && formatRaw !== 'docx') {
+      throw new AppError('Export format must be pdf or docx', 400, 'INVALID_EXPORT_FORMAT');
+    }
+
+    const lineRaw =
+      typeof req.query.productLine === 'string'
+        ? req.query.productLine.toLowerCase().trim()
+        : 'all';
+    if (lineRaw !== 'all' && lineRaw !== 'canvas' && lineRaw !== 'roller_blind') {
+      throw new AppError('Invalid product line export filter', 400, 'INVALID_PRODUCT_LINE');
+    }
+
+    const productFilter = await buildAdminProductFilter({
+      search: req.query.search,
+      status: req.query.status || 'all',
+      canvasOnly: req.query.canvasOnly === 'false' ? 'false' : 'true',
+      category: req.query.category,
+    });
+
+    let items = await Product.find(productFilter)
+      .populate('category', 'name slug')
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .lean();
+
+    if (lineRaw === 'roller_blind') {
+      items = items.filter((item) => isRollerBlindItem(item));
+    } else if (lineRaw === 'canvas') {
+      items = items.filter((item) => !isRollerBlindItem(item));
+    }
+
+    if (items.length === 0) {
+      throw new AppError(
+        'No products matched the selected export filters',
+        404,
+        'NO_PRODUCTS_TO_EXPORT'
+      );
+    }
+
+    const statusLabel =
+      typeof req.query.status === 'string' && req.query.status !== 'all'
+        ? `${req.query.status.charAt(0).toUpperCase()}${req.query.status.slice(1)}`
+        : 'All Statuses';
+    const lineLabel =
+      lineRaw === 'roller_blind'
+        ? 'Roller Blinds'
+        : lineRaw === 'canvas'
+          ? 'Canvas Artworks'
+          : 'All Collections';
+    const searchNote = sanitizeSearchTerm(req.query.search)
+      ? ` · Search "${sanitizeSearchTerm(req.query.search)}"`
+      : '';
+
+    const result = await generateProductsCatalogExport(
+      items as unknown as ExportCatalogProduct[],
+      {
+        format: formatRaw,
+        filterSummary: `${lineLabel} · ${statusLabel}${searchNote}`,
+      }
+    );
+
+    res.setHeader('Content-Type', result.mimeType);
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(result.buffer);
   })
 );
 
