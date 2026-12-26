@@ -13,10 +13,29 @@ const selectDropdownOption = async (
 };
 
 const assertNoOverflow = async (page: import('@playwright/test').Page) => {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > document.documentElement.clientWidth
-  );
-  expect(overflow).toBe(false);
+  const overflow = await page.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth > vw) {
+      return `scrollWidth ${document.documentElement.scrollWidth} > ${vw}`;
+    }
+
+    const candidates = Array.from(
+      document.querySelectorAll('main, main section, main nav, main form, main input, main button')
+    ) as HTMLElement[];
+
+    for (const el of candidates) {
+      if (el.offsetParent === null) continue;
+      if (el.closest('.storyart-marquee-mask, .overflow-x-auto, [data-allow-x-scroll="true"]')) {
+        continue;
+      }
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && (rect.right > vw + 2 || rect.left < -2)) {
+        return `${el.tagName}.${el.className} clipped (${Math.round(rect.left)}..${Math.round(rect.right)} vs vw ${vw})`;
+      }
+    }
+    return null;
+  });
+  expect(overflow).toBeNull();
 };
 
 const assertVisibleImagesLoaded = async (page: import('@playwright/test').Page) => {

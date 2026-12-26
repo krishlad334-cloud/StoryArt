@@ -86,15 +86,17 @@ export default function OrderDetailPage() {
 
   return (
     <>
-      <div className="space-y-6 print:hidden">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[4px] border border-border bg-white p-6 shadow-card">
-          <div>
-            <h1 className="font-serif text-3xl font-medium text-brown">{order.orderNumber}</h1>
-            <p className="text-xs text-brown-muted">
+      <div className="min-w-0 space-y-6 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6">
+          <div className="min-w-0 flex-1">
+            <h1 className="break-words font-serif text-2xl font-medium text-brown sm:text-3xl">
+              {order.orderNumber}
+            </h1>
+            <p className="break-words text-xs text-brown-muted">
               Placed {formatDateTime(order.createdAt)} · {paymentDisplay.fullStatusText}
             </p>
             {(paymentDisplay.transactionId || paymentDisplay.upiReferenceNumber) && (
-              <p className="mt-0.5 font-mono text-[11px] text-brown-muted">
+              <p className="mt-0.5 break-all font-mono text-[11px] text-brown-muted">
                 {paymentDisplay.transactionId ? `TXN: ${paymentDisplay.transactionId}` : ''}
                 {paymentDisplay.transactionId && paymentDisplay.upiReferenceNumber ? ' · ' : ''}
                 {paymentDisplay.upiReferenceNumber
@@ -136,11 +138,11 @@ export default function OrderDetailPage() {
           </div>
         </div>
 
-      <div className="rounded-[4px] border border-border bg-white p-6 shadow-card">
+      <div className="min-w-0 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6">
         <h2 className="font-serif text-xl font-medium text-brown">Artworks &amp; Items</h2>
         <div className="mt-4 divide-y divide-border">
           {order.items.map((item, i) => (
-            <div key={i} className="flex items-center gap-4 py-3.5">
+            <div key={i} className="flex flex-wrap items-center gap-3 py-3.5 sm:flex-nowrap sm:gap-4">
               <SafeImage
                 src={resolveImageUrl(item.image, item.slug || item.title)}
                 fallbackSeed={item.slug || item.title}
@@ -166,7 +168,7 @@ export default function OrderDetailPage() {
           ))}
         </div>
 
-        <div className="mt-4 grid gap-6 border-t border-border pt-5 sm:grid-cols-2">
+        <div className="mt-4 grid min-w-0 grid-cols-1 gap-6 border-t border-border pt-5 sm:grid-cols-2">
           {order.shippingAddressSnapshot && (
             <div className="text-xs text-brown-muted">
               <p className="font-semibold uppercase tracking-wider text-brown">Delivery Address</p>

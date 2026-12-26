@@ -37,7 +37,7 @@ export default function AccountMyAuctionsPage() {
   if (loading) return <Skeleton className="h-64 w-full" />;
 
   return (
-    <div className="space-y-8">
+    <div className="w-full min-w-0 space-y-8">
       <div className="border-b border-border pb-4">
         <h1 className="font-serif text-3xl font-medium text-brown">My Auctions &amp; Bids</h1>
         <p className="mt-1 text-sm text-brown-muted">

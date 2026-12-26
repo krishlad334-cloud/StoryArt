@@ -84,7 +84,7 @@ export default function AccountAddressesPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div>
           <h1 className="font-serif text-3xl font-medium text-brown">Saved Addresses</h1>
@@ -100,7 +100,7 @@ export default function AccountAddressesPage() {
           onSubmit={handleAdd}
           className="space-y-3 rounded-[4px] border border-border bg-white p-6 shadow-card"
         >
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
             <Input
               required
               placeholder="Label (Home, Studio)"
@@ -143,11 +143,11 @@ export default function AccountAddressesPage() {
         </form>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         {addresses.map((addr) => (
           <div
             key={addr._id}
-            className="flex flex-col justify-between rounded-[4px] border border-border bg-white p-5 shadow-card"
+            className="flex min-w-0 flex-col justify-between rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-5"
           >
             <div>
               <div className="flex items-center justify-between">

@@ -108,8 +108,8 @@ export default function AccountProfilePage() {
   };
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      <div className="grid gap-6 md:grid-cols-2">
+    <div className="w-full min-w-0 space-y-6 sm:space-y-8">
+      <div className="grid min-w-0 grid-cols-1 gap-6 md:grid-cols-2">
         {/* Edit Profile */}
         <form
           onSubmit={handleSaveProfile}
@@ -214,18 +214,18 @@ export default function AccountProfilePage() {
                 key={n._id}
                 className={
                   !n.isRead
-                    ? 'flex items-start justify-between gap-4 rounded-lg border border-terracotta/25 bg-[#F6EFE0]/75 p-3.5 text-sm'
-                    : 'flex items-start justify-between gap-4 rounded-lg border border-border/70 bg-ivory/25 p-3.5 text-sm'
+                    ? 'flex min-w-0 flex-wrap items-start justify-between gap-3 rounded-lg border border-terracotta/25 bg-[#F6EFE0]/75 p-3.5 text-sm sm:flex-nowrap sm:gap-4'
+                    : 'flex min-w-0 flex-wrap items-start justify-between gap-3 rounded-lg border border-border/70 bg-ivory/25 p-3.5 text-sm sm:flex-nowrap sm:gap-4'
                 }
               >
-                <div className="min-w-0">
-                  <p className="flex items-center gap-2 font-semibold text-brown">
+                <div className="min-w-0 flex-1">
+                  <p className="flex min-w-0 items-center gap-2 font-semibold text-brown">
                     {!n.isRead && (
                       <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-terracotta" />
                     )}
-                    <span className="truncate">{n.title}</span>
+                    <span className="min-w-0 truncate">{n.title}</span>
                   </p>
-                  <p className="mt-1 break-words text-xs leading-relaxed text-brown-muted">{n.message}</p>
+                  <p className="mt-1 break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-brown-muted">{n.message}</p>
                 </div>
                 {n.link && (
                   <Link
@@ -243,7 +243,7 @@ export default function AccountProfilePage() {
       </div>
 
       {/* Payment History & My Reviews */}
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-6 md:grid-cols-2">
         <div className="min-w-0 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6">
           <h2 className="flex items-center gap-2 font-serif text-xl font-medium text-brown sm:text-2xl">
             <CreditCard className="h-5 w-5 shrink-0 text-terracotta" /> Payment History
@@ -255,7 +255,7 @@ export default function AccountProfilePage() {
               {payments.map((p) => (
                 <div
                   key={p._id}
-                  className="flex items-center justify-between border-b border-border/60 pb-2.5 text-xs"
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-2.5 text-xs"
                 >
                   <div>
                     <div className="font-semibold text-brown">
@@ -287,10 +287,10 @@ export default function AccountProfilePage() {
             <div className="mt-4 space-y-3">
               {myReviews.map((r) => (
                 <div key={r._id} className="border-b border-border/60 pb-3 text-xs">
-                  <div className="font-semibold text-brown">{r.product?.title || 'Artwork'}</div>
+                  <div className="break-words [overflow-wrap:anywhere] font-semibold text-brown">{r.product?.title || 'Artwork'}</div>
                   <div className="mt-0.5 text-terracotta">{'★'.repeat(r.rating)}</div>
-                  <div className="mt-1 font-medium text-brown">{r.title}</div>
-                  <p className="text-brown-muted">{r.comment}</p>
+                  <div className="mt-1 break-words [overflow-wrap:anywhere] font-medium text-brown">{r.title}</div>
+                  <p className="break-words [overflow-wrap:anywhere] text-brown-muted">{r.comment}</p>
                 </div>
               ))}
             </div>

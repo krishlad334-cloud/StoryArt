@@ -59,14 +59,14 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   }
 
   return (
-    <div className="flex min-h-screen flex-col pb-24 lg:pb-0 print:pb-0">
+    <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip pb-24 lg:pb-0 print:pb-0">
       <StoreHeader />
-      <main className="gallery-container flex-1 py-6 sm:py-12 print:m-0 print:max-w-none print:p-0">
-          <div className="grid gap-6 lg:grid-cols-12 lg:gap-8 print:block">
+      <main className="gallery-container w-full min-w-0 flex-1 overflow-x-clip py-5 sm:py-12 print:m-0 print:max-w-none print:p-0">
+          <div className="grid w-full min-w-0 grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-12 lg:gap-8 print:block">
             {/* Mobile & Tablet Collector Header + Pill Navigation */}
-            <div className="space-y-3 lg:hidden print:hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-border bg-white p-4 shadow-card">
-                <div className="min-w-0">
+            <div className="w-full min-w-0 space-y-3 lg:hidden print:hidden">
+              <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-3 rounded-[4px] border border-border bg-white p-3.5 shadow-card sm:p-4">
+                <div className="min-w-0 flex-1">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-terracotta">
                     Collector Account
                   </p>
@@ -91,7 +91,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
 
               <nav
                 aria-label="Account sections"
-                className="grid grid-cols-2 gap-2 rounded-[4px] border border-border bg-white p-2 shadow-card min-[380px]:grid-cols-3 sm:grid-cols-6"
+                className="grid w-full min-w-0 grid-cols-3 gap-1.5 rounded-[4px] border border-border bg-white p-1.5 shadow-card sm:grid-cols-6 sm:gap-2 sm:p-2"
               >
                 {ACCOUNT_LINKS.map((item) => {
                   const Icon = item.icon;
@@ -102,7 +102,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
                       href={item.href}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'flex min-h-[42px] items-center justify-center gap-1.5 rounded-[3px] px-2.5 py-2 text-xs font-medium transition-colors',
+                        'flex min-h-[40px] w-full min-w-0 items-center justify-center gap-1 rounded-[3px] px-1.5 py-2 text-[11px] font-medium transition-colors sm:min-h-[42px] sm:gap-1.5 sm:px-2.5 sm:text-xs',
                         active
                           ? 'bg-brown text-ivory shadow-xs'
                           : 'bg-ivory/70 text-brown-muted hover:bg-champagne/60 hover:text-brown'
@@ -165,7 +165,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
               </div>
             </aside>
 
-            <section className="lg:col-span-9">{children}</section>
+            <section className="w-full min-w-0 lg:col-span-9">{children}</section>
           </div>
       </main>
       <MobileBottomNav />

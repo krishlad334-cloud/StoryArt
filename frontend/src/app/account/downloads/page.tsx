@@ -19,7 +19,7 @@ export default function AccountDownloadsPage() {
   }, []);
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-6">
       <div className="border-b border-border pb-4">
         <h1 className="font-serif text-3xl font-medium text-brown">Digital Art Downloads</h1>
         <p className="mt-1 text-sm text-brown-muted">
@@ -46,7 +46,7 @@ export default function AccountDownloadsPage() {
           {grants.map((g) => (
             <div
               key={g._id}
-              className="flex flex-col justify-between gap-4 rounded-[4px] border border-border bg-white p-5 shadow-card sm:flex-row sm:items-center"
+              className="flex min-w-0 flex-col justify-between gap-4 rounded-[4px] border border-border bg-white p-4 shadow-card sm:flex-row sm:items-center sm:p-5"
             >
               <div>
                 <div className="flex flex-wrap items-center gap-2">

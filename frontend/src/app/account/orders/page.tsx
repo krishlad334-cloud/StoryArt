@@ -19,7 +19,7 @@ export default function AccountOrdersPage() {
   }, []);
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-6">
       <div className="border-b border-border pb-4">
         <h1 className="font-serif text-3xl font-medium text-brown">My Orders</h1>
         <p className="mt-1 text-sm text-brown-muted">

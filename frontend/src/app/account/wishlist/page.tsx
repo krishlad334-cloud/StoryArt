@@ -28,7 +28,7 @@ export default function AccountWishlistPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-6">
       <div className="border-b border-border pb-4">
         <h1 className="font-serif text-3xl font-medium text-brown">Saved Wishlist</h1>
         <p className="mt-1 text-sm text-brown-muted">Artworks curated for your collection.</p>
@@ -45,7 +45,7 @@ export default function AccountWishlistPage() {
           </Link>
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {items.map(({ product }) => (
             <div
               key={product._id}
