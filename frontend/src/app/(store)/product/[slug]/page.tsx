@@ -24,6 +24,7 @@ import { ShareArtworkActions } from '@/components/ui/ShareArtworkActions';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Input, Skeleton, Textarea } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
+import { PRODUCTION_SITE_URL } from '@/lib/siteConfig';
 import {
   formatBytes,
   formatDate,
@@ -105,6 +106,9 @@ export default function ProductDetailPage() {
           setReviews(prodResult.value.data.reviews || []);
           setSelectedVariantId(loadedProd.variants?.[0]?._id || '');
           addRecentlyViewed(loadedProd);
+          if (typeof document !== 'undefined') {
+            document.title = `${loadedProd.title} | Story Art Studio`;
+          }
         } else {
           setProduct(null);
         }
@@ -290,23 +294,51 @@ export default function ProductDetailPage() {
     }
   };
 
-  const structuredData = {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: product.title,
-    description: product.shortDescription,
-    sku: activeVariant?.sku || product.sku,
-    image: resolveImageUrl(currentImg),
-    offers: {
-      '@type': 'Offer',
-      priceCurrency: 'INR',
-      price: displayPrice,
-      availability:
-        availableStock > 0
-          ? 'https://schema.org/InStock'
-          : 'https://schema.org/OutOfStock',
+  const productUrl = `${PRODUCTION_SITE_URL}/product/${product.slug}`;
+  const isBlind = isRollerBlindProduct(product);
+  const structuredData = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.title,
+      description: product.shortDescription,
+      sku: activeVariant?.sku || product.sku,
+      brand: {
+        '@type': 'Brand',
+        name: 'Story Art Studio',
+      },
+      url: productUrl,
+      image: resolveImageUrl(currentImg),
+      offers: {
+        '@type': 'Offer',
+        url: productUrl,
+        priceCurrency: 'INR',
+        price: displayPrice,
+        availability:
+          availableStock > 0
+            ? 'https://schema.org/InStock'
+            : 'https://schema.org/OutOfStock',
+      },
+      ...(product.ratingCount > 0
+        ? {
+            aggregateRating: {
+              '@type': 'AggregateRating',
+              ratingValue: product.ratingAvg,
+              reviewCount: product.ratingCount,
+            },
+          }
+        : {}),
     },
-  };
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Story Art Studio', item: PRODUCTION_SITE_URL },
+        { '@type': 'ListItem', position: 2, name: 'Shop', item: `${PRODUCTION_SITE_URL}/shop` },
+        { '@type': 'ListItem', position: 3, name: product.title, item: productUrl },
+      ],
+    },
+  ];
 
   return (
     <div className="pb-24 lg:pb-14">
@@ -352,7 +384,12 @@ export default function ProductDetailPage() {
               <SafeImage
                 src={currentImg}
                 fallbackSeed={product.slug || product.title}
-                alt={product.title}
+                alt={`${product.title} — ${
+                  isBlind ? 'Designer Printed Roller Blind' : 'Unframed Gallery-Wrapped Canvas Art'
+                } by Story Art Studio`}
+                width={900}
+                height={1012}
+                decoding="async"
                 style={{ transformOrigin: zoomOrigin }}
                 className={`h-full w-full ${
                   product.orientation === 'landscape' ? 'object-contain' : 'object-cover'
@@ -384,7 +421,11 @@ export default function ProductDetailPage() {
                     <SafeImage
                       src={resolveImageUrl(img.url, product.slug || product.title)}
                       fallbackSeed={product.slug || product.title}
-                      alt={img.alt || product.title}
+                      alt={img.alt || `${product.title} — Story Art Studio view ${idx + 1}`}
+                      width={160}
+                      height={160}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover"
                     />
                   </button>
@@ -763,7 +804,11 @@ export default function ProductDetailPage() {
                           >
                             <SafeImage
                               src={resolveImageUrl(imgUrl)}
-                              alt={`${rev.title} customer photo ${idx + 1}`}
+                              alt={`${rev.title} customer review photo ${idx + 1} — ${product.title} by Story Art Studio`}
+                              width={128}
+                              height={128}
+                              loading="lazy"
+                              decoding="async"
                               className="h-full w-full object-cover"
                             />
                           </a>

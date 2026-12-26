@@ -19,10 +19,11 @@ export function StoryArtLogo({
     <span className={cn('inline-flex items-center select-none', compact ? 'gap-2' : 'gap-3', className)}>
       <Image
         src="/images/brand/storyart-mark.png"
-        alt=""
-        aria-hidden="true"
+        alt={iconOnly ? 'Story Art Studio Logo' : ''}
+        aria-hidden={iconOnly ? undefined : true}
         width={555}
         height={290}
+        sizes="(max-width: 640px) 64px, 96px"
         priority
         className={cn(
           'shrink-0 object-contain',

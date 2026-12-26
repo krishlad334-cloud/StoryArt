@@ -20,6 +20,7 @@ import { ProductCard } from '@/components/shop/ProductCard';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { Button, SectionHeading } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
+import { STUDIO_FAQS } from '@/lib/siteConfig';
 import {
   cn,
   formatINR,
@@ -155,6 +156,36 @@ const FALLBACK_BESTSELLER_ARTWORKS: FallbackArtwork[] = [
     compareAtPrice: 6490,
     badge: 'Bestseller',
   },
+  {
+    title: 'Coastal Horizon Tranquility Canvas',
+    slug: 'coastal-horizon-tranquility-canvas',
+    category: 'Canvas Art',
+    description: 'Serene coastal sea mist and impasto surf over Belgian linen canvas.',
+    image: '/images/canvas-art/coastal-horizon-canvas.jpg',
+    price: 4950,
+    compareAtPrice: 5890,
+    badge: 'Bestseller',
+  },
+  {
+    title: 'Travertine Arches Impasto Canvas',
+    slug: 'travertine-arches-impasto-canvas',
+    category: 'Abstract Canvas',
+    description: 'Warm sand arches and mineral texture on unframed gallery-wrapped canvas.',
+    image: '/images/canvas-art/travertine-arches-canvas.jpg',
+    price: 5690,
+    compareAtPrice: 6690,
+    badge: 'Bestseller',
+  },
+  {
+    title: 'Emerald Mist Valleys Canvas',
+    slug: 'emerald-mist-valleys-canvas',
+    category: 'Nature Art',
+    description: 'Deep botanical green mist and mountain brushwork on cotton-linen canvas.',
+    image: '/images/canvas-art/emerald-mist-valleys-canvas.jpg',
+    price: 5190,
+    compareAtPrice: 6190,
+    badge: 'Bestseller',
+  },
 ];
 
 const FALLBACK_NEW_ARRIVAL_ARTWORKS: FallbackArtwork[] = [
@@ -284,7 +315,7 @@ function FallbackArtworkCard({ artwork }: { artwork: FallbackArtwork }) {
         <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[2px] bg-[#F4EEE2] ring-1 ring-inset ring-[#E3D9C7]">
           <Image
             src={artwork.image}
-            alt={artwork.title}
+            alt={`${artwork.title} — ${artwork.category} by Story Art Studio`}
             fill
             sizes="(max-width: 479px) 100vw, (max-width: 1023px) 50vw, 25vw"
             className={`${artwork.imageFit === 'contain' ? 'object-contain p-3.5' : 'object-cover'} object-center transition-transform duration-700 ease-out group-hover:scale-[1.035]`}
@@ -364,8 +395,11 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   const rootRef = useRef<HTMLDivElement>(null);
   const heroParallaxRef = useRef<HTMLDivElement>(null);
 
-  // Hydrate latest dynamic homepage data from Express backend (with cold-start backoff)
+  // Hydrate dynamic homepage data when initial SSR payload was empty
   useEffect(() => {
+    if (initialData.categories.length > 0 && initialData.newArrivals.length > 0) {
+      return undefined;
+    }
     let active = true;
     let timerId: ReturnType<typeof setTimeout> | null = null;
 
@@ -390,7 +424,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
       active = false;
       if (timerId) clearTimeout(timerId);
     };
-  }, []);
+  }, [initialData.categories.length, initialData.newArrivals.length]);
 
   // Lightweight GPU section reveal without JS scroll-scrub loops
   useEffect(() => {
@@ -587,7 +621,9 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                       <SafeImage
                         src={resolveImageUrl(col.image, col.title)}
                         fallbackSeed={col.title}
-                        alt={col.title}
+                        alt={`${col.title} canvas collection at Story Art Studio`}
+                        width={960}
+                        height={720}
                         loading="lazy"
                         decoding="async"
                         className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
@@ -599,7 +635,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                       </h3>
                       <p className="mt-2 text-sm text-brown-muted">{col.description}</p>
                       <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-brown underline underline-offset-4">
-                        Explore Collection <ArrowRight className="h-3.5 w-3.5" />
+                        Explore {col.title} <ArrowRight className="h-3.5 w-3.5" />
                       </span>
                     </div>
                   </Link>
@@ -636,7 +672,9 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                       <SafeImage
                         src={getCanvasCategoryImageUrl(cat.slug, cat.image)}
                         fallbackSeed={cat.slug || cat.name}
-                        alt={getCanvasCategoryLabel(cat.slug, cat.name)}
+                        alt={`${getCanvasCategoryLabel(cat.slug, cat.name)} collection by Story Art Studio`}
+                        width={540}
+                        height={540}
                         loading="lazy"
                         decoding="async"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -807,7 +845,9 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                         <SafeImage
                           src="/images/canvas-art/tuscan-triptych-canvas.jpg"
                           fallbackSrc="/images/canvas-earth-horizon.jpg"
-                          alt="Tuscan Sunlit Cypress Three-Panel Canvas Set"
+                          alt="Tuscan Sunlit Cypress Three-Panel Canvas Set by Story Art Studio"
+                          width={960}
+                          height={600}
                           loading="lazy"
                           decoding="async"
                           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
@@ -847,7 +887,9 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
                         <SafeImage
                           src="/images/canvas-art/seascape-bench-canvas.jpg"
                           fallbackSrc="/images/canvas-earth-horizon.jpg"
-                          alt="Coastal Horizon Panoramic Statement Canvas in Sunlit Room"
+                          alt="Coastal Horizon Panoramic Statement Canvas in Sunlit Room by Story Art Studio"
+                          width={960}
+                          height={600}
                           loading="lazy"
                           decoding="async"
                           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
@@ -968,6 +1010,62 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
         </div>
       )}
       {sectionsOrdered.map(renderSection)}
+
+      {/* Story Art Studio Brand Authority & Collector FAQ Section for Organic Search */}
+      <section
+        aria-labelledby="story-art-studio-guide"
+        data-reveal
+        className="border-t border-border bg-white py-14 sm:py-20"
+      >
+        <div className="gallery-container grid gap-10 lg:grid-cols-12 lg:gap-12">
+          <div className="lg:col-span-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-terracotta">
+              About Story Art Studio
+            </p>
+            <h2
+              id="story-art-studio-guide"
+              className="mt-2 font-serif text-3xl font-medium leading-tight text-brown sm:text-4xl"
+            >
+              Story Art Studio — Canvas Art &amp; Printed Roller Blinds in India
+            </h2>
+            <p className="mt-4 text-sm leading-relaxed text-brown-muted sm:text-[15px]">
+              <strong>Story Art Studio</strong> (also known as <strong>STORY ART</strong>) designs and
+              curates gallery-wrapped unframed canvas wall art, bespoke framing, and original printed
+              window roller blinds from our Kala Ghoda atelier in Mumbai. Every canvas print is
+              crafted with archival pigment inks on heavy cotton-linen canvas and delivered safely
+              across India.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                href="/shop"
+                className="inline-flex items-center gap-2 rounded-[2px] border border-brown bg-brown px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-ivory transition-colors hover:bg-brown-deep"
+              >
+                Explore Story Art Catalog <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                href="/about"
+                className="inline-flex items-center gap-2 rounded-[2px] border border-border px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-brown transition-colors hover:border-brown"
+              >
+                Visit Story Art Studio
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
+            {STUDIO_FAQS.map((faq) => (
+              <article
+                key={faq.question}
+                className="rounded-[3px] border border-border bg-ivory/60 p-5"
+              >
+                <h3 className="font-serif text-lg font-medium text-brown">{faq.question}</h3>
+                <p className="mt-2 text-xs leading-relaxed text-brown-muted sm:text-sm">
+                  {faq.answer}
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

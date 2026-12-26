@@ -86,7 +86,11 @@ export function CheckoutSummarySidebar({ createdOrder, cart, shippingMethod }: P
               <SafeImage
                 src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
                 fallbackSeed={item.slug || item.title}
-                alt={item.title}
+                alt={`${item.title} — Story Art Studio`}
+                width={96}
+                height={112}
+                loading="lazy"
+                decoding="async"
                 className="h-14 w-12 shrink-0 rounded-[2px] border border-border bg-[#FBF9F4] object-cover"
               />
               <div className="min-w-0 flex-1">

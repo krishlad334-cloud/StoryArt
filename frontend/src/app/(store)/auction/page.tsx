@@ -116,7 +116,9 @@ export default function AuctionListingPage() {
                 <SafeImage
                   src={resolveImageUrl(getAuctionArtworkImage(auction), auction.slug || auction.title)}
                   fallbackSeed={auction.slug || auction.title}
-                  alt={auction.title}
+                  alt={`${auction.title} — Story Art Studio live auction canvas`}
+                  width={800}
+                  height={1000}
                   loading="lazy"
                   decoding="async"
                   className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"

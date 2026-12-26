@@ -55,11 +55,11 @@ export function StoreFooter() {
           <div className="col-span-2 md:col-span-2 lg:col-span-4">
             <StoryArtLogo />
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-brown-muted sm:mt-4">
-              A curated collection of unframed, gallery-wrapped canvas art made to bring colour,
-              texture, and character to the spaces you call home.
+              Story Art Studio curates unframed, gallery-wrapped canvas art and designer printed
+              roller blinds made to bring colour, texture, and character to the spaces you call home.
             </p>
             <p className="mt-4 text-xs text-brown-muted">
-              Kala Ghoda Art Precinct · Mumbai, Maharashtra 400001
+              Story Art Studio · Kala Ghoda Art Precinct, Mumbai 400001
             </p>
           </div>
 
@@ -170,7 +170,7 @@ export function StoreFooter() {
         </div>
 
         <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 text-center text-xs text-brown-muted sm:mt-12 md:flex-row md:text-left">
-          <p>© {new Date().getFullYear()} STORY ART Canvas Gallery. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Story Art Studio (STORY ART Canvas Gallery). All rights reserved.</p>
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
             <span>Insured Pan-India Delivery · Secure Razorpay Payments</span>
             <Link

@@ -71,7 +71,7 @@ export function OrderTaxInvoice({ order }: OrderTaxInvoiceProps) {
             India
           </p>
           <p className="text-[10px] text-[#4B5563]">
-            Support: concierge@storyart.gallery · Website: https://storyart-beta.vercel.app
+            Support: concierge@storyart.gallery · Website: https://www.storyart.studio
           </p>
         </div>
 

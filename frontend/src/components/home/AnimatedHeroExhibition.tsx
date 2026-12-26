@@ -18,23 +18,23 @@ interface HeroSlide {
 const DEFAULT_HERO_SLIDES: HeroSlide[] = [
   {
     src: '/images/hero-gallery.jpg',
-    title: 'Canvas art, made to feel at home',
-    credit: 'Unframed canvas collection',
+    title: 'Story Art Studio — Unframed Canvas Wall Art Collection',
+    credit: 'Story Art Studio · Mumbai Atelier',
   },
   {
     src: '/images/canvas-art/wall-art-living-room.jpg',
-    title: 'Architectural Living Space Diptych',
-    credit: 'Gallery-wrapped canvas',
+    title: 'Architectural Living Space Canvas Diptych',
+    credit: 'Gallery-wrapped unframed canvas',
   },
   {
     src: '/images/canvas-art/travertine-arches-canvas.jpg',
-    title: 'Travertine Arches Impasto',
-    credit: 'Linen-textured canvas',
+    title: 'Travertine Arches Impasto Canvas Art',
+    credit: 'Linen-textured studio canvas',
   },
   {
     src: '/images/canvas-art/eucalyptus-diptych-canvas.jpg',
-    title: 'Quiet Botanical Diptych',
-    credit: 'Canvas art for calm spaces',
+    title: 'Quiet Botanical Canvas Diptych',
+    credit: 'Story Art canvas for calm interiors',
   },
 ];
 
@@ -175,7 +175,10 @@ export function AnimatedHeroExhibition({
             <SafeImage
               src={resolveImageUrl(currentSlide.src, currentSlide.title)}
               fallbackSrc="/images/hero-gallery.jpg"
-              alt={currentSlide.title}
+              alt={`${currentSlide.title} by Story Art Studio`}
+              width={1440}
+              height={880}
+              loading={activeIdx === 0 ? 'eager' : 'lazy'}
               decoding="async"
               fetchPriority={activeIdx === 0 ? 'high' : 'auto'}
               className="h-full w-full object-cover object-center"
@@ -212,7 +215,7 @@ export function AnimatedHeroExhibition({
             className="inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.24em] text-[#C8D5CE] sm:text-[11px]"
           >
             <Sparkles className="h-3.5 w-3.5 opacity-80" />
-            <span>{section.content?.eyebrow || 'Unframed canvas collection'}</span>
+            <span>{section.content?.eyebrow || 'Story Art Studio · Unframed Canvas Collection'}</span>
           </motion.p>
 
           {/* Editorial Display Headline */}
@@ -244,6 +247,7 @@ export function AnimatedHeroExhibition({
           >
             <Link
               href={primaryCtaLink}
+              aria-label={`${primaryCtaLabel} at Story Art Studio`}
               className="inline-flex items-center gap-3 rounded-[2px] bg-[#F7F2E7] px-6 py-3.5 text-xs font-semibold tracking-[0.04em] text-[#183D34] shadow-md transition-colors hover:bg-white sm:px-7 sm:py-4 sm:text-[13px]"
             >
               <span>{primaryCtaLabel}</span>

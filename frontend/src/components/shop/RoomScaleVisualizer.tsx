@@ -99,7 +99,16 @@ export function RoomScaleVisualizer({
           style={{ width: `${dims.widthPct}%`, aspectRatio: dims.aspectRatio }}
           className="relative mb-4 max-h-[168px] min-h-[54px] overflow-hidden border border-[#DED4C4] bg-white shadow-[0_14px_26px_-8px_rgba(61,44,32,0.34)] transition-all duration-300"
         >
-          <SafeImage src={imageUrl} fallbackSeed={title} alt={`${title} wall scale preview`} className="h-full w-full object-cover" />
+          <SafeImage
+            src={imageUrl}
+            fallbackSeed={title}
+            alt={`${title} proportional wall scale preview — Story Art Studio`}
+            width={600}
+            height={750}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover"
+          />
         </div>
 
         {/* 84-inch Modern Sofa Reference Silhouette */}

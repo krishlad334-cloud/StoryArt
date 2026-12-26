@@ -3,10 +3,14 @@
 import React, { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
+import { PRODUCTION_SITE_URL } from '@/lib/siteConfig';
+
 export const WHATSAPP_NUMBER = '919924440196';
 
 export const DEFAULT_WHATSAPP_SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || 'https://storyart-beta.vercel.app'
+  process.env.NEXT_PUBLIC_SITE_URL && !/storyart-beta\.vercel\.app/i.test(process.env.NEXT_PUBLIC_SITE_URL)
+    ? process.env.NEXT_PUBLIC_SITE_URL
+    : PRODUCTION_SITE_URL
 ).replace(/\/+$/, '');
 
 export const WHATSAPP_GALLERY_MESSAGE =

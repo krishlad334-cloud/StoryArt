@@ -12,7 +12,10 @@ export default function AboutPage() {
             <SafeImage
               src="/images/canvas-art/wall-art-living-room.jpg"
               fallbackSrc="/images/canvas-earth-horizon.jpg"
-              alt="Unframed canvas artwork styled in a warm, sunlit living room"
+              alt="Story Art Studio unframed canvas artwork styled in a warm, sunlit living room"
+              width={1200}
+              height={900}
+              decoding="async"
               className="absolute inset-0 h-full w-full object-cover"
             />
             <div className="absolute bottom-4 left-4 bg-ivory/95 px-3.5 py-1.5 text-[11px] font-medium text-brown shadow-sm backdrop-blur-xs sm:bottom-6 sm:left-6">

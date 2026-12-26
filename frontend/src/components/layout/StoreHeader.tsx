@@ -61,7 +61,7 @@ export function StoreHeader() {
         <div className="gallery-container flex h-16 items-center justify-between gap-1 min-[360px]:gap-1.5 sm:h-20 sm:gap-4">
           {/* Left: Calligraphic Brush Logo */}
           <div className="flex shrink-0 items-center">
-            <Link href="/" aria-label="STORY ART Home" className="inline-flex items-center">
+            <Link href="/" aria-label="Story Art Studio Home" className="inline-flex items-center">
               <StoryArtLogo compact className="sm:hidden" />
               <StoryArtLogo className="hidden sm:inline-flex" />
             </Link>

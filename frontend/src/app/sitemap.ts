@@ -1,33 +1,16 @@
 import type { MetadataRoute } from 'next';
+import { getSiteUrl } from '@/lib/siteConfig';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.NODE_ENV === 'production'
-      ? 'https://storyart-beta.vercel.app'
-      : 'http://localhost:3000');
-  const routes = [
-    '',
-    '/shop',
-    '/collections',
-    '/customize',
-    '/auction',
-    '/about',
-    '/contact',
-    '/faq',
-    '/track-order',
-    '/policies/shipping',
-    '/policies/returns',
-    '/policies/privacy',
-    '/policies/terms',
-    '/policies/auction-terms',
-    '/policies/digital-license',
-  ];
+  const baseUrl = getSiteUrl();
 
-  return routes.map((route) => ({
-    url: `${baseUrl}${route}`,
-    lastModified: new Date(),
-    changeFrequency: route === '/auction' || route === '/shop' ? 'daily' : 'weekly',
-    priority: route === '' ? 1 : 0.8,
-  }));
+  // Only emit publicly crawlable 200-OK landing URLs so Search Console stays free of login redirect errors.
+  return [
+    {
+      url: `${baseUrl}/`,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 1,
+    },
+  ];
 }

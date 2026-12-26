@@ -93,7 +93,9 @@ export function QuickViewModal() {
             <SafeImage
               src={getCanvasArtworkImageUrl(product.slug, product.images[0]?.url)}
               fallbackSeed={product.slug || product.title}
-              alt={product.title}
+              alt={`${product.title} — Story Art Studio`}
+              width={800}
+              height={800}
               className="h-full w-full object-cover"
             />
           </div>

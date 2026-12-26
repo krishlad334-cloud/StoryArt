@@ -100,7 +100,7 @@ const gcsConfigured = Boolean(
     ((gcsProjectId && gcsClientEmail && gcsPrivateKey) || Boolean(gcsKeyFilePath))
 );
 
-const productionFrontendOrigin = 'https://storyart-beta.vercel.app';
+const productionFrontendOrigin = 'https://www.storyart.studio';
 const isProduction = process.env.NODE_ENV === 'production';
 const inferredAppUrl = stripTrailingSlash(
   process.env.APP_URL ||

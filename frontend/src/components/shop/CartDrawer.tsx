@@ -85,7 +85,11 @@ export function CartDrawer() {
                         <SafeImage
                           src={getCanvasArtworkImageUrl(item.slug, item.image)}
                           fallbackSeed={item.slug || item.title}
-                          alt={item.title}
+                          alt={`${item.title} — Story Art Studio`}
+                          width={160}
+                          height={192}
+                          loading="lazy"
+                          decoding="async"
                           className="h-24 w-20 shrink-0 rounded-[2px] border border-border/60 bg-[#FBF9F4] object-cover"
                         />
                         <div className="min-w-0 flex-1">

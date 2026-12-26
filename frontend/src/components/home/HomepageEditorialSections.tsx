@@ -202,7 +202,9 @@ export function WallArtSection({ section }: { section: HomepageSection }) {
               'wall-art'
             )}
             fallbackSrc="/images/canvas-art/wall-art-living-room.jpg"
-            alt="Unframed canvas artworks styled in a sunlit modern living room"
+            alt="Story Art Studio unframed canvas artworks styled in a sunlit modern living room"
+            width={1200}
+            height={900}
             loading="lazy"
             decoding="async"
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
@@ -229,7 +231,9 @@ export function CustomFramePromoSection({ section }: { section: HomepageSection 
           <SafeImage
             src={resolveImageUrl(section.content?.image || '/images/custom-frame-studio.jpg', 'custom-frame')}
             fallbackSrc="/images/custom-frame-studio.jpg"
-            alt="Custom Framing Atelier Bench"
+            alt="Story Art Studio Custom Framing Atelier Bench in Kala Ghoda Mumbai"
+            width={1200}
+            height={900}
             loading="lazy"
             decoding="async"
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
@@ -278,9 +282,10 @@ export function CustomFramePromoSection({ section }: { section: HomepageSection 
               </Link>
               <Link
                 href="/about"
+                aria-label="Learn about Story Art Studio hardwood framing craft"
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-brown underline underline-offset-4 hover:text-terracotta"
               >
-                See our hardwood craft
+                Explore Story Art Studio craft
               </Link>
             </div>
           </div>
@@ -324,7 +329,9 @@ export function AuctionHighlightSection({
                       featuredAuction.slug || featuredAuction.title
                     )}
                     fallbackSrc="/images/auction-mediterranean-dusk.jpg"
-                    alt={featuredAuction.title}
+                    alt={`${featuredAuction.title} — Story Art Studio live auction artwork`}
+                    width={900}
+                    height={1125}
                     loading="lazy"
                     decoding="async"
                     className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
@@ -418,7 +425,9 @@ export function AuctionHighlightSection({
               <SafeImage
                 src="/images/auction-mediterranean-dusk.jpg"
                 fallbackSrc="/images/canvas-earth-horizon.jpg"
-                alt="Dusk Over Siena live auction artwork"
+                alt="Dusk Over Siena collector canvas live auction artwork by Story Art Studio"
+                width={900}
+                height={675}
                 loading="lazy"
                 decoding="async"
                 className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
@@ -557,7 +566,9 @@ export function SocialGallerySection({ section }: { section: HomepageSection }) 
               <SafeImage
                 src={resolveImageUrl(img.src, img.caption)}
                 fallbackSeed={img.caption}
-                alt={img.caption}
+                alt={`${img.caption} — Story Art Studio collector home interior`}
+                width={720}
+                height={720}
                 loading="lazy"
                 decoding="async"
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"

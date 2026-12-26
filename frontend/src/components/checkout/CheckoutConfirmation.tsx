@@ -175,7 +175,11 @@ export function CheckoutConfirmation({ order, gatewayPendingConfig, paymentDetai
                 <SafeImage
                   src={getCanvasArtworkImageUrl(item.slug || '', item.image)}
                   fallbackSeed={item.slug || item.title}
-                  alt={item.title}
+                  alt={`${item.title} — Story Art Studio`}
+                  width={96}
+                  height={96}
+                  loading="lazy"
+                  decoding="async"
                   className="h-12 w-12 shrink-0 rounded-[2px] border border-border bg-[#FBF9F4] object-cover"
                 />
                 <div className="min-w-0 flex-1">

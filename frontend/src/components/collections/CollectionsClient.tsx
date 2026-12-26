@@ -67,7 +67,9 @@ export function CollectionsClient({ initialCategories }: { initialCategories: Ca
             <SafeImage
               src={getCanvasCategoryImageUrl(cat.slug, cat.image)}
               fallbackSeed={cat.slug || cat.name}
-              alt={getCanvasCategoryLabel(cat.slug, cat.name)}
+              alt={`${getCanvasCategoryLabel(cat.slug, cat.name)} collection — Story Art Studio`}
+              width={800}
+              height={600}
               loading="lazy"
               decoding="async"
               className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"

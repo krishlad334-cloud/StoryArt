@@ -4,6 +4,7 @@ import './globals.css';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { CartDrawer } from '@/components/shop/CartDrawer';
 import { QuickViewModal } from '@/components/shop/QuickViewModal';
+import { BRAND_INFO, getSiteUrl } from '@/lib/siteConfig';
 
 const cormorantGaramond = Cormorant_Garamond({
   subsets: ['latin'],
@@ -20,11 +21,7 @@ const manrope = Manrope({
   display: 'swap',
 });
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.NODE_ENV === 'production'
-    ? 'https://storyart-beta.vercel.app'
-    : 'http://localhost:3000');
+const siteUrl = getSiteUrl();
 
 const apiOrigin = (() => {
   try {
@@ -39,24 +36,48 @@ const apiOrigin = (() => {
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'STORY ART — Canvas Art for Your Home',
-    template: '%s | STORY ART',
+    default: 'Story Art Studio (STORY ART) — Canvas Art & Designer Roller Blinds',
+    template: '%s | Story Art Studio',
   },
-  description:
-    'Discover unframed, gallery-wrapped canvas artwork in expressive styles and thoughtful sizes, curated for the spaces you call home.',
+  description: BRAND_INFO.description,
+  keywords: [...BRAND_INFO.keywords],
+  applicationName: BRAND_INFO.studioName,
+  authors: [{ name: BRAND_INFO.studioName, url: siteUrl }],
+  creator: BRAND_INFO.studioName,
+  publisher: BRAND_INFO.studioName,
+  category: 'Art & Home Decor',
   openGraph: {
     type: 'website',
-    siteName: 'STORY ART',
-    title: 'STORY ART — Canvas Art for Your Home',
-    description: 'Unframed, gallery-wrapped canvas artwork for the spaces you call home.',
+    locale: 'en_IN',
+    url: siteUrl,
+    siteName: BRAND_INFO.studioName,
+    title: 'Story Art Studio (STORY ART) — Canvas Art & Designer Roller Blinds',
+    description: BRAND_INFO.description,
     images: [
       {
         url: '/images/hero-gallery.jpg',
         width: 1440,
         height: 880,
-        alt: 'Unframed canvas artwork in a bright living room',
+        alt: 'Story Art Studio unframed gallery-wrapped canvas artwork in a sunlit living room',
       },
     ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Story Art Studio (STORY ART) — Canvas Art & Designer Roller Blinds',
+    description: BRAND_INFO.description,
+    images: ['/images/hero-gallery.jpg'],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1,
+    },
   },
   alternates: {
     canonical: '/',

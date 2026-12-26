@@ -1,19 +1,17 @@
 import type { MetadataRoute } from 'next';
+import { getSiteUrl } from '@/lib/siteConfig';
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.NODE_ENV === 'production'
-      ? 'https://storyart-beta.vercel.app'
-      : 'http://localhost:3000');
+  const baseUrl = getSiteUrl();
   return {
     rules: [
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/admin/', '/account/'],
+        disallow: ['/admin/', '/account/', '/api/', '/cart', '/checkout'],
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,
+    host: baseUrl,
   };
 }

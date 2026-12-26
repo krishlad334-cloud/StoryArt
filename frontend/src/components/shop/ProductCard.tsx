@@ -89,11 +89,21 @@ export function ProductCard({ product }: { product: Product }) {
             isLandscape ? 'bg-[#EFE8D8]' : 'bg-[#F4EEE2]'
           )}
         >
-          <Link href={`/product/${product.slug}`} className="relative block h-full w-full">
+          <Link
+            href={`/product/${product.slug}`}
+            aria-label={`View ${product.title} at Story Art Studio`}
+            className="relative block h-full w-full"
+          >
             <SafeImage
               src={primaryImage}
               fallbackSeed={product.slug || product.title}
-              alt={product.title}
+              alt={`${product.title} — ${
+                isRollerBlindProduct(product)
+                  ? 'Designer Printed Roller Blind'
+                  : 'Unframed Gallery-Wrapped Canvas Art'
+              } by Story Art Studio`}
+              width={800}
+              height={1000}
               loading="lazy"
               decoding="async"
               className={cn(
@@ -108,7 +118,10 @@ export function ProductCard({ product }: { product: Product }) {
               <SafeImage
                 src={secondaryImageUrl}
                 fallbackSeed={`${product.slug}-alt`}
-                alt={`${product.title} studio angle`}
+                alt={`${product.title} styled interior studio preview — Story Art Studio`}
+                width={800}
+                height={1000}
+                loading="lazy"
                 decoding="async"
                 aria-hidden="true"
                 className={cn(
