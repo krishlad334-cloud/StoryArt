@@ -14,7 +14,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { SafeImage } from '@/components/ui/SafeImage';
-import { Button, SectionHeading } from '@/components/ui/primitives';
+import { SectionHeading } from '@/components/ui/primitives';
 import {
   formatINR,
   formatNumber,

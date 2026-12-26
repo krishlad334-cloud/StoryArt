@@ -111,7 +111,7 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
     const abortController =
       typeof AbortController !== 'undefined' && !hasLocalTokens ? new AbortController() : null;
     const timeoutId = abortController
-      ? window.setTimeout(() => abortController.abort(), 900)
+      ? window.setTimeout(() => abortController.abort(), 500)
       : null;
 
     try {

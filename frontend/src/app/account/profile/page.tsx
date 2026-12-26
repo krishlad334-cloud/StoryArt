@@ -22,7 +22,6 @@ export default function AccountProfilePage() {
   const [changingPass, setChangingPass] = useState(false);
 
   const notifications = useStoryArtStore((s) => s.notifications);
-  const fetchNotifications = useStoryArtStore((s) => s.fetchNotifications);
   const markAllNotificationsRead = useStoryArtStore((s) => s.markAllNotificationsRead);
   const [payments, setPayments] = useState<
     Array<{
@@ -47,10 +46,11 @@ export default function AccountProfilePage() {
   >([]);
 
   useEffect(() => {
-    if (user) {
-      setName(user.name);
-      setMobile(user.mobile);
-      void fetchNotifications();
+    if (!user?._id) return;
+    setName(user.name);
+    setMobile(user.mobile);
+    if (useStoryArtStore.getState().notifications.length === 0) {
+      void useStoryArtStore.getState().fetchNotifications();
     }
     apiFetch<typeof payments>('/payments/my-history')
       .then((res) => setPayments(res.data))
@@ -58,7 +58,9 @@ export default function AccountProfilePage() {
     apiFetch<typeof myReviews>('/reviews/my-reviews')
       .then((res) => setMyReviews(res.data))
       .catch(() => undefined);
-  }, [user, fetchNotifications]);
+    // Load profile history once per signed-in user ID
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?._id]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();

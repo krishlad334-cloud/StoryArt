@@ -373,8 +373,10 @@ const buildReportDataset = async (
     case 'orders':
     case 'revenue': {
       const orders = await Order.find(dateFilter)
+        .select('orderNumber createdAt user guestEmail orderType paymentMethod paymentStatus fulfillmentStatus pricing')
         .populate('user', 'name email')
         .sort({ createdAt: -1 })
+        .limit(5000)
         .lean();
       return {
         columns: [
@@ -413,7 +415,9 @@ const buildReportDataset = async (
       const products = await Product.find(
         canvasProductFilter({ status: { $ne: 'archived' } }, canvasCategoryIds)
       )
+        .select('title category variants status')
         .populate('category', 'name')
+        .limit(2000)
         .lean();
       const rows: Array<Record<string, unknown>> = [];
       for (const p of products) {
@@ -454,7 +458,9 @@ const buildReportDataset = async (
     }
     case 'customers': {
       const users = await User.find({ role: 'customer', ...dateFilter })
+        .select('name email mobile accountStatus emailVerified createdAt')
         .sort({ createdAt: -1 })
+        .limit(5000)
         .lean();
       return {
         columns: ['Name', 'Email', 'Mobile', 'Status', 'Verified', 'JoinedAt'],
@@ -477,9 +483,11 @@ const buildReportDataset = async (
           : {}),
       };
       const payments = await Payment.find(filter)
+        .select('order user gateway paymentSubMethod paymentMethod upiReferenceNumber amount status gatewayPaymentId createdAt refundDetails')
         .populate('order', 'orderNumber guestEmail')
         .populate('user', 'name email')
         .sort({ createdAt: -1 })
+        .limit(5000)
         .lean();
       const baseCols = [
         'PaymentID',
@@ -522,8 +530,10 @@ const buildReportDataset = async (
     }
     case 'auctions': {
       const auctions = await Auction.find(dateFilter)
+        .select('title status startingBid currentHighestBid totalBids winner paymentStatus endTime')
         .populate('winner', 'name email')
         .sort({ createdAt: -1 })
+        .limit(1000)
         .lean();
       return {
         columns: [

@@ -1,26 +1,21 @@
 import React from 'react';
 import { HomepageClient, HomepagePayload } from '@/components/home/HomepageClient';
-import { cookies } from 'next/headers';
-import { API_BASE_URL, SESSION_ACCESS_COOKIE } from '@/lib/api';
+import { API_BASE_URL } from '@/lib/api';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 async function getHomepageData(): Promise<HomepagePayload> {
   try {
-    const cookieStore = await cookies();
-    const token =
-      cookieStore.get(SESSION_ACCESS_COOKIE)?.value || cookieStore.get('accessToken')?.value;
     const res = await fetch(`${API_BASE_URL}/homepage`, {
-      cache: 'no-store',
-      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
-      signal: AbortSignal.timeout(1200),
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(900),
     });
     if (res.ok) {
       const json = (await res.json()) as { data?: HomepagePayload };
       if (json.data) return json.data;
     }
   } catch {
-    // Fallback to initial empty skeleton payload if backend is waking up; client re-fetches immediately
+    // Fallback to initial payload if backend is waking up; client hydrates immediately
   }
   return {
     sections: [],

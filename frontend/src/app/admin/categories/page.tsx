@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ExternalLink, ImagePlus, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
@@ -28,7 +28,7 @@ export default function AdminCategoriesPage() {
   const [uploading, setUploading] = useState(false);
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
-  const load = () => {
+  const load = useCallback(() => {
     apiFetch<Category[]>('/admin/categories?canvasOnly=true')
       .then((res) => setCategories(res.data))
       .catch((err) =>
@@ -38,11 +38,11 @@ export default function AdminCategoriesPage() {
           variant: 'error',
         })
       );
-  };
+  }, [pushToast]);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const resetForm = () => {
     setEditingId(null);

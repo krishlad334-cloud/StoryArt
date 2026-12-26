@@ -7,19 +7,25 @@ export const ensureNormalizedUserMobiles = async (): Promise<void> => {
   const usersWithoutNormalized = await User.find({
     mobile: { $exists: true, $ne: '' },
     $or: [{ normalizedMobile: { $exists: false } }, { normalizedMobile: '' }],
-  });
+  })
+    .select('_id mobile')
+    .limit(500)
+    .lean();
+
+  if (usersWithoutNormalized.length === 0) return;
 
   for (const user of usersWithoutNormalized) {
     const normalized = normalizeMobileNumber(user.mobile);
     if (!normalized) continue;
-    const collision = await User.findOne({
+    const collision = await User.exists({
       _id: { $ne: user._id },
       normalizedMobile: normalized,
-    }).select('_id');
+    });
     if (collision) continue;
 
-    user.normalizedMobile = normalized;
-    await user.save().catch(() => undefined);
+    await User.updateOne({ _id: user._id }, { $set: { normalizedMobile: normalized } }).catch(
+      () => undefined
+    );
   }
 };
 

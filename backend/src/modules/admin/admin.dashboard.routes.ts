@@ -19,6 +19,7 @@ import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCatalog';
+import { getOrSetCache } from '../../utils/memoryCache';
 import { hashToken, setAuthCookies, signAccessToken, signRefreshToken } from '../../utils/jwt';
 import { hashPassword, verifyPassword } from '../../utils/password';
 import { serializeUser } from '../auth/auth.routes';
@@ -79,159 +80,204 @@ router.get(
     }
 
     const dateMatch = { createdAt: { $gte: startDate, $lte: endDate } };
-    const canvasCategoryIds = await getCanvasCategoryIds();
-    const publishedCanvasFilter = canvasProductFilter(
-      { status: 'published' },
-      canvasCategoryIds
-    );
-    const activeCanvasFilter = canvasProductFilter(
-      { status: { $ne: 'archived' } },
-      canvasCategoryIds
-    );
+    const isCustomRange = range === 'custom' && Boolean(customStart || customEnd);
+    const cacheKey = `admin:dashboard:${range}:${startDate.toISOString().slice(0, 10)}`;
 
-    const [
-      totalOrders,
-      pendingOrders,
-      completedOrders,
-      revenueAgg,
-      auctionRevenueAgg,
-      totalCustomers,
-      totalProducts,
-      activeProducts,
-      lowStockProductsAgg,
-      activeAuctions,
-      completedAuctions,
-      pendingInquiries,
-      mediaUsageAgg,
-      recentOrders,
-      recentCustomers,
-      bestsellers,
-      salesChartRaw,
-      categoryPerformanceRaw,
-    ] = await Promise.all([
-      Order.countDocuments(dateMatch),
-      Order.countDocuments({
-        ...dateMatch,
-        fulfillmentStatus: { $in: ['order_placed', 'payment_confirmed', 'processing', 'packed'] },
-      }),
-      Order.countDocuments({ ...dateMatch, fulfillmentStatus: 'delivered' }),
-      Order.aggregate([
-        { $match: { ...dateMatch, paymentStatus: 'paid' } },
-        { $group: { _id: null, total: { $sum: '$pricing.grandTotal' } } },
-      ]),
-      Order.aggregate([
-        { $match: { ...dateMatch, orderType: 'auction', paymentStatus: 'paid' } },
-        { $group: { _id: null, total: { $sum: '$pricing.grandTotal' } } },
-      ]),
-      User.countDocuments({ role: 'customer' }),
-      Product.countDocuments(activeCanvasFilter),
-      Product.countDocuments(publishedCanvasFilter),
-      Product.aggregate([
-        { $match: activeCanvasFilter },
-        { $unwind: '$variants' },
-        {
-          $match: {
-            'variants.isActive': true,
-            $expr: { $lte: ['$variants.availableStock', '$variants.lowStockThreshold'] },
-          },
-        },
-        { $group: { _id: '$_id' } },
-        { $count: 'total' },
-      ]),
-      Auction.countDocuments({ status: 'live' }),
-      Auction.countDocuments({ status: 'completed' }),
-      ContactInquiry.countDocuments({ status: { $in: ['new', 'in_progress'] } }),
-      MediaAsset.aggregate([
-        { $group: { _id: null, count: { $sum: 1 }, totalBytes: { $sum: '$sizeBytes' } } },
-      ]),
-      Order.find().populate('user', 'name email').sort({ createdAt: -1 }).limit(8).lean(),
-      User.find({ role: 'customer' })
-        .select('name email mobile accountStatus createdAt')
-        .sort({ createdAt: -1 })
-        .limit(6)
-        .lean(),
-      Product.find(publishedCanvasFilter)
-        .select('title slug soldCount basePrice discountPrice images')
-        .sort({ soldCount: -1 })
-        .limit(5)
-        .lean(),
-      Order.aggregate([
-        { $match: { ...dateMatch, fulfillmentStatus: { $ne: 'cancelled' } } },
-        {
-          $group: {
-            _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
-            orders: { $sum: 1 },
-            revenue: {
-              $sum: {
-                $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$pricing.grandTotal', 0],
-              },
-            },
-          },
-        },
-        { $sort: { _id: 1 } },
-      ]),
-      Order.aggregate([
-        { $match: { ...dateMatch, fulfillmentStatus: { $ne: 'cancelled' } } },
-        { $unwind: '$items' },
-        {
-          $lookup: {
-            from: 'products',
-            localField: 'items.product',
-            foreignField: '_id',
-            as: 'prod',
-          },
-        },
-        { $unwind: { path: '$prod', preserveNullAndEmptyArrays: true } },
-        {
-          $group: {
-            _id: '$prod.category',
-            units: { $sum: '$items.quantity' },
-            revenue: { $sum: '$items.lineTotal' },
-          },
-        },
-        { $sort: { revenue: -1 } },
-        { $limit: 6 },
-      ]),
-    ]);
+    const computeDashboard = async () => {
+      const canvasCategoryIds = await getCanvasCategoryIds();
+      const publishedCanvasFilter = canvasProductFilter(
+        { status: 'published' },
+        canvasCategoryIds
+      );
+      const activeCanvasFilter = canvasProductFilter(
+        { status: { $ne: 'archived' } },
+        canvasCategoryIds
+      );
 
-    const categoryIds = categoryPerformanceRaw.map((c) => c._id).filter(Boolean);
-    const categories = await Category.find({ _id: { $in: categoryIds } }).select('name').lean();
-    const catNameMap = new Map(categories.map((c) => [String(c._id), c.name]));
-
-    const categoryPerformance = categoryPerformanceRaw.map((c) => ({
-      categoryName: c._id ? catNameMap.get(String(c._id)) || 'Curated Art' : 'Auction / Custom',
-      units: c.units,
-      revenue: c.revenue,
-    }));
-
-    return sendSuccess(res, {
-      metrics: {
-        totalRevenue: revenueAgg[0]?.total || 0,
-        auctionRevenue: auctionRevenueAgg[0]?.total || 0,
-        totalOrders,
-        pendingOrders,
-        completedOrders,
+      const [
+        orderSummaryAgg,
         totalCustomers,
         totalProducts,
         activeProducts,
-        lowStockProducts: lowStockProductsAgg[0]?.total || 0,
-        activeAuctions,
-        completedAuctions,
+        lowStockProductsAgg,
+        auctionSummaryAgg,
         pendingInquiries,
-        mediaAssetsCount: mediaUsageAgg[0]?.count || 0,
-        mediaStorageUsedBytes: mediaUsageAgg[0]?.totalBytes || 0,
-      },
-      recentOrders,
-      recentCustomers,
-      bestsellers,
-      salesChart: salesChartRaw.map((d) => ({
-        date: d._id,
-        orders: d.orders,
-        revenue: d.revenue,
-      })),
-      categoryPerformance,
-      integrations: integrationStatus,
-    });
+        mediaUsageAgg,
+        recentOrders,
+        recentCustomers,
+        bestsellers,
+        salesChartRaw,
+        categoryPerformanceRaw,
+      ] = await Promise.all([
+        Order.aggregate([
+          { $match: dateMatch },
+          {
+            $group: {
+              _id: null,
+              totalOrders: { $sum: 1 },
+              pendingOrders: {
+                $sum: {
+                  $cond: [
+                    {
+                      $in: [
+                        '$fulfillmentStatus',
+                        ['order_placed', 'payment_confirmed', 'processing', 'packed'],
+                      ],
+                    },
+                    1,
+                    0,
+                  ],
+                },
+              },
+              completedOrders: {
+                $sum: { $cond: [{ $eq: ['$fulfillmentStatus', 'delivered'] }, 1, 0] },
+              },
+              totalRevenue: {
+                $sum: { $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$pricing.grandTotal', 0] },
+              },
+              auctionRevenue: {
+                $sum: {
+                  $cond: [
+                    {
+                      $and: [
+                        { $eq: ['$orderType', 'auction'] },
+                        { $eq: ['$paymentStatus', 'paid'] },
+                      ],
+                    },
+                    '$pricing.grandTotal',
+                    0,
+                  ],
+                },
+              },
+            },
+          },
+        ]),
+        User.countDocuments({ role: 'customer' }),
+        Product.countDocuments(activeCanvasFilter),
+        Product.countDocuments(publishedCanvasFilter),
+        Product.aggregate([
+          { $match: activeCanvasFilter },
+          { $unwind: '$variants' },
+          {
+            $match: {
+              'variants.isActive': true,
+              $expr: { $lte: ['$variants.availableStock', '$variants.lowStockThreshold'] },
+            },
+          },
+          { $group: { _id: '$_id' } },
+          { $count: 'total' },
+        ]),
+        Auction.aggregate([
+          {
+            $group: {
+              _id: null,
+              activeAuctions: { $sum: { $cond: [{ $eq: ['$status', 'live'] }, 1, 0] } },
+              completedAuctions: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } },
+            },
+          },
+        ]),
+        ContactInquiry.countDocuments({ status: { $in: ['new', 'in_progress'] } }),
+        MediaAsset.aggregate([
+          { $group: { _id: null, count: { $sum: 1 }, totalBytes: { $sum: '$sizeBytes' } } },
+        ]),
+        Order.find().populate('user', 'name email').sort({ createdAt: -1 }).limit(8).lean(),
+        User.find({ role: 'customer' })
+          .select('name email mobile accountStatus createdAt')
+          .sort({ createdAt: -1 })
+          .limit(6)
+          .lean(),
+        Product.find(publishedCanvasFilter)
+          .select('title slug soldCount basePrice discountPrice images')
+          .sort({ soldCount: -1 })
+          .limit(5)
+          .lean(),
+        Order.aggregate([
+          { $match: { ...dateMatch, fulfillmentStatus: { $ne: 'cancelled' } } },
+          {
+            $group: {
+              _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+              orders: { $sum: 1 },
+              revenue: {
+                $sum: {
+                  $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$pricing.grandTotal', 0],
+                },
+              },
+            },
+          },
+          { $sort: { _id: 1 } },
+        ]),
+        Order.aggregate([
+          { $match: { ...dateMatch, fulfillmentStatus: { $ne: 'cancelled' } } },
+          { $unwind: '$items' },
+          {
+            $lookup: {
+              from: 'products',
+              localField: 'items.product',
+              foreignField: '_id',
+              as: 'prod',
+            },
+          },
+          { $unwind: { path: '$prod', preserveNullAndEmptyArrays: true } },
+          {
+            $group: {
+              _id: '$prod.category',
+              units: { $sum: '$items.quantity' },
+              revenue: { $sum: '$items.lineTotal' },
+            },
+          },
+          { $sort: { revenue: -1 } },
+          { $limit: 6 },
+        ]),
+      ]);
+
+      const categoryIds = categoryPerformanceRaw.map((c) => c._id).filter(Boolean);
+      const categories = await Category.find({ _id: { $in: categoryIds } }).select('name').lean();
+      const catNameMap = new Map(categories.map((c) => [String(c._id), c.name]));
+
+      const categoryPerformance = categoryPerformanceRaw.map((c) => ({
+        categoryName: c._id ? catNameMap.get(String(c._id)) || 'Curated Art' : 'Auction / Custom',
+        units: c.units,
+        revenue: c.revenue,
+      }));
+
+      const orderSummary = orderSummaryAgg[0] || {};
+      const auctionSummary = auctionSummaryAgg[0] || {};
+
+      return {
+        metrics: {
+          totalRevenue: orderSummary.totalRevenue || 0,
+          auctionRevenue: orderSummary.auctionRevenue || 0,
+          totalOrders: orderSummary.totalOrders || 0,
+          pendingOrders: orderSummary.pendingOrders || 0,
+          completedOrders: orderSummary.completedOrders || 0,
+          totalCustomers,
+          totalProducts,
+          activeProducts,
+          lowStockProducts: lowStockProductsAgg[0]?.total || 0,
+          activeAuctions: auctionSummary.activeAuctions || 0,
+          completedAuctions: auctionSummary.completedAuctions || 0,
+          pendingInquiries,
+          mediaAssetsCount: mediaUsageAgg[0]?.count || 0,
+          mediaStorageUsedBytes: mediaUsageAgg[0]?.totalBytes || 0,
+        },
+        recentOrders,
+        recentCustomers,
+        bestsellers,
+        salesChart: salesChartRaw.map((d) => ({
+          date: d._id,
+          orders: d.orders,
+          revenue: d.revenue,
+        })),
+        categoryPerformance,
+        integrations: integrationStatus,
+      };
+    };
+
+    const payload = isCustomRange
+      ? await computeDashboard()
+      : await getOrSetCache(cacheKey, 15_000, computeDashboard);
+
+    return sendSuccess(res, payload);
   })
 );
 

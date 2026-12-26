@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ChevronDown,
@@ -48,7 +48,7 @@ export default function AdminHomepagePage() {
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
-  const load = () => {
+  const load = useCallback(() => {
     apiFetch<HomepageSection[]>('/admin/homepage')
       .then((res) => setSections(res.data))
       .catch((err) =>
@@ -58,11 +58,11 @@ export default function AdminHomepagePage() {
           variant: 'error',
         })
       );
-  };
+  }, [pushToast]);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const updateLocal = (id: string, patch: Partial<HomepageSection>) => {
     setSections((prev) => prev.map((s) => (s._id === id ? { ...s, ...patch } : s)));

@@ -82,10 +82,12 @@ function ShopContent() {
   useEffect(() => {
     const paramSearch = searchParams.get('search') || '';
     setCategory(searchParams.get('category') || '');
+    setOrientation(searchParams.get('orientation') || '');
     setSearch(paramSearch);
     setDebouncedSearch(paramSearch);
     setSort(searchParams.get('sort') || 'newest');
     setLimitedEdition(searchParams.get('limitedEdition') === 'true');
+    setPage(Number(searchParams.get('page') || 1));
   }, [searchParams]);
 
   useEffect(() => {

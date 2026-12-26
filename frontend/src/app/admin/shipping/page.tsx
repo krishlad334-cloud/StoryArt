@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
@@ -23,7 +23,7 @@ export default function AdminShippingPage() {
   const [orderStatus, setOrderStatus] = useState('shipped');
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
-  const load = () => {
+  const load = useCallback(() => {
     apiFetch<ShipmentRow[]>('/admin/shipments')
       .then((res) => setShipments(res.data))
       .catch((err) =>
@@ -33,11 +33,11 @@ export default function AdminShippingPage() {
           variant: 'error',
         })
       );
-  };
+  }, [pushToast]);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();

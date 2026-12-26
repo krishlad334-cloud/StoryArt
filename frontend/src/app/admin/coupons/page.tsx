@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { GalleryDatePicker } from '@/components/ui/GalleryDatePicker';
 import { GallerySelect } from '@/components/ui/GallerySelect';
@@ -33,7 +33,7 @@ export default function AdminCouponsPage() {
   );
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
-  const load = () => {
+  const load = useCallback(() => {
     apiFetch<CouponRow[]>('/admin/coupons')
       .then((res) => setCoupons(res.data))
       .catch((err) =>
@@ -43,11 +43,11 @@ export default function AdminCouponsPage() {
           variant: 'error',
         })
       );
-  };
+  }, [pushToast]);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
