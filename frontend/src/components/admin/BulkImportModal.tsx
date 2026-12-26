@@ -4,11 +4,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CheckSquare,
-  FileText,
+  ChevronDown,
+  ChevronUp,
   FolderPlus,
   ImagePlus,
   Layers,
   Loader2,
+  SlidersHorizontal,
   Sparkles,
   Square,
   Trash2,
@@ -212,6 +214,7 @@ export function BulkImportModal({
 
   const [mounted, setMounted] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
   const [stagedItems, setStagedItems] = useState<StagedImportItem[]>([]);
   const [extracting, setExtracting] = useState(false);
   const [progressText, setProgressText] = useState('');
@@ -267,6 +270,7 @@ export function BulkImportModal({
     setStagedItems([]);
     setProgressText('');
     setStatusNotice('');
+    setShowOptions(false);
     onClose();
   };
 
@@ -529,6 +533,7 @@ export function BulkImportModal({
       });
       setStagedItems([]);
       setStatusNotice('');
+      setShowOptions(false);
       onImported();
       onClose();
     } catch (err) {
@@ -549,19 +554,24 @@ export function BulkImportModal({
       aria-labelledby="bulk-import-modal-title"
       className="fixed inset-0 z-[90] flex items-stretch justify-center bg-brown/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     >
-      <div className="flex h-full w-full max-w-5xl flex-col overflow-hidden rounded-none bg-white shadow-elevated sm:h-auto sm:max-h-[92vh] sm:rounded-[4px]">
+      <div
+        className={cn(
+          'flex h-full w-full flex-col overflow-hidden rounded-none bg-white shadow-elevated transition-[max-width] duration-200 sm:h-auto sm:max-h-[90vh] sm:rounded-[4px]',
+          stagedItems.length > 0 ? 'max-w-5xl' : 'max-w-2xl'
+        )}
+      >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-white px-4 py-3 sm:px-6 sm:py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-white px-4 py-3 sm:px-6 sm:py-4">
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-terracotta">
-              Catalog Automation
-            </p>
             <h2
               id="bulk-import-modal-title"
-              className="truncate font-serif text-lg font-medium text-brown sm:text-2xl"
+              className="truncate font-serif text-lg font-medium text-brown sm:text-xl"
             >
-              Bulk Import Canvas &amp; Roller Blinds
+              Bulk Import Products
             </h2>
+            <p className="mt-0.5 truncate text-[11px] text-brown-muted sm:text-xs">
+              Add Canvas or Roller Blind photos &amp; PDF catalogs
+            </p>
           </div>
           <button
             type="button"
@@ -574,81 +584,42 @@ export function BulkImportModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-3.5 text-xs sm:space-y-5 sm:p-6">
-          {/* 1. Target Line & Import Mode Controls */}
-          <div className="grid gap-3 rounded-[4px] border border-border bg-[#FBF9F4] p-3 sm:gap-4 sm:p-4 sm:grid-cols-2">
-            <div>
-              <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-brown sm:mb-2 sm:text-[11px]">
-                1. Product Line Preset
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleProductLineSwitch('canvas')}
-                  className={cn(
-                    'flex items-center justify-center gap-1.5 rounded-[3px] border px-2.5 py-2 text-xs font-semibold transition-colors sm:px-3 sm:py-2.5',
-                    productLine === 'canvas'
-                      ? 'border-brown bg-brown text-white shadow-xs'
-                      : 'border-border bg-white text-brown hover:bg-ivory'
-                  )}
-                >
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                  <span>Canvas Artworks</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleProductLineSwitch('roller_blind')}
-                  className={cn(
-                    'flex items-center justify-center gap-1.5 rounded-[3px] border px-2.5 py-2 text-xs font-semibold transition-colors sm:px-3 sm:py-2.5',
-                    productLine === 'roller_blind'
-                      ? 'border-brown bg-brown text-white shadow-xs'
-                      : 'border-border bg-white text-brown hover:bg-ivory'
-                  )}
-                >
-                  <Layers className="h-3.5 w-3.5 shrink-0" />
-                  <span>Roller Blinds</span>
-                </button>
-              </div>
+        <div className="flex-1 space-y-4 overflow-y-auto p-3.5 text-xs sm:p-6">
+          {/* 1. Essential Preset Bar */}
+          <div className="space-y-3 rounded-[4px] border border-border bg-[#FBF9F4] p-3 sm:p-4">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handleProductLineSwitch('canvas')}
+                className={cn(
+                  'flex items-center justify-center gap-1.5 rounded-[3px] border px-3 py-2.5 text-xs font-semibold transition-colors',
+                  productLine === 'canvas'
+                    ? 'border-brown bg-brown text-white shadow-xs'
+                    : 'border-border bg-white text-brown hover:bg-ivory'
+                )}
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <span>Canvas Artworks</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleProductLineSwitch('roller_blind')}
+                className={cn(
+                  'flex items-center justify-center gap-1.5 rounded-[3px] border px-3 py-2.5 text-xs font-semibold transition-colors',
+                  productLine === 'roller_blind'
+                    ? 'border-brown bg-brown text-white shadow-xs'
+                    : 'border-border bg-white text-brown hover:bg-ivory'
+                )}
+              >
+                <Layers className="h-3.5 w-3.5 shrink-0" />
+                <span>Roller Blinds</span>
+              </button>
             </div>
 
-            <div>
-              <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-brown sm:mb-2 sm:text-[11px]">
-                2. Import Layout Mode
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setImportMode('individual_products')}
-                  className={cn(
-                    'flex items-center justify-center gap-1.5 rounded-[3px] border px-2 py-2 text-[11px] font-semibold transition-colors sm:px-2.5 sm:py-2.5 sm:text-xs',
-                    importMode === 'individual_products'
-                      ? 'border-terracotta bg-terracotta text-white shadow-xs'
-                      : 'border-border bg-white text-brown hover:bg-ivory'
-                  )}
-                >
-                  <FolderPlus className="h-3.5 w-3.5 shrink-0" />
-                  <span>1 Product / Photo</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setImportMode('single_product_gallery')}
-                  className={cn(
-                    'flex items-center justify-center gap-1.5 rounded-[3px] border px-2 py-2 text-[11px] font-semibold transition-colors sm:px-2.5 sm:py-2.5 sm:text-xs',
-                    importMode === 'single_product_gallery'
-                      ? 'border-terracotta bg-terracotta text-white shadow-xs'
-                      : 'border-border bg-white text-brown hover:bg-ivory'
-                  )}
-                >
-                  <ImagePlus className="h-3.5 w-3.5 shrink-0" />
-                  <span>Gallery Into 1</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 sm:col-span-2 sm:grid-cols-4 sm:gap-3">
+            <div className="grid grid-cols-[1fr_110px_auto] items-end gap-2 sm:grid-cols-[1fr_140px_auto] sm:gap-2.5">
               <div>
                 <label className="mb-1 block text-[11px] font-medium text-brown">
-                  Default Category
+                  Category
                 </label>
                 <GallerySelect
                   value={defaultCategoryId}
@@ -659,7 +630,7 @@ export function BulkImportModal({
               </div>
               <div>
                 <label className="mb-1 block text-[11px] font-medium text-brown">
-                  Default Price (₹)
+                  Price (₹)
                 </label>
                 <Input
                   type="number"
@@ -669,72 +640,185 @@ export function BulkImportModal({
                   className="h-10 bg-white sm:h-11"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-brown">
-                  Default Stock
-                </label>
-                <Input
-                  type="number"
-                  min={0}
-                  value={defaultStock}
-                  onChange={(e) => setDefaultStock(Math.max(0, Number(e.target.value)))}
-                  className="h-10 bg-white sm:h-11"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-brown">
-                  Initial Status
-                </label>
-                <GallerySelect
-                  value={defaultStatus}
-                  onChange={(val) => setDefaultStatus(val as 'published' | 'draft')}
-                  ariaLabel="Bulk default status"
-                  options={[
-                    { value: 'published', label: 'Published (Live)' },
-                    { value: 'draft', label: 'Draft (Review First)' },
-                  ]}
-                />
-              </div>
+              <button
+                type="button"
+                onClick={() => setShowOptions((prev) => !prev)}
+                aria-expanded={showOptions}
+                className={cn(
+                  'inline-flex h-10 items-center gap-1.5 rounded-[3px] border px-2.5 text-[11px] font-medium transition-colors sm:h-11 sm:px-3',
+                  showOptions
+                    ? 'border-brown bg-brown/10 text-brown'
+                    : 'border-border bg-white text-brown-muted hover:text-brown'
+                )}
+                title="Stock, publish status, layout mode & PDF options"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">Options</span>
+                {showOptions ? (
+                  <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                )}
+              </button>
             </div>
 
-            {importMode === 'single_product_gallery' && (
-              <div className="grid gap-3 border-t border-border/70 pt-3 sm:col-span-2 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block font-medium text-brown">
-                    Append to Existing Product (Optional)
-                  </label>
-                  <GallerySelect
-                    value={singleTargetProductId}
-                    onChange={setSingleTargetProductId}
-                    ariaLabel="Existing product for gallery"
-                    options={[
-                      { value: '', label: 'Create a New Multi-Image Product' },
-                      ...existingProducts.map((p) => ({
-                        value: p._id,
-                        label: `${p.title} (${p.sku})`,
-                      })),
-                    ]}
-                  />
-                </div>
-                {!singleTargetProductId && (
+            {showOptions && (
+              <div className="space-y-3 border-t border-border/70 pt-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block font-medium text-brown">
-                      New Product Title
-                    </label>
-                    <Input
-                      value={singleProductTitle}
-                      onChange={(e) => setSingleProductTitle(e.target.value)}
-                      placeholder="e.g. Emerald Botanical Trellis Roller Blind"
-                      className="bg-white"
-                    />
+                    <span className="mb-1.5 block text-[11px] font-medium text-brown">
+                      Import As
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setImportMode('individual_products')}
+                        className={cn(
+                          'flex items-center justify-center gap-1.5 rounded-[3px] border px-2.5 py-2 text-[11px] font-semibold transition-colors',
+                          importMode === 'individual_products'
+                            ? 'border-terracotta bg-terracotta text-white'
+                            : 'border-border bg-white text-brown hover:bg-ivory'
+                        )}
+                      >
+                        <FolderPlus className="h-3.5 w-3.5 shrink-0" />
+                        <span>Separate Products</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setImportMode('single_product_gallery')}
+                        className={cn(
+                          'flex items-center justify-center gap-1.5 rounded-[3px] border px-2.5 py-2 text-[11px] font-semibold transition-colors',
+                          importMode === 'single_product_gallery'
+                            ? 'border-terracotta bg-terracotta text-white'
+                            : 'border-border bg-white text-brown hover:bg-ivory'
+                        )}
+                      >
+                        <ImagePlus className="h-3.5 w-3.5 shrink-0" />
+                        <span>1 Gallery Product</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-brown">
+                        Stock Qty
+                      </label>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={defaultStock}
+                        onChange={(e) => setDefaultStock(Math.max(0, Number(e.target.value)))}
+                        className="h-10 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-brown">
+                        Status
+                      </label>
+                      <GallerySelect
+                        value={defaultStatus}
+                        onChange={(val) => setDefaultStatus(val as 'published' | 'draft')}
+                        ariaLabel="Bulk default status"
+                        options={[
+                          { value: 'published', label: 'Published' },
+                          { value: 'draft', label: 'Draft' },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {importMode === 'single_product_gallery' && (
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-brown">
+                        Add To Existing Product (Optional)
+                      </label>
+                      <GallerySelect
+                        value={singleTargetProductId}
+                        onChange={setSingleTargetProductId}
+                        ariaLabel="Existing product for gallery"
+                        options={[
+                          { value: '', label: 'Create New Multi-Image Product' },
+                          ...existingProducts.map((p) => ({
+                            value: p._id,
+                            label: `${p.title} (${p.sku})`,
+                          })),
+                        ]}
+                      />
+                    </div>
+                    {!singleTargetProductId && (
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-brown">
+                          New Product Title
+                        </label>
+                        <Input
+                          value={singleProductTitle}
+                          onChange={(e) => setSingleProductTitle(e.target.value)}
+                          placeholder="e.g. Emerald Botanical Trellis Blind"
+                          className="h-10 bg-white"
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-medium text-brown-muted">PDF Mode:</span>
+                  {([
+                    { id: 'auto', label: 'Auto (Recommended)' },
+                    { id: 'embedded', label: 'Embedded Photos' },
+                    { id: 'pages', label: 'Render Pages' },
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setPdfMode(opt.id)}
+                      className={cn(
+                        'rounded-[2px] border px-2 py-1 text-[11px] font-medium transition-colors',
+                        pdfMode === opt.id
+                          ? 'border-brown bg-brown text-white'
+                          : 'border-border bg-white text-brown-muted hover:text-brown'
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
 
-          {/* 2. Upload Dropzone for Bulk Images & PDF Catalogs */}
+          {/* Hidden multi-file / PDF input */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
+            disabled={extracting}
+            className="sr-only"
+            aria-label="Choose bulk images or PDF catalog"
+            onChange={(e) => {
+              const chosen = Array.from(e.target.files || []);
+              e.target.value = '';
+              void processSelectedFiles(chosen);
+            }}
+          />
+
+          {/* 2. Clean Upload Zone (expands before upload, slims down once staged) */}
           <div
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              if (!extracting) fileInputRef.current?.click();
+            }}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && !extracting) {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
             onDragOver={(e) => {
               e.preventDefault();
               if (!extracting) setIsDragging(true);
@@ -748,91 +832,88 @@ export function BulkImportModal({
               void processSelectedFiles(dropped);
             }}
             className={cn(
-              'rounded-[4px] border border-dashed p-4 text-center transition-colors sm:p-5',
+              'cursor-pointer rounded-[4px] border border-dashed transition-colors',
               isDragging
                 ? 'border-terracotta bg-champagne/35'
-                : 'border-brown/45 bg-ivory/45'
+                : 'border-brown/40 bg-ivory/45 hover:border-brown',
+              stagedItems.length > 0 ? 'px-4 py-3' : 'px-5 py-9 text-center'
             )}
           >
-            <div className="mx-auto flex max-w-xl flex-col items-center">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-champagne text-brown sm:h-11 sm:w-11">
-                {extracting ? (
-                  <Loader2 className="h-5 w-5 animate-spin text-terracotta" />
-                ) : (
-                  <Upload className="h-5 w-5" />
-                )}
-              </div>
-              <p className="mt-2 text-sm font-semibold text-brown">
-                Upload Single/Multiple Images or a Multi-Photo PDF Catalog
-              </p>
-              <p className="mt-1 text-[11px] text-brown-muted sm:text-xs">
-                Drag &amp; drop or browse JPG, PNG, WEBP images (1 or many) and PDF catalogs containing multiple photos. Up to 30 items per batch.
-              </p>
-
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                <span className="text-[11px] font-medium text-brown-muted">PDF Extraction:</span>
-                {([
-                  { id: 'auto', label: 'Auto (Photos First)' },
-                  { id: 'embedded', label: 'Embedded Photos' },
-                  { id: 'pages', label: 'Render PDF Pages' },
-                ] as const).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setPdfMode(opt.id)}
-                    className={cn(
-                      'rounded-[2px] border px-2.5 py-1 text-[11px] font-medium transition-colors',
-                      pdfMode === opt.id
-                        ? 'border-brown bg-brown text-white'
-                        : 'border-border bg-white text-brown-muted hover:text-brown'
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
-                  disabled={extracting}
-                  className="sr-only"
-                  aria-label="Choose bulk images or PDF catalog"
-                  onChange={(e) => {
-                    const chosen = Array.from(e.target.files || []);
-                    e.target.value = '';
-                    void processSelectedFiles(chosen);
-                  }}
-                />
+            {stagedItems.length === 0 ? (
+              <div className="mx-auto flex max-w-md flex-col items-center">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-champagne text-brown">
+                  {extracting ? (
+                    <Loader2 className="h-5 w-5 animate-spin text-terracotta" />
+                  ) : (
+                    <Upload className="h-5 w-5" />
+                  )}
+                </div>
+                <p className="mt-3 text-sm font-semibold text-brown sm:text-base">
+                  Drop Images or a PDF Here
+                </p>
+                <p className="mt-1 text-xs text-brown-muted">
+                  JPG, PNG, WEBP (1 or many files) or a PDF catalog — photos extract automatically
+                </p>
                 <Button
                   type="button"
                   disabled={extracting}
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    fileInputRef.current?.click();
+                  }}
+                  className="mt-4"
                 >
                   {extracting ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <FileText className="h-4 w-4" />
+                    <Upload className="h-4 w-4" />
                   )}
-                  {extracting
-                    ? progressText || 'Extracting Media...'
-                    : 'Choose Images or PDF Catalog'}
+                  {extracting ? progressText || 'Extracting...' : 'Choose Photos or PDF'}
                 </Button>
-                {stagedItems.length > 0 && (
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-champagne text-brown">
+                    {extracting ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-terracotta" />
+                    ) : (
+                      <Upload className="h-4 w-4" />
+                    )}
+                  </div>
+                  <div className="text-left">
+                    <p className="text-xs font-semibold text-brown">
+                      {extracting ? progressText || 'Extracting photos...' : 'Add More Photos or PDF'}
+                    </p>
+                    <p className="text-[11px] text-brown-muted">
+                      {stagedItems.length} of 30 batch slots used
+                    </p>
+                  </div>
+                </div>
+                <div
+                  className="flex flex-wrap items-center gap-2"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <Button
                     type="button"
+                    size="sm"
                     variant="outline"
                     disabled={extracting}
                     onClick={applyDefaultsToSelected}
                   >
-                    Apply Defaults to Checked
+                    Apply Defaults
                   </Button>
-                )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={extracting}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    + Add Files
+                  </Button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* 3. Extracted Staging Queue */}
@@ -959,7 +1040,7 @@ export function BulkImportModal({
                     </div>
 
                     {importMode === 'individual_products' && (
-                      <div className="grid grid-cols-2 gap-2 border-t border-border/60 pt-2.5 sm:grid-cols-4">
+                      <div className="grid grid-cols-2 gap-2 border-t border-border/60 pt-2.5 sm:grid-cols-[112px_1fr_76px_62px]">
                         <div>
                           <label className="mb-0.5 block text-[10px] text-brown-muted">Line</label>
                           <select
@@ -1062,9 +1143,9 @@ export function BulkImportModal({
           <span className="text-[11px] text-brown-muted sm:text-xs">
             {selectedItems.length > 0
               ? importMode === 'single_product_gallery'
-                ? `${selectedItems.length} photo(s) ready to combine into 1 product`
-                : `${selectedItems.length} product(s) configured with variants & stock`
-              : 'Upload images or a PDF catalog above to begin'}
+                ? `${selectedItems.length} photo(s) -> 1 product`
+                : `${selectedItems.length} product(s) ready to import`
+              : 'Max 30 photos per batch'}
           </span>
           <div className="flex w-full gap-2.5 sm:w-auto">
             <Button
@@ -1075,19 +1156,21 @@ export function BulkImportModal({
             >
               Cancel
             </Button>
-            <Button
-              type="button"
-              disabled={saving || extracting || selectedItems.length === 0}
-              onClick={() => void handleBulkSave()}
-              className="flex-1 sm:flex-none"
-            >
-              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {saving
-                ? 'Importing Catalog...'
-                : importMode === 'single_product_gallery'
-                  ? `Save ${selectedItems.length} Photo Gallery`
-                  : `Import ${selectedItems.length} Product${selectedItems.length === 1 ? '' : 's'}`}
-            </Button>
+            {stagedItems.length > 0 && (
+              <Button
+                type="button"
+                disabled={saving || extracting || selectedItems.length === 0}
+                onClick={() => void handleBulkSave()}
+                className="flex-1 sm:flex-none"
+              >
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                {saving
+                  ? 'Importing...'
+                  : importMode === 'single_product_gallery'
+                    ? `Save ${selectedItems.length} Photo Gallery`
+                    : `Import ${selectedItems.length} Product${selectedItems.length === 1 ? '' : 's'}`}
+              </Button>
+            )}
           </div>
         </div>
       </div>

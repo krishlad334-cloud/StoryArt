@@ -588,9 +588,10 @@ export default function AdminProductsPage() {
           <Button
             variant="outline"
             onClick={() => setBulkModalOpen(true)}
+            title="Bulk import images or multi-photo PDF catalogs"
             className="w-full sm:w-auto"
           >
-            <Upload className="h-4 w-4" /> Bulk Import (Images / PDF)
+            <Upload className="h-4 w-4" /> Bulk Import
           </Button>
           <Button onClick={openCreate} className="w-full sm:w-auto">
             <Plus className="h-4 w-4" /> Add Product
