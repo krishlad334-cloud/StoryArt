@@ -11,7 +11,6 @@ import { initSocketServer } from './sockets';
 const bootstrap = async () => {
   await connectDatabase();
   await ensureInitialAdmin();
-  await ensureNormalizedUserMobiles();
 
   const app = createApp();
   const httpServer = http.createServer(app);
@@ -19,8 +18,6 @@ const bootstrap = async () => {
   initSocketServer(httpServer, async ({ auctionId, userId, amount }) => {
     return placeBid({ auctionId, userId, amount });
   });
-
-  await startBackgroundWorkers();
 
   httpServer.on('error', async (err: NodeJS.ErrnoException) => {
     if (err.code === 'EADDRINUSE') {
@@ -40,6 +37,13 @@ const bootstrap = async () => {
     console.log(
       `[Server] STORY ART API & Socket.IO listening on http://${env.host}:${env.port} (${env.nodeEnv})`
     );
+  });
+
+  void ensureNormalizedUserMobiles().catch((err) => {
+    console.warn('[Auth] Background mobile normalization warning:', err);
+  });
+  void startBackgroundWorkers().catch((err) => {
+    console.warn('[Jobs] Background worker startup warning:', err);
   });
 
   const shutdown = async (signal: string) => {

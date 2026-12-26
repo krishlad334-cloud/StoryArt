@@ -17,7 +17,7 @@ import {
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Input } from '@/components/ui/primitives';
-import { apiFetch, getApiBaseUrl } from '@/lib/api';
+import { apiFetch, warmBackendOnce } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 
 function ForgotPasswordFlow() {
@@ -40,9 +40,7 @@ function ForgotPasswordFlow() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
-    void fetch(`${getApiBaseUrl()}/health`, { method: 'GET', keepalive: true }).catch(
-      () => undefined
-    );
+    warmBackendOnce();
     void fetch('/api/smtp-transport?warm=1', { method: 'GET', keepalive: true }).catch(
       () => undefined
     );

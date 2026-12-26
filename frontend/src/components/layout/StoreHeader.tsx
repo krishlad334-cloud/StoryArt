@@ -75,6 +75,7 @@ export function StoreHeader() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  prefetch={user ? undefined : false}
                   className={cn(
                     'relative whitespace-nowrap py-1 text-[13px] font-medium tracking-[0.02em] transition-colors',
                     active
@@ -110,6 +111,7 @@ export function StoreHeader() {
 
             <Link
               href={user ? '/account/wishlist' : '/login'}
+              prefetch={user ? undefined : false}
               className="relative hidden h-9 w-9 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/60 sm:inline-flex sm:h-10 sm:w-10"
               aria-label="Wishlist"
             >
@@ -131,6 +133,7 @@ export function StoreHeader() {
 
             <Link
               href={user ? '/account/profile' : '/login'}
+              prefetch={user ? undefined : false}
               className="hidden h-10 w-10 items-center justify-center rounded-[3px] text-brown hover:bg-champagne/60 lg:inline-flex"
               aria-label={user ? 'My Account' : 'Sign In'}
             >
@@ -157,6 +160,7 @@ export function StoreHeader() {
 
             <Link
               href="/shop"
+              prefetch={user ? undefined : false}
               className="ml-1.5 hidden items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-brown/40 px-3 py-2 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/60 lg:inline-flex xl:px-3.5"
             >
               <span>Shop Canvas Art</span>

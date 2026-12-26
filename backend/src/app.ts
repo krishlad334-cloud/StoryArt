@@ -55,6 +55,7 @@ export const createApp = () => {
       'x-guest-session-id',
       'x-razorpay-signature',
     ],
+    maxAge: 86400,
   };
 
   app.use(cors(corsOptions));

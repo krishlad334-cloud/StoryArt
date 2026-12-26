@@ -32,8 +32,8 @@ export const ensureNormalizedUserMobiles = async (): Promise<void> => {
 export const ensureInitialAdmin = async (): Promise<void> => {
   if (env.isTest) return;
 
-  const existingAdminCount = await User.countDocuments({ role: 'super_admin' });
-  if (existingAdminCount > 0) return;
+  const existingAdmin = await User.exists({ role: 'super_admin' });
+  if (existingAdmin) return;
 
   const email = process.env.ADMIN_EMAIL?.toLowerCase().trim();
   const password = process.env.ADMIN_PASSWORD;

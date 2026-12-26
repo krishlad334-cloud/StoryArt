@@ -75,7 +75,8 @@ export const verifyPassword = async (
       if (actual.length !== expected.length) {
         return { valid: false, needsRehash: false };
       }
-      return { valid: crypto.timingSafeEqual(actual, expected), needsRehash: false };
+      const valid = crypto.timingSafeEqual(actual, expected);
+      return { valid, needsRehash: valid && costN !== FAST_SCRYPT_N };
     } catch {
       return { valid: false, needsRehash: false };
     }

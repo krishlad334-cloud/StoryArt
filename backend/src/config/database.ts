@@ -54,8 +54,8 @@ export const connectDatabase = async (uriOverride?: string): Promise<typeof mong
       const conn = await mongoose.connect(targetUri, {
         ...(explicitDbName ? {} : { dbName: 'story_art' }),
         autoIndex: true,
-        minPoolSize: env.isTest ? 1 : 2,
-        maxPoolSize: 10,
+        minPoolSize: env.isTest ? 1 : 4,
+        maxPoolSize: 15,
         maxIdleTimeMS: 120_000,
         serverSelectionTimeoutMS: 12000,
         socketTimeoutMS: 45000,

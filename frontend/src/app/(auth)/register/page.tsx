@@ -19,7 +19,7 @@ import {
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Input } from '@/components/ui/primitives';
-import { apiFetch, getApiBaseUrl, setStoredAuthTokens } from '@/lib/api';
+import { apiFetch, setStoredAuthTokens, warmBackendOnce } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { User } from '@/types';
@@ -84,18 +84,11 @@ function RegisterFlow() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
-    void fetch(`${getApiBaseUrl()}/health`, { method: 'GET', keepalive: true }).catch(
-      () => undefined
-    );
+    warmBackendOnce();
     void fetch('/api/smtp-transport?warm=1', { method: 'GET', keepalive: true }).catch(
       () => undefined
     );
-    router.prefetch('/account/profile');
-    router.prefetch('/shop');
     router.prefetch('/login');
-    if (redirect && redirect.startsWith('/')) {
-      router.prefetch(redirect);
-    }
     apiFetch<ChannelStatus>('/auth/register/channels')
       .then((res) => {
         if (res.data) {
@@ -103,7 +96,7 @@ function RegisterFlow() {
         }
       })
       .catch(() => undefined);
-  }, [redirect, router]);
+  }, [router]);
 
   useEffect(() => {
     if (step !== 'verify') return;
@@ -365,10 +358,16 @@ function RegisterFlow() {
         description: 'You can now sign in with your email address or mobile number.',
         variant: 'success',
       });
-      router.replace(redirect.startsWith('/') ? redirect : '/account/profile');
+      const target = redirect.startsWith('/') ? redirect : '/account/profile';
+      router.replace(target);
+      window.setTimeout(() => {
+        if (window.location.pathname === '/register') {
+          window.location.replace(target);
+        }
+      }, 1200);
       window.setTimeout(() => {
         void fetchCart();
-      }, 120);
+      }, 350);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration could not be completed');
     } finally {

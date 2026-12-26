@@ -7,12 +7,12 @@ import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-
 import { CheckCircle2, Info, X, AlertCircle } from 'lucide-react';
 import {
   clearStoredAccessToken,
-  getApiBaseUrl,
   getSocketBaseUrl,
   getStoredAccessToken,
   hasStoredSessionTokens,
   purgeLegacyAuthLocalStorage,
   subscribeAuthEvents,
+  warmBackendOnce,
 } from '@/lib/api';
 import { detectDevicePerformanceTier } from '@/lib/devicePerformance';
 import { useStoryArtStore } from '@/store/useStore';
@@ -69,10 +69,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!hasStoredSessionTokens()) {
-      // Warm up backend TLS, instance & DB pool right on initial link open without blocking navigation
-      void fetch(`${getApiBaseUrl()}/health`, { method: 'GET', keepalive: true }).catch(
-        () => undefined
-      );
+      // Warm up backend TLS, instance & DB pool once on initial link open without blocking navigation
+      warmBackendOnce();
     }
 
     const hydrate = async () => {
@@ -155,7 +153,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
         disconnectSocket = () => socket.disconnect();
       });
-    }, 600);
+    }, 1400);
 
     return () => {
       active = false;

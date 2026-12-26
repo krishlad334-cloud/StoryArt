@@ -7,7 +7,7 @@ import { Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Input } from '@/components/ui/primitives';
-import { apiFetch, getApiBaseUrl, setStoredAuthTokens } from '@/lib/api';
+import { apiFetch, setStoredAuthTokens, warmBackendOnce } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 import { User } from '@/types';
 
@@ -23,6 +23,7 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [wakingServer, setWakingServer] = useState(false);
   const [error, setError] = useState('');
   const [verifyMsg, setVerifyMsg] = useState('');
   const submittedNavRef = useRef(false);
@@ -35,19 +36,11 @@ function LoginForm() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
-    // Warm up backend TLS, server instance & DB pool and prefetch post-login bundles
-    void fetch(`${getApiBaseUrl()}/health`, { method: 'GET', keepalive: true }).catch(
-      () => undefined
-    );
-    router.prefetch('/account/profile');
-    router.prefetch('/shop');
+    // Warm up backend TLS, server instance & DB pool once and prefetch public auth routes
+    warmBackendOnce();
     router.prefetch('/register');
-    if (isAdminIntent) {
-      router.prefetch(redirect && redirect !== '/admin/login' ? redirect : '/admin/dashboard');
-    } else if (redirect && redirect.startsWith('/')) {
-      router.prefetch(redirect);
-    }
-  }, [isAdminIntent, redirect, router]);
+    router.prefetch('/forgot-password');
+  }, [router]);
 
   useEffect(() => {
     if (!verifyToken) return;
@@ -77,8 +70,10 @@ function LoginForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setWakingServer(false);
     setError('');
     let navigating = false;
+    const wakeTimer = window.setTimeout(() => setWakingServer(true), 2500);
     try {
       const normalizedId = loginId.trim();
       const res = await apiFetch<{ user: User; accessToken?: string; refreshToken?: string }>(
@@ -97,7 +92,7 @@ function LoginForm() {
         setUser(res.data.user);
         window.setTimeout(() => {
           void Promise.allSettled([fetchCart(), fetchWishlist()]);
-        }, 100);
+        }, 250);
         setError(
           'Signed in with a Collector account. Administrator credentials are required for the Admin Portal.'
         );
@@ -109,24 +104,34 @@ function LoginForm() {
       pushToast({ title: `Welcome back, ${res.data.user.name}`, variant: 'success' });
       setUser(res.data.user);
 
-      if (res.data.user.role !== 'customer') {
-        router.replace(
-          redirect && redirect.startsWith('/admin') && redirect !== '/admin/login'
+      const target =
+        res.data.user.role !== 'customer'
+          ? redirect && redirect.startsWith('/admin') && redirect !== '/admin/login'
             ? redirect
             : '/admin/dashboard'
-        );
-      } else {
-        router.replace(redirect && !isAdminIntent ? redirect : '/account/profile');
-      }
+          : redirect && !isAdminIntent
+            ? redirect
+            : '/account/profile';
 
+      router.replace(target);
       window.setTimeout(() => {
-        void Promise.allSettled([fetchCart(), fetchWishlist()]);
-      }, 120);
+        if (window.location.pathname === '/login') {
+          window.location.replace(target);
+        }
+      }, 1200);
+
+      if (res.data.user.role === 'customer') {
+        window.setTimeout(() => {
+          void Promise.allSettled([fetchCart(), fetchWishlist()]);
+        }, 350);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in');
     } finally {
+      window.clearTimeout(wakeTimer);
       if (!navigating) {
         setLoading(false);
+        setWakingServer(false);
       }
     }
   };
@@ -218,6 +223,11 @@ function LoginForm() {
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {loading ? 'Signing In...' : 'Sign In'}
           </Button>
+          {wakingServer && loading && (
+            <p className="text-center text-[11px] text-brown-muted">
+              Connecting to gallery server — first sign-in after idle may take a few seconds…
+            </p>
+          )}
         </form>
 
         <div className="mt-6 border-t border-border pt-5 text-center text-xs text-brown-muted">

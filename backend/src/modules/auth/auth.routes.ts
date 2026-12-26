@@ -203,7 +203,7 @@ const issueUserSession = async (
   user: Pick<IUser, '_id' | 'role'>,
   req: Request,
   res: Response,
-  upgradedPasswordHash?: string
+  options?: { upgradedPasswordHash?: string; upgradeRawPassword?: string }
 ) => {
   const familyId = crypto.randomUUID();
   const accessToken = signAccessToken({ userId: String(user._id), role: user.role });
@@ -221,18 +221,34 @@ const issueUserSession = async (
     createdAt: now,
   };
 
-  await User.updateOne(
-    { _id: user._id },
-    {
-      $set: {
-        lastLoginAt: now,
-        ...(upgradedPasswordHash ? { passwordHash: upgradedPasswordHash } : {}),
-      },
-      $push: { refreshTokens: { $each: [entry], $slice: -10 } },
-    }
-  );
-
   setAuthCookies(res, accessToken, refreshToken, req);
+
+  const persistSession = async () => {
+    const passwordHash =
+      options?.upgradedPasswordHash ||
+      (options?.upgradeRawPassword ? await hashPassword(options.upgradeRawPassword) : undefined);
+
+    await User.updateOne(
+      { _id: user._id },
+      {
+        $set: {
+          lastLoginAt: now,
+          ...(passwordHash ? { passwordHash } : {}),
+        },
+        $push: { refreshTokens: { $each: [entry], $slice: -10 } },
+      }
+    );
+  };
+
+  if (env.isTest) {
+    await persistSession();
+  } else {
+    // Send login response immediately once credentials are verified; persist session/rehash off the critical path
+    void persistSession().catch((err) => {
+      console.error('[Auth] Deferred session persistence error:', err);
+    });
+  }
+
   return { accessToken, refreshToken };
 };
 
@@ -787,8 +803,11 @@ router.post(
     clearFailedLoginAttempts(lowered);
     clearFailedLoginAttempts(user.email);
 
-    const upgradedHash = needsRehash ? await hashPassword(password) : undefined;
-    const { accessToken, refreshToken } = await issueUserSession(user, req, res, upgradedHash);
+    const upgradedHash = needsRehash && env.isTest ? await hashPassword(password) : undefined;
+    const { accessToken, refreshToken } = await issueUserSession(user, req, res, {
+      upgradedPasswordHash: upgradedHash,
+      upgradeRawPassword: needsRehash && !env.isTest ? password : undefined,
+    });
 
     return sendSuccess(
       res,

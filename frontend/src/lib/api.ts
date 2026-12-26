@@ -18,6 +18,19 @@ export const API_BASE_URL = getApiBaseUrl();
 
 export const SOCKET_BASE_URL = getSocketBaseUrl();
 
+let warmStartedAt = 0;
+
+/** Sends at most one background health ping per 60s to wake Render/Atlas without crowding login requests. */
+export function warmBackendOnce(): void {
+  if (typeof window === 'undefined') return;
+  const now = Date.now();
+  if (now - warmStartedAt < 60_000) return;
+  warmStartedAt = now;
+  void fetch(`${getApiBaseUrl()}/health`, { method: 'GET', keepalive: true }).catch(
+    () => undefined
+  );
+}
+
 const TOKEN_STORAGE_KEY = 'story_art_access_token';
 const REFRESH_TOKEN_STORAGE_KEY = 'story_art_refresh_token';
 const ROLE_STORAGE_KEY = 'story_art_user_role';

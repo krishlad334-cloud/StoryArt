@@ -74,6 +74,7 @@ function MobileBottomNavInner() {
             <Link
               key={tab.label}
               href={tab.href}
+              prefetch={user || tab.href === '/' || tab.href === '/login' ? undefined : false}
               className={cn(
                 'relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] transition-transform active:scale-95',
                 tab.active ? 'font-semibold text-brown' : 'font-medium text-brown-muted hover:text-brown'

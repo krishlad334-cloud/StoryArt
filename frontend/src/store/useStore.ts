@@ -108,11 +108,16 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
 
   fetchMe: async () => {
     const hasLocalTokens = hasStoredSessionTokens();
-    const abortController =
-      typeof AbortController !== 'undefined' && !hasLocalTokens ? new AbortController() : null;
-    const timeoutId = abortController
-      ? window.setTimeout(() => abortController.abort(), 500)
-      : null;
+    if (!hasLocalTokens) {
+      set({
+        user: null,
+        authLoaded: true,
+        notifications: [],
+        unreadNotificationsCount: 0,
+        notificationsError: null,
+      });
+      return null;
+    }
 
     try {
       let res = await apiFetch<{
@@ -121,8 +126,6 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
         hasRefreshCookie?: boolean;
       }>('/auth/session', {
         skipAuthRefresh: true,
-        skipNetworkRetry: !hasLocalTokens,
-        signal: abortController?.signal,
       });
 
       if (!res.data.authenticated && (res.data.hasRefreshCookie || getStoredRefreshToken())) {
@@ -152,15 +155,6 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
       });
       return null;
     } catch (err) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: string }).code)
-          : undefined;
-      if (code === 'REQUEST_TIMEOUT' && !hasLocalTokens) {
-        // Resolve unauthenticated fast when no local session tokens exist so protected routes redirect immediately
-        set({ user: null, authLoaded: true });
-        return null;
-      }
       const status =
         typeof err === 'object' && err !== null && 'status' in err
           ? Number((err as { status?: number }).status)
@@ -180,10 +174,6 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
       }
       set({ authLoaded: true });
       return get().user;
-    } finally {
-      if (timeoutId !== null) {
-        window.clearTimeout(timeoutId);
-      }
     }
   },
 

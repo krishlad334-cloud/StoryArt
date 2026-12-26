@@ -302,7 +302,7 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(firstLogin.body.data.accessToken).toBeTruthy();
 
     const upgraded = await User.findById(created._id).select('passwordHash').lean();
-    expect(upgraded?.passwordHash.startsWith('scrypt$')).toBe(true);
+    expect(upgraded?.passwordHash.startsWith('scrypt$8192$')).toBe(true);
 
     const secondLogin = await request(app).post('/api/v1/auth/login').send({
       loginId: legacyEmail,
@@ -310,6 +310,44 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     });
     expect(secondLogin.status).toBe(200);
     await User.deleteOne({ _id: created._id });
+
+    // Legacy 3-part N=16384 scrypt hash should also upgrade automatically to scrypt$8192$
+    const legacySalt = crypto.randomBytes(16).toString('hex');
+    const legacy16kKey = await new Promise<Buffer>((resolve, reject) => {
+      crypto.scrypt(
+        'LegacyScrypt!2026',
+        Buffer.from(legacySalt, 'hex'),
+        64,
+        { N: 16384, r: 8, p: 1, maxmem: 32 * 1024 * 1024 },
+        (err, derived) => (err ? reject(err) : resolve(derived))
+      );
+    });
+    const legacyScryptEmail = `legacy.scrypt.${Date.now()}@storyart.gallery`;
+    const createdScrypt = await User.create({
+      name: 'Legacy Scrypt Collector',
+      email: legacyScryptEmail,
+      mobile: '+91 98100 99882',
+      passwordHash: `scrypt$${legacySalt}$${legacy16kKey.toString('hex')}`,
+      role: 'customer',
+      emailVerified: true,
+      accountStatus: 'active',
+    });
+
+    const scryptLogin = await request(app).post('/api/v1/auth/login').send({
+      loginId: legacyScryptEmail,
+      password: 'LegacyScrypt!2026',
+    });
+    expect(scryptLogin.status).toBe(200);
+    const upgradedScrypt = await User.findById(createdScrypt._id).select('passwordHash').lean();
+    expect(upgradedScrypt?.passwordHash.startsWith('scrypt$8192$')).toBe(true);
+    await User.deleteOne({ _id: createdScrypt._id });
+
+    const corsPreflight = await request(app)
+      .options('/api/v1/auth/login')
+      .set('Origin', 'http://localhost:3000')
+      .set('Access-Control-Request-Method', 'POST');
+    expect(corsPreflight.status).toBe(204);
+    expect(corsPreflight.headers['access-control-max-age']).toBe('86400');
   });
 
   it('Limits public product browsing to canvas artwork', async () => {

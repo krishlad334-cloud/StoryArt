@@ -80,7 +80,7 @@ const withCartRetry = async <T>(operation: () => Promise<T>, maxAttempts = 5): P
 };
 
 export const hydrateCartSummary = async (
-  cart: ICart | null,
+  cart: Pick<ICart, 'items' | 'appliedCouponCode'> | null,
   userId?: Types.ObjectId | string | null,
   shippingMethod = 'standard'
 ) => {
@@ -160,9 +160,9 @@ router.get(
   '/',
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const cart = req.user
-      ? await Cart.findOne({ user: req.user._id })
+      ? await Cart.findOne({ user: req.user._id }).lean()
       : getGuestSessionId(req)
-      ? await Cart.findOne({ guestSessionId: getGuestSessionId(req) })
+      ? await Cart.findOne({ guestSessionId: getGuestSessionId(req) }).lean()
       : null;
 
     const shippingMethod = String(req.query.shippingMethod || 'standard');

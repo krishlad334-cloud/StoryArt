@@ -7,7 +7,7 @@ import { Eye, EyeOff, Loader2, Lock, ShieldCheck } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Input } from '@/components/ui/primitives';
-import { apiFetch, getApiBaseUrl, setStoredAuthTokens } from '@/lib/api';
+import { apiFetch, setStoredAuthTokens, warmBackendOnce } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 import { User } from '@/types';
 
@@ -21,6 +21,7 @@ function AdminLoginForm() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [wakingServer, setWakingServer] = useState(false);
   const [error, setError] = useState('');
   const submittedNavRef = useRef(false);
 
@@ -30,17 +31,9 @@ function AdminLoginForm() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
-    void fetch(`${getApiBaseUrl()}/health`, { method: 'GET', keepalive: true }).catch(
-      () => undefined
-    );
-    const target =
-      redirect.startsWith('/admin') && redirect !== '/admin/login'
-        ? redirect
-        : '/admin/dashboard';
-    router.prefetch(target);
-    router.prefetch('/admin/orders');
+    warmBackendOnce();
     router.prefetch('/forgot-password?from=admin');
-  }, [redirect, router]);
+  }, [router]);
 
   useEffect(() => {
     if (submittedNavRef.current) return;
@@ -55,8 +48,10 @@ function AdminLoginForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setWakingServer(false);
     setError('');
     let navigating = false;
+    const wakeTimer = window.setTimeout(() => setWakingServer(true), 2500);
     try {
       const normalizedId = loginId.trim();
       const res = await apiFetch<{ user: User; accessToken?: string; refreshToken?: string }>(
@@ -91,11 +86,18 @@ function AdminLoginForm() {
           ? redirect
           : '/admin/dashboard';
       router.replace(target);
+      window.setTimeout(() => {
+        if (window.location.pathname === '/admin/login') {
+          window.location.replace(target);
+        }
+      }, 1200);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in to Admin Portal');
     } finally {
+      window.clearTimeout(wakeTimer);
       if (!navigating) {
         setLoading(false);
+        setWakingServer(false);
       }
     }
   };
@@ -180,6 +182,11 @@ function AdminLoginForm() {
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
             {loading ? 'Verifying Credentials...' : 'Sign In to Admin Portal'}
           </Button>
+          {wakingServer && loading && (
+            <p className="text-center text-[11px] text-brown-muted">
+              Connecting to studio server — first sign-in after idle may take a few seconds…
+            </p>
+          )}
         </form>
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5 text-xs text-brown-muted">

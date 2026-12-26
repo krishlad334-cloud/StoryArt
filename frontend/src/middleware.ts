@@ -36,11 +36,20 @@ export function middleware(request: NextRequest) {
       request.cookies.get('accessToken')?.value ||
       request.cookies.get('refreshToken')?.value
   );
+  const isPrefetch =
+    request.headers.get('next-router-prefetch') === '1' ||
+    request.headers.get('purpose') === 'prefetch';
   const role = request.cookies.get(SESSION_ROLE_COOKIE)?.value || '';
   const redirectTarget = `${pathname}${search || ''}`;
 
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     if (!hasAuthCookie) {
+      if (isPrefetch) {
+        return new NextResponse(null, {
+          status: 401,
+          headers: { 'Cache-Control': 'private, no-store, max-age=0' },
+        });
+      }
       const url = request.nextUrl.clone();
       url.pathname = '/admin/login';
       url.search = `?redirect=${encodeURIComponent(redirectTarget)}`;
@@ -48,6 +57,12 @@ export function middleware(request: NextRequest) {
     }
 
     if (role === 'customer') {
+      if (isPrefetch) {
+        return new NextResponse(null, {
+          status: 403,
+          headers: { 'Cache-Control': 'private, no-store, max-age=0' },
+        });
+      }
       const url = request.nextUrl.clone();
       url.pathname = '/';
       url.search = '';
@@ -60,6 +75,12 @@ export function middleware(request: NextRequest) {
   }
 
   if (!hasAuthCookie) {
+    if (isPrefetch) {
+      return new NextResponse(null, {
+        status: 401,
+        headers: { 'Cache-Control': 'private, no-store, max-age=0' },
+      });
+    }
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.search = redirectTarget && redirectTarget !== '/' ? `?redirect=${encodeURIComponent(redirectTarget)}` : '?redirect=%2F';

@@ -95,77 +95,110 @@ router.get(
       );
 
       const [
-        orderSummaryAgg,
+        orderDashboardFacet,
         totalCustomers,
-        totalProducts,
-        activeProducts,
-        lowStockProductsAgg,
+        productDashboardFacet,
         auctionSummaryAgg,
         pendingInquiries,
         mediaUsageAgg,
         recentOrders,
         recentCustomers,
         bestsellers,
-        salesChartRaw,
         categoryPerformanceRaw,
       ] = await Promise.all([
         Order.aggregate([
           { $match: dateMatch },
           {
-            $group: {
-              _id: null,
-              totalOrders: { $sum: 1 },
-              pendingOrders: {
-                $sum: {
-                  $cond: [
-                    {
-                      $in: [
-                        '$fulfillmentStatus',
-                        ['order_placed', 'payment_confirmed', 'processing', 'packed'],
-                      ],
+            $facet: {
+              summary: [
+                {
+                  $group: {
+                    _id: null,
+                    totalOrders: { $sum: 1 },
+                    pendingOrders: {
+                      $sum: {
+                        $cond: [
+                          {
+                            $in: [
+                              '$fulfillmentStatus',
+                              ['order_placed', 'payment_confirmed', 'processing', 'packed'],
+                            ],
+                          },
+                          1,
+                          0,
+                        ],
+                      },
                     },
-                    1,
-                    0,
-                  ],
-                },
-              },
-              completedOrders: {
-                $sum: { $cond: [{ $eq: ['$fulfillmentStatus', 'delivered'] }, 1, 0] },
-              },
-              totalRevenue: {
-                $sum: { $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$pricing.grandTotal', 0] },
-              },
-              auctionRevenue: {
-                $sum: {
-                  $cond: [
-                    {
-                      $and: [
-                        { $eq: ['$orderType', 'auction'] },
-                        { $eq: ['$paymentStatus', 'paid'] },
-                      ],
+                    completedOrders: {
+                      $sum: { $cond: [{ $eq: ['$fulfillmentStatus', 'delivered'] }, 1, 0] },
                     },
-                    '$pricing.grandTotal',
-                    0,
-                  ],
+                    totalRevenue: {
+                      $sum: { $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$pricing.grandTotal', 0] },
+                    },
+                    auctionRevenue: {
+                      $sum: {
+                        $cond: [
+                          {
+                            $and: [
+                              { $eq: ['$orderType', 'auction'] },
+                              { $eq: ['$paymentStatus', 'paid'] },
+                            ],
+                          },
+                          '$pricing.grandTotal',
+                          0,
+                        ],
+                      },
+                    },
+                  },
                 },
-              },
+              ],
+              salesChart: [
+                { $match: { fulfillmentStatus: { $ne: 'cancelled' } } },
+                {
+                  $group: {
+                    _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+                    orders: { $sum: 1 },
+                    revenue: {
+                      $sum: {
+                        $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$pricing.grandTotal', 0],
+                      },
+                    },
+                  },
+                },
+                { $sort: { _id: 1 } },
+              ],
             },
           },
         ]),
         User.countDocuments({ role: 'customer' }),
-        Product.countDocuments(activeCanvasFilter),
-        Product.countDocuments(publishedCanvasFilter),
         Product.aggregate([
           { $match: activeCanvasFilter },
-          { $unwind: '$variants' },
           {
-            $match: {
-              'variants.isActive': true,
-              $expr: { $lte: ['$variants.availableStock', '$variants.lowStockThreshold'] },
+            $facet: {
+              counts: [
+                {
+                  $group: {
+                    _id: null,
+                    totalProducts: { $sum: 1 },
+                    activeProducts: {
+                      $sum: { $cond: [{ $eq: ['$status', 'published'] }, 1, 0] },
+                    },
+                  },
+                },
+              ],
+              lowStock: [
+                { $unwind: '$variants' },
+                {
+                  $match: {
+                    'variants.isActive': true,
+                    $expr: { $lte: ['$variants.availableStock', '$variants.lowStockThreshold'] },
+                  },
+                },
+                { $group: { _id: '$_id' } },
+                { $count: 'total' },
+              ],
             },
           },
-          { $group: { _id: '$_id' } },
-          { $count: 'total' },
         ]),
         Auction.aggregate([
           {
@@ -193,21 +226,6 @@ router.get(
           .lean(),
         Order.aggregate([
           { $match: { ...dateMatch, fulfillmentStatus: { $ne: 'cancelled' } } },
-          {
-            $group: {
-              _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
-              orders: { $sum: 1 },
-              revenue: {
-                $sum: {
-                  $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$pricing.grandTotal', 0],
-                },
-              },
-            },
-          },
-          { $sort: { _id: 1 } },
-        ]),
-        Order.aggregate([
-          { $match: { ...dateMatch, fulfillmentStatus: { $ne: 'cancelled' } } },
           { $unwind: '$items' },
           {
             $lookup: {
@@ -231,7 +249,9 @@ router.get(
       ]);
 
       const categoryIds = categoryPerformanceRaw.map((c) => c._id).filter(Boolean);
-      const categories = await Category.find({ _id: { $in: categoryIds } }).select('name').lean();
+      const categories = categoryIds.length
+        ? await Category.find({ _id: { $in: categoryIds } }).select('name').lean()
+        : [];
       const catNameMap = new Map(categories.map((c) => [String(c._id), c.name]));
 
       const categoryPerformance = categoryPerformanceRaw.map((c) => ({
@@ -240,7 +260,12 @@ router.get(
         revenue: c.revenue,
       }));
 
-      const orderSummary = orderSummaryAgg[0] || {};
+      const orderSummary = orderDashboardFacet[0]?.summary?.[0] || {};
+      const salesChartRaw = orderDashboardFacet[0]?.salesChart || [];
+      const productCounts = productDashboardFacet[0]?.counts?.[0] || {};
+      const totalProducts = productCounts.totalProducts || 0;
+      const activeProducts = productCounts.activeProducts || 0;
+      const lowStockProducts = productDashboardFacet[0]?.lowStock?.[0]?.total || 0;
       const auctionSummary = auctionSummaryAgg[0] || {};
 
       return {
@@ -253,7 +278,7 @@ router.get(
           totalCustomers,
           totalProducts,
           activeProducts,
-          lowStockProducts: lowStockProductsAgg[0]?.total || 0,
+          lowStockProducts,
           activeAuctions: auctionSummary.activeAuctions || 0,
           completedAuctions: auctionSummary.completedAuctions || 0,
           pendingInquiries,
@@ -263,7 +288,7 @@ router.get(
         recentOrders,
         recentCustomers,
         bestsellers,
-        salesChart: salesChartRaw.map((d) => ({
+        salesChart: salesChartRaw.map((d: { _id: string; orders: number; revenue: number }) => ({
           date: d._id,
           orders: d.orders,
           revenue: d.revenue,
@@ -275,7 +300,7 @@ router.get(
 
     const payload = isCustomRange
       ? await computeDashboard()
-      : await getOrSetCache(cacheKey, 15_000, computeDashboard);
+      : await getOrSetCache(cacheKey, 45_000, computeDashboard);
 
     return sendSuccess(res, payload);
   })
