@@ -13,6 +13,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { BulkImportModal } from '@/components/admin/BulkImportModal';
 import { GallerySelect } from '@/components/ui/GallerySelect';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Input, Textarea } from '@/components/ui/primitives';
@@ -107,6 +108,7 @@ export default function AdminProductsPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft' | 'archived'>('all');
   const [modalOpen, setModalOpen] = useState(false);
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -582,9 +584,18 @@ export default function AdminProductsPage() {
             ))}
           </div>
         </div>
-        <Button onClick={openCreate} className="w-full sm:w-auto">
-          <Plus className="h-4 w-4" /> Add Product
-        </Button>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Button
+            variant="outline"
+            onClick={() => setBulkModalOpen(true)}
+            className="w-full sm:w-auto"
+          >
+            <Upload className="h-4 w-4" /> Bulk Import (Images / PDF)
+          </Button>
+          <Button onClick={openCreate} className="w-full sm:w-auto">
+            <Plus className="h-4 w-4" /> Add Product
+          </Button>
+        </div>
       </div>
 
       <div className="rounded-[4px] border border-border bg-white shadow-card text-xs">
@@ -696,6 +707,15 @@ export default function AdminProductsPage() {
           )}
         </div>
       </div>
+
+      {/* Bulk Import Modal (Canvas Art & Roller Blinds from Images / PDF) */}
+      <BulkImportModal
+        open={bulkModalOpen}
+        categories={categories}
+        existingProducts={products}
+        onClose={() => setBulkModalOpen(false)}
+        onImported={loadData}
+      />
 
       {/* Add/Edit Modal */}
       {modalOpen && (

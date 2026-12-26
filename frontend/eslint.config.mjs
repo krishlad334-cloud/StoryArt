@@ -19,6 +19,7 @@ const eslintConfig = [
       'node_modules/**',
       'playwright-report/**',
       'test-results/**',
+      'public/workers/**',
       'next-env.d.ts',
     ],
   },

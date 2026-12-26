@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import crypto from 'crypto';
 import path from 'path';
 import multer from 'multer';
 import type { FilterQuery } from 'mongoose';
@@ -14,9 +15,11 @@ import { Order } from '../../models/Order';
 import { Product } from '../../models/Product';
 import type { IProduct } from '../../models/Product';
 import { recordAuditLog } from '../../services/auditService';
-import { deleteUploadedImage } from '../../services/cloudinaryService';
+import { deleteUploadedImage, uploadPublicImage } from '../../services/cloudinaryService';
 import { savePrivateDigitalFile } from '../../services/digitalStorageService';
 import { adjustVariantStock } from '../../services/inventoryService';
+import { extractImagesFromPdfBuffer } from '../../services/pdfImageExtractService';
+import { isSafeOrderImageUrl } from '../../services/pricingService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
@@ -62,6 +65,94 @@ const uploadDigitalFile = multer({
     cb(null, true);
   },
 });
+
+const uploadPdfCatalog = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 40 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const mime = (file.mimetype || '').toLowerCase();
+    if (ext !== '.pdf' || (mime && mime !== 'application/pdf' && mime !== 'application/octet-stream')) {
+      cb(new AppError('Please upload a valid PDF catalog file (.pdf, up to 40 MB)', 400, 'INVALID_PDF_FILE'));
+      return;
+    }
+    cb(null, true);
+  },
+});
+
+const bulkImportItemSchema = z.object({
+  title: z.string().trim().min(2).max(180),
+  sku: z.string().trim().max(80).optional(),
+  imageUrl: z
+    .string()
+    .trim()
+    .min(1)
+    .max(600)
+    .refine((val) => isSafeOrderImageUrl(val), 'Invalid or unsupported artwork image URL'),
+  publicId: z.string().trim().max(400).optional(),
+  alt: z.string().trim().max(200).optional(),
+  productLine: z.enum(['canvas', 'roller_blind']).optional(),
+  categoryId: z.string().trim().optional(),
+  basePrice: z.number().nonnegative().optional(),
+  discountPrice: z.number().nonnegative().nullable().optional(),
+  stock: z.number().int().nonnegative().max(10000).optional(),
+  orientation: z.enum(['portrait', 'landscape', 'square', 'panoramic']).default('portrait'),
+  status: z.enum(['draft', 'published', 'archived']).optional(),
+  shortDescription: z.string().trim().max(360).optional(),
+  description: z.string().trim().max(4000).optional(),
+  isFeatured: z.boolean().optional(),
+  isBestseller: z.boolean().optional(),
+  isNewArrival: z.boolean().optional(),
+  isLimitedEdition: z.boolean().optional(),
+});
+
+const bulkImportProductsSchema = z.object({
+  mode: z.enum(['individual_products', 'single_product_gallery']).default('individual_products'),
+  productLine: z.enum(['canvas', 'roller_blind']).default('canvas'),
+  defaultCategoryId: z.string().trim().optional(),
+  defaultStatus: z.enum(['draft', 'published', 'archived']).default('published'),
+  defaultBasePrice: z.number().positive().optional(),
+  defaultStock: z.number().int().nonnegative().max(10000).default(15),
+  targetProductId: z.string().trim().optional(),
+  singleProductTitle: z.string().trim().max(180).optional(),
+  singleProductSku: z.string().trim().max(80).optional(),
+  singleProductShortDescription: z.string().trim().max(360).optional(),
+  singleProductDescription: z.string().trim().max(4000).optional(),
+  unusedPublicIds: z.array(z.string().trim().max(400)).max(60).optional(),
+  items: z.array(bulkImportItemSchema).min(1).max(30),
+});
+
+const humanizePdfBaseName = (filename: string): string => {
+  const stem = path
+    .basename(filename || 'catalog', path.extname(filename || ''))
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!stem) return 'Studio Edition';
+  return stem
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 6)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+};
+
+const cleanupUnusedUploadedMedia = async (publicIds?: string[]) => {
+  if (!Array.isArray(publicIds) || publicIds.length === 0) return;
+  for (const id of publicIds) {
+    if (
+      id &&
+      (id.startsWith('/uploads/') || id.startsWith('gs://') || !id.startsWith('/images/'))
+    ) {
+      const stillReferenced = await Product.exists({
+        $or: [{ 'images.url': id }, { 'images.publicId': id }],
+      });
+      if (!stillReferenced) {
+        await deleteUploadedImage(id).catch(() => undefined);
+      }
+    }
+  }
+};
 
 const variantSchema = z.object({
   _id: z.string().optional(),
@@ -438,6 +529,482 @@ router.delete(
     });
 
     return sendSuccess(res, product, 'Product archived');
+  })
+);
+
+// BULK PDF IMAGE EXTRACTION & BULK CATALOG IMPORT (CANVAS + ROLLER BLINDS)
+router.post(
+  '/products/bulk-extract-pdf',
+  requirePermission('products:write'),
+  uploadPdfCatalog.single('file'),
+  asyncHandler(async (req, res) => {
+    if (!req.file) {
+      throw new AppError('PDF catalog file is required', 400, 'FILE_REQUIRED');
+    }
+
+    if (
+      req.file.buffer.length < 5 ||
+      req.file.buffer.subarray(0, 5).toString('ascii') !== '%PDF-'
+    ) {
+      throw new AppError('Uploaded file is not a valid PDF document', 400, 'INVALID_PDF_FILE');
+    }
+
+    const lineParam = String(req.body?.productLine || 'canvas').toLowerCase();
+    const targetFolder =
+      lineParam === 'roller_blind' ? 'story-art/products' : 'story-art/gallery';
+
+    let extractedImages;
+    try {
+      extractedImages = await extractImagesFromPdfBuffer(req.file.buffer, {
+        maxImages: 30,
+        minWidth: 96,
+        minHeight: 96,
+      });
+    } catch {
+      throw new AppError(
+        'Could not parse embedded photos from this PDF. Try rendering PDF pages instead.',
+        400,
+        'PDF_PARSE_FAILED'
+      );
+    }
+
+    const baseTitle = humanizePdfBaseName(req.file.originalname);
+    const uploadedItems = [];
+    for (const img of extractedImages) {
+      const uploaded = await uploadPublicImage(img.buffer, targetFolder);
+      uploadedItems.push({
+        index: img.index,
+        url: uploaded.url,
+        publicId: uploaded.publicId,
+        width: img.width,
+        height: img.height,
+        orientation: img.orientation,
+        mimeType: img.mimeType,
+        suggestedTitle: `${baseTitle} — Edition ${String(img.index).padStart(2, '0')}`,
+      });
+    }
+
+    return sendSuccess(
+      res,
+      {
+        totalExtracted: uploadedItems.length,
+        fallbackRecommended: uploadedItems.length === 0,
+        extracted: uploadedItems,
+      },
+      uploadedItems.length > 0
+        ? `Extracted ${uploadedItems.length} artwork image(s) from PDF`
+        : 'No standalone raster image objects found inside PDF; use page snapshot extraction'
+    );
+  })
+);
+
+router.post(
+  '/products/bulk-discard',
+  requirePermission('products:write'),
+  asyncHandler(async (req, res) => {
+    const publicIds = Array.isArray(req.body?.publicIds)
+      ? req.body.publicIds.filter((v: unknown): v is string => typeof v === 'string').slice(0, 60)
+      : [];
+    await cleanupUnusedUploadedMedia(publicIds);
+    return sendSuccess(res, { cleaned: publicIds.length });
+  })
+);
+
+router.post(
+  '/products/bulk-import',
+  requirePermission('products:write'),
+  validateRequest({ body: bulkImportProductsSchema }),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const {
+      mode,
+      productLine: defaultLine,
+      defaultCategoryId,
+      defaultStatus,
+      defaultBasePrice,
+      defaultStock,
+      targetProductId,
+      singleProductTitle,
+      singleProductSku,
+      singleProductShortDescription,
+      singleProductDescription,
+      unusedPublicIds,
+      items,
+    } = req.body;
+
+    const allCategories = await Category.find({ isActive: true }).sort({ displayOrder: 1 }).lean();
+    const rollerBlindCategory = allCategories.find((c) => c.slug === 'roller-blinds');
+    const canvasFallbackCategory =
+      allCategories.find((c) => c.slug === 'canvas-art') ||
+      allCategories.find((c) => !/roller-blinds|frame|digital|template/i.test(c.slug)) ||
+      allCategories[0];
+
+    const resolveCategoryForLine = (line: 'canvas' | 'roller_blind', itemCatId?: string) => {
+      if (itemCatId && allCategories.some((c) => String(c._id) === itemCatId)) {
+        return itemCatId;
+      }
+      if (line === 'roller_blind' && rollerBlindCategory) {
+        return String(rollerBlindCategory._id);
+      }
+      if (defaultCategoryId && allCategories.some((c) => String(c._id) === defaultCategoryId)) {
+        return defaultCategoryId;
+      }
+      if (canvasFallbackCategory) {
+        return String(canvasFallbackCategory._id);
+      }
+      throw new AppError(
+        'Create at least one active product category before bulk importing',
+        400,
+        'CATEGORY_REQUIRED'
+      );
+    };
+
+    const buildLineDefaults = (
+      line: 'canvas' | 'roller_blind',
+      title: string,
+      sku: string,
+      orientation: 'portrait' | 'landscape' | 'square' | 'panoramic',
+      basePrice: number,
+      discountPrice: number | null | undefined,
+      stock: number,
+      imageUrl: string,
+      customShort?: string,
+      customDesc?: string
+    ) => {
+      if (line === 'roller_blind') {
+        const secondaryPrice = basePrice + 1200;
+        const secondaryDiscount =
+          discountPrice != null && discountPrice < basePrice ? discountPrice + 1200 : undefined;
+        return {
+          tags: ['roller-blinds', 'window-blinds', 'canvas', 'new'],
+          materials: ['Blackout Coated Canvas Fabric', 'Anodized Aluminum Rail'],
+          colors: ['Warm Ivory', 'Deep Forest'],
+          availableSizes: ['36x60 in', '48x72 in'],
+          deliveryEstimateDays: '5-7 business days',
+          shortDescription:
+            customShort ||
+            `${title} printed on 100% blackout coated canvas roller blind cloth with weighted hem rail and beaded clutch chain.`,
+          description:
+            customDesc ||
+            `Crafted to fit modern windows and sunlit rooms, ${title} pairs gallery-grade UV pigment printing with heavyweight blackout coated canvas blind fabric, anodized aluminum bottom bar, and smooth side-chain clutch hardware.`,
+          variants: [
+            {
+              sku: `${sku}-3660`,
+              label: '36×60 in · Blackout Chain Roller',
+              size: '36x60 in',
+              color: 'Warm Ivory',
+              material: 'Blackout Coated Canvas Fabric',
+              orientation,
+              price: basePrice,
+              ...(discountPrice != null ? { discountPrice } : {}),
+              weightGrams: 1850,
+              dimensionsCm: { length: 152, width: 92, height: 7 },
+              image: imageUrl,
+              totalStock: stock,
+              availableStock: stock,
+              lowStockThreshold: 3,
+              isActive: true,
+            },
+            {
+              sku: `${sku}-4872`,
+              label: '48×72 in · Blackout Chain Roller',
+              size: '48x72 in',
+              color: 'Deep Forest',
+              material: 'Blackout Coated Canvas Fabric',
+              orientation,
+              price: secondaryPrice,
+              ...(secondaryDiscount != null ? { discountPrice: secondaryDiscount } : {}),
+              weightGrams: 2450,
+              dimensionsCm: { length: 183, width: 122, height: 7 },
+              image: imageUrl,
+              totalStock: stock,
+              availableStock: stock,
+              lowStockThreshold: 3,
+              isActive: true,
+            },
+          ],
+        };
+      }
+
+      const largePrice = basePrice + 1500;
+      const largeDiscount =
+        discountPrice != null && discountPrice < basePrice ? discountPrice + 1500 : undefined;
+      return {
+        tags: ['canvas', 'wall-art', 'new'],
+        materials: ['Belgian Linen Canvas', 'Gallery-wrapped canvas'],
+        colors: ['Warm Ivory', 'Terracotta'],
+        availableSizes: ['18x24 in', '24x36 in'],
+        deliveryEstimateDays: '4-6 business days',
+        shortDescription:
+          customShort ||
+          `${title} rendered on archival Belgian linen gallery-wrapped canvas, stretched over kiln-dried pinewood and ready to hang.`,
+        description:
+          customDesc ||
+          `${title} brings quiet architectural warmth to your walls. Printed with archival UV-resistant mineral pigments on textured Belgian linen canvas and hand-stretched cleanly around a museum gallery wrap frame.`,
+        variants: [
+          {
+            sku: `${sku}-1824`,
+            label: '18×24 in · Gallery Wrap',
+            size: '18x24 in',
+            color: 'Warm Ivory',
+            material: 'Belgian Linen Canvas',
+            orientation,
+            price: basePrice,
+            ...(discountPrice != null ? { discountPrice } : {}),
+            weightGrams: 1450,
+            dimensionsCm: { length: 61, width: 46, height: 4 },
+            image: imageUrl,
+            totalStock: stock,
+            availableStock: stock,
+            lowStockThreshold: 3,
+            isActive: true,
+          },
+          {
+            sku: `${sku}-2436`,
+            label: '24×36 in · Gallery Wrap',
+            size: '24x36 in',
+            color: 'Terracotta',
+            material: 'Gallery-wrapped canvas',
+            orientation,
+            price: largePrice,
+            ...(largeDiscount != null ? { discountPrice: largeDiscount } : {}),
+            weightGrams: 2200,
+            dimensionsCm: { length: 91, width: 61, height: 4 },
+            image: imageUrl,
+            totalStock: stock,
+            availableStock: stock,
+            lowStockThreshold: 3,
+            isActive: true,
+          },
+        ],
+      };
+    };
+
+    const ensureUniqueSlugAndSku = async (baseTitle: string, requestedSku?: string, prefix = 'SA-CAN') => {
+      const baseSlug = slugify(baseTitle) || `artwork-${Date.now().toString().slice(-6)}`;
+      let candidateSlug = baseSlug;
+      if (await Product.exists({ slug: candidateSlug })) {
+        candidateSlug = `${baseSlug}-${crypto.randomBytes(2).toString('hex')}`;
+      }
+
+      const rawSku =
+        requestedSku?.trim() ||
+        `${prefix}-${Date.now().toString().slice(-4)}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+      let candidateSku = rawSku;
+      if (await Product.exists({ sku: candidateSku })) {
+        candidateSku = `${rawSku}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+      }
+      return { slug: candidateSlug, sku: candidateSku };
+    };
+
+    if (mode === 'single_product_gallery') {
+      const primaryItem = items[0];
+      const imagesToAttach = items.map((item: (typeof items)[number], idx: number) => ({
+        url: item.imageUrl,
+        alt: item.alt || singleProductTitle || primaryItem.title,
+        publicId: item.publicId,
+        isPrimary: idx === 0,
+      }));
+
+      if (targetProductId) {
+        const target = await Product.findById(targetProductId);
+        if (!target) throw new AppError('Target product not found', 404, 'PRODUCT_NOT_FOUND');
+
+        const existingUrls = new Set(target.images.map((i) => i.url));
+        for (const img of imagesToAttach) {
+          if (!existingUrls.has(img.url)) {
+            target.images.push({
+              url: img.url,
+              alt: img.alt,
+              publicId: img.publicId,
+              isPrimary: target.images.length === 0,
+            });
+          }
+        }
+        await target.save();
+        await cleanupUnusedUploadedMedia(unusedPublicIds);
+
+        await recordAuditLog({
+          actor: req.user!._id,
+          actorRole: req.user!.role,
+          action: 'PRODUCT_BULK_GALLERY_UPDATED',
+          resourceType: 'Product',
+          resourceId: String(target._id),
+          afterSnapshot: { addedImages: imagesToAttach.length },
+          ipAddress: req.ip,
+        });
+
+        return sendSuccess(
+          res,
+          {
+            mode,
+            createdCount: 0,
+            updatedCount: 1,
+            products: [target],
+          },
+          `Added ${imagesToAttach.length} image(s) to "${target.title}"`,
+          200
+        );
+      }
+
+      const title = singleProductTitle?.trim() || primaryItem.title;
+      const line = defaultLine;
+      const prefix = line === 'roller_blind' ? 'SA-RBL' : 'SA-CAN';
+      const { slug, sku } = await ensureUniqueSlugAndSku(title, singleProductSku, prefix);
+      const basePrice = primaryItem.basePrice ?? defaultBasePrice ?? (line === 'roller_blind' ? 3490 : 4990);
+      const stock = primaryItem.stock ?? defaultStock;
+      const orientation = primaryItem.orientation || 'portrait';
+      const defaults = buildLineDefaults(
+        line,
+        title,
+        sku,
+        orientation,
+        basePrice,
+        primaryItem.discountPrice,
+        stock,
+        imagesToAttach[0].url,
+        singleProductShortDescription,
+        singleProductDescription
+      );
+
+      const created = await Product.create({
+        title,
+        slug,
+        shortDescription: defaults.shortDescription,
+        description: defaults.description,
+        productType: 'physical',
+        category: resolveCategoryForLine(line, primaryItem.categoryId),
+        tags: defaults.tags,
+        images: imagesToAttach,
+        basePrice,
+        ...(primaryItem.discountPrice != null ? { discountPrice: primaryItem.discountPrice } : {}),
+        sku,
+        variants: defaults.variants,
+        availableSizes: defaults.availableSizes,
+        materials: defaults.materials,
+        colors: defaults.colors,
+        orientation,
+        deliveryEstimateDays: defaults.deliveryEstimateDays,
+        isFeatured: Boolean(primaryItem.isFeatured),
+        isBestseller: Boolean(primaryItem.isBestseller),
+        isNewArrival: primaryItem.isNewArrival ?? true,
+        isLimitedEdition: Boolean(primaryItem.isLimitedEdition),
+        status: primaryItem.status || defaultStatus,
+      });
+
+      await cleanupUnusedUploadedMedia(unusedPublicIds);
+
+      await recordAuditLog({
+        actor: req.user!._id,
+        actorRole: req.user!.role,
+        action: 'PRODUCT_BULK_IMPORTED',
+        resourceType: 'Product',
+        resourceId: String(created._id),
+        afterSnapshot: { mode, count: 1, imageCount: imagesToAttach.length },
+        ipAddress: req.ip,
+      });
+
+      return sendSuccess(
+        res,
+        {
+          mode,
+          createdCount: 1,
+          updatedCount: 0,
+          products: [created],
+        },
+        `Created "${created.title}" with ${imagesToAttach.length} imported image(s)`,
+        201
+      );
+    }
+
+    const createdProducts = [];
+    for (let idx = 0; idx < items.length; idx += 1) {
+      const item = items[idx];
+      const line = item.productLine || defaultLine;
+      const prefix = line === 'roller_blind' ? 'SA-RBL' : 'SA-CAN';
+      const { slug, sku } = await ensureUniqueSlugAndSku(
+        item.title,
+        item.sku || `${prefix}-${Date.now().toString().slice(-4)}-${String(idx + 1).padStart(2, '0')}`,
+        prefix
+      );
+      const basePrice = item.basePrice ?? defaultBasePrice ?? (line === 'roller_blind' ? 3490 : 4990);
+      const stock = item.stock ?? defaultStock;
+      const orientation = item.orientation || 'portrait';
+      const defaults = buildLineDefaults(
+        line,
+        item.title,
+        sku,
+        orientation,
+        basePrice,
+        item.discountPrice,
+        stock,
+        item.imageUrl,
+        item.shortDescription,
+        item.description
+      );
+
+      const created = await Product.create({
+        title: item.title,
+        slug,
+        shortDescription: defaults.shortDescription,
+        description: defaults.description,
+        productType: 'physical',
+        category: resolveCategoryForLine(line, item.categoryId),
+        tags: defaults.tags,
+        images: [
+          {
+            url: item.imageUrl,
+            alt: item.alt || item.title,
+            publicId: item.publicId,
+            isPrimary: true,
+          },
+        ],
+        basePrice,
+        ...(item.discountPrice != null ? { discountPrice: item.discountPrice } : {}),
+        sku,
+        variants: defaults.variants,
+        availableSizes: defaults.availableSizes,
+        materials: defaults.materials,
+        colors: defaults.colors,
+        orientation,
+        deliveryEstimateDays: defaults.deliveryEstimateDays,
+        isFeatured: Boolean(item.isFeatured),
+        isBestseller: Boolean(item.isBestseller),
+        isNewArrival: item.isNewArrival ?? true,
+        isLimitedEdition: Boolean(item.isLimitedEdition),
+        status: item.status || defaultStatus,
+      });
+
+      createdProducts.push(created);
+    }
+
+    await cleanupUnusedUploadedMedia(unusedPublicIds);
+
+    await recordAuditLog({
+      actor: req.user!._id,
+      actorRole: req.user!.role,
+      action: 'PRODUCT_BULK_IMPORTED',
+      resourceType: 'Product',
+      resourceId: createdProducts[0]?._id ? String(createdProducts[0]._id) : undefined,
+      afterSnapshot: {
+        mode,
+        productLine: defaultLine,
+        createdCount: createdProducts.length,
+        skus: createdProducts.map((p) => p.sku),
+      },
+      ipAddress: req.ip,
+    });
+
+    return sendSuccess(
+      res,
+      {
+        mode,
+        createdCount: createdProducts.length,
+        updatedCount: 0,
+        products: createdProducts,
+      },
+      `Successfully imported ${createdProducts.length} product(s)`,
+      201
+    );
   })
 );
 
