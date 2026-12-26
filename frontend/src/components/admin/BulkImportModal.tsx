@@ -10,8 +10,8 @@ import {
   ImagePlus,
   Layers,
   Loader2,
+  Palette,
   SlidersHorizontal,
-  Sparkles,
   Square,
   Trash2,
   Upload,
@@ -598,7 +598,7 @@ export function BulkImportModal({
                     : 'border-border bg-white text-brown hover:bg-ivory'
                 )}
               >
-                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <Palette className="h-4 w-4 shrink-0" />
                 <span>Canvas Artworks</span>
               </button>
               <button
