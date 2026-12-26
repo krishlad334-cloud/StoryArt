@@ -35,11 +35,19 @@ function LoginForm() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
-    // Warm up backend TLS, server instance & DB pool while the user enters credentials
+    // Warm up backend TLS, server instance & DB pool and prefetch post-login bundles
     void fetch(`${getApiBaseUrl()}/health`, { method: 'GET', keepalive: true }).catch(
       () => undefined
     );
-  }, []);
+    router.prefetch('/account/profile');
+    router.prefetch('/shop');
+    router.prefetch('/register');
+    if (isAdminIntent) {
+      router.prefetch(redirect && redirect !== '/admin/login' ? redirect : '/admin/dashboard');
+    } else if (redirect && redirect.startsWith('/')) {
+      router.prefetch(redirect);
+    }
+  }, [isAdminIntent, redirect, router]);
 
   useEffect(() => {
     if (!verifyToken) return;
@@ -70,6 +78,7 @@ function LoginForm() {
     e.preventDefault();
     setLoading(true);
     setError('');
+    let navigating = false;
     try {
       const normalizedId = loginId.trim();
       const res = await apiFetch<{ user: User; accessToken?: string; refreshToken?: string }>(
@@ -86,7 +95,9 @@ function LoginForm() {
 
       if (isAdminIntent && res.data.user.role === 'customer') {
         setUser(res.data.user);
-        void Promise.allSettled([fetchCart(), fetchWishlist()]);
+        window.setTimeout(() => {
+          void Promise.allSettled([fetchCart(), fetchWishlist()]);
+        }, 100);
         setError(
           'Signed in with a Collector account. Administrator credentials are required for the Admin Portal.'
         );
@@ -94,9 +105,9 @@ function LoginForm() {
       }
 
       submittedNavRef.current = true;
+      navigating = true;
       pushToast({ title: `Welcome back, ${res.data.user.name}`, variant: 'success' });
       setUser(res.data.user);
-      void Promise.allSettled([fetchCart(), fetchWishlist()]);
 
       if (res.data.user.role !== 'customer') {
         router.replace(
@@ -107,10 +118,16 @@ function LoginForm() {
       } else {
         router.replace(redirect && !isAdminIntent ? redirect : '/account/profile');
       }
+
+      window.setTimeout(() => {
+        void Promise.allSettled([fetchCart(), fetchWishlist()]);
+      }, 120);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in');
     } finally {
-      setLoading(false);
+      if (!navigating) {
+        setLoading(false);
+      }
     }
   };
 

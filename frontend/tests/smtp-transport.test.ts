@@ -29,7 +29,7 @@ describe('Vercel /api/smtp-transport route', () => {
     delete process.env.SMTP_USER;
     delete process.env.SMTP_PASS;
 
-    const getRes = await GET();
+    const getRes = await GET(new Request('https://storyart-beta.vercel.app/api/smtp-transport'));
     expect(getRes.status).toBe(200);
     const getBody = (await getRes.json()) as { data: { smtpConfigured: boolean } };
     expect(getBody.data.smtpConfigured).toBe(false);

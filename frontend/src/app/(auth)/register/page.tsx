@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Loader2,
   LockKeyhole,
   Mail,
   RefreshCw,
@@ -18,7 +19,7 @@ import {
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Input } from '@/components/ui/primitives';
-import { apiFetch, setStoredAuthTokens } from '@/lib/api';
+import { apiFetch, getApiBaseUrl, setStoredAuthTokens } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { User } from '@/types';
@@ -83,6 +84,18 @@ function RegisterFlow() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
+    void fetch(`${getApiBaseUrl()}/health`, { method: 'GET', keepalive: true }).catch(
+      () => undefined
+    );
+    void fetch('/api/smtp-transport?warm=1', { method: 'GET', keepalive: true }).catch(
+      () => undefined
+    );
+    router.prefetch('/account/profile');
+    router.prefetch('/shop');
+    router.prefetch('/login');
+    if (redirect && redirect.startsWith('/')) {
+      router.prefetch(redirect);
+    }
     apiFetch<ChannelStatus>('/auth/register/channels')
       .then((res) => {
         if (res.data) {
@@ -90,7 +103,7 @@ function RegisterFlow() {
         }
       })
       .catch(() => undefined);
-  }, []);
+  }, [redirect, router]);
 
   useEffect(() => {
     if (step !== 'verify') return;
@@ -327,6 +340,7 @@ function RegisterFlow() {
 
     setLoading(true);
     setError('');
+    let navigating = false;
     try {
       const res = await apiFetch<{ user: User; accessToken?: string; refreshToken?: string }>(
         '/auth/register/complete',
@@ -344,18 +358,23 @@ function RegisterFlow() {
       if (res.data.accessToken || res.data.refreshToken) {
         setStoredAuthTokens(res.data.accessToken, res.data.refreshToken, res.data.user.role);
       }
+      navigating = true;
       setUser(res.data.user);
-      void fetchCart();
       pushToast({
         title: 'Collector account verified & created!',
         description: 'You can now sign in with your email address or mobile number.',
         variant: 'success',
       });
       router.replace(redirect.startsWith('/') ? redirect : '/account/profile');
+      window.setTimeout(() => {
+        void fetchCart();
+      }, 120);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration could not be completed');
     } finally {
-      setLoading(false);
+      if (!navigating) {
+        setLoading(false);
+      }
     }
   };
 
@@ -472,8 +491,9 @@ function RegisterFlow() {
             )}
 
             <Button type="submit" disabled={loading} size="lg" className="w-full">
+              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {loading ? 'Checking Details...' : 'Continue to Verification'}
-              <ArrowRight className="h-4 w-4" />
+              {!loading && <ArrowRight className="h-4 w-4" />}
             </Button>
           </form>
         )}
@@ -575,8 +595,9 @@ function RegisterFlow() {
                 onClick={() => void handleSendOtp(channel, 'send')}
                 className="flex-1 whitespace-nowrap px-3 sm:px-6"
               >
+                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {loading ? 'Sending OTP...' : 'Send OTP'}
-                <ArrowRight className="h-4 w-4" />
+                {!loading && <ArrowRight className="h-4 w-4" />}
               </Button>
             </div>
           </div>
@@ -625,7 +646,7 @@ function RegisterFlow() {
             )}
 
             <Button type="submit" disabled={loading} size="lg" className="w-full">
-              <ShieldCheck className="h-4 w-4" />
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
               {loading ? 'Verifying OTP...' : 'Verify OTP & Continue'}
             </Button>
 
@@ -736,7 +757,7 @@ function RegisterFlow() {
             )}
 
             <Button type="submit" disabled={loading} size="lg" className="w-full">
-              <LockKeyhole className="h-4 w-4" />
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
               {loading ? 'Creating Account...' : 'Complete Registration'}
             </Button>
           </form>

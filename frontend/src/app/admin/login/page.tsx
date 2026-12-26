@@ -33,7 +33,14 @@ function AdminLoginForm() {
     void fetch(`${getApiBaseUrl()}/health`, { method: 'GET', keepalive: true }).catch(
       () => undefined
     );
-  }, []);
+    const target =
+      redirect.startsWith('/admin') && redirect !== '/admin/login'
+        ? redirect
+        : '/admin/dashboard';
+    router.prefetch(target);
+    router.prefetch('/admin/orders');
+    router.prefetch('/forgot-password?from=admin');
+  }, [redirect, router]);
 
   useEffect(() => {
     if (submittedNavRef.current) return;
@@ -49,6 +56,7 @@ function AdminLoginForm() {
     e.preventDefault();
     setLoading(true);
     setError('');
+    let navigating = false;
     try {
       const normalizedId = loginId.trim();
       const res = await apiFetch<{ user: User; accessToken?: string; refreshToken?: string }>(
@@ -74,6 +82,7 @@ function AdminLoginForm() {
         setStoredAuthTokens(res.data.accessToken, res.data.refreshToken, res.data.user.role);
       }
       submittedNavRef.current = true;
+      navigating = true;
       pushToast({ title: `Welcome to Admin Studio, ${res.data.user.name}`, variant: 'success' });
       setUser(res.data.user);
 
@@ -85,7 +94,9 @@ function AdminLoginForm() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in to Admin Portal');
     } finally {
-      setLoading(false);
+      if (!navigating) {
+        setLoading(false);
+      }
     }
   };
 

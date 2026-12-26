@@ -113,40 +113,44 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     return undefined;
   }, [router]);
 
-  // Lazy-load Socket.IO client only when authenticated so unauthenticated visitors skip Socket.IO overhead
+  // Lazy-load Socket.IO client slightly after auth transitions so navigation renders instantaneously
   useEffect(() => {
     if (!user) return;
     let active = true;
     let disconnectSocket: (() => void) | undefined;
 
-    void useStoryArtStore.getState().fetchNotifications();
-
-    void import('socket.io-client').then(({ io }) => {
+    const timerId = window.setTimeout(() => {
       if (!active) return;
-      const token = getStoredAccessToken();
-      const socket = io(getSocketBaseUrl(), {
-        withCredentials: true,
-        auth: token ? { token } : undefined,
-        transports: ['websocket', 'polling'],
+      void useStoryArtStore.getState().fetchNotifications();
+
+      void import('socket.io-client').then(({ io }) => {
+        if (!active) return;
+        const token = getStoredAccessToken();
+        const socket = io(getSocketBaseUrl(), {
+          withCredentials: true,
+          auth: token ? { token } : undefined,
+          transports: ['websocket', 'polling'],
+        });
+
+        socket.on(
+          'notification:new',
+          (notif: Parameters<ReturnType<typeof useStoryArtStore.getState>['prependNotification']>[0]) => {
+            useStoryArtStore.getState().prependNotification(notif);
+            pushToast({
+              title: notif.title || 'New Gallery Notification',
+              description: notif.message,
+              variant: 'default',
+            });
+          }
+        );
+
+        disconnectSocket = () => socket.disconnect();
       });
-
-      socket.on(
-        'notification:new',
-        (notif: Parameters<ReturnType<typeof useStoryArtStore.getState>['prependNotification']>[0]) => {
-          useStoryArtStore.getState().prependNotification(notif);
-          pushToast({
-            title: notif.title || 'New Gallery Notification',
-            description: notif.message,
-            variant: 'default',
-          });
-        }
-      );
-
-      disconnectSocket = () => socket.disconnect();
-    });
+    }, 250);
 
     return () => {
       active = false;
+      window.clearTimeout(timerId);
       disconnectSocket?.();
     };
   }, [user, pushToast]);

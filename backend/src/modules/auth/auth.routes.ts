@@ -176,7 +176,9 @@ const ensureIdentityAvailable = async (email: string, mobile: string, normalized
       ...(normalizedMobile ? [{ normalizedMobile }] : []),
       { mobile },
     ],
-  }).select('email mobile normalizedMobile');
+  })
+    .select('email mobile normalizedMobile')
+    .lean();
 
   if (!existing) return;
 
@@ -243,13 +245,15 @@ const completeVerifiedRegistration = async (
     throw new AppError('Invalid verification session', 400, 'INVALID_VERIFICATION_ID');
   }
 
-  await RegistrationOtp.deleteMany({ expiresAt: { $lte: new Date() } });
-
-  const record = await RegistrationOtp.findOne({
-    _id: params.verificationId,
-    verifiedAt: { $ne: null },
-    completionExpiresAt: { $gt: new Date() },
-  });
+  // Run OTP session lookup and password hashing concurrently to cut registration latency
+  const [record, passwordHash] = await Promise.all([
+    RegistrationOtp.findOne({
+      _id: params.verificationId,
+      verifiedAt: { $ne: null },
+      completionExpiresAt: { $gt: new Date() },
+    }).lean(),
+    hashPassword(params.password),
+  ]);
 
   if (!record || !timingSafeHashMatch(params.completionToken, record.completionTokenHash)) {
     throw new AppError(
@@ -260,8 +264,6 @@ const completeVerifiedRegistration = async (
   }
 
   await ensureIdentityAvailable(record.email, record.mobile, record.normalizedMobile);
-
-  const passwordHash = await hashPassword(params.password);
 
   // Atomically consume the verified token before creating the user so replays fail
   const consumed = await RegistrationOtp.findOneAndDelete({
@@ -276,7 +278,18 @@ const completeVerifiedRegistration = async (
     );
   }
 
+  const userId = new mongoose.Types.ObjectId();
+  const familyId = crypto.randomUUID();
+  const accessToken = signAccessToken({ userId: String(userId), role: 'customer' });
+  const refreshToken = signRefreshToken({
+    userId: String(userId),
+    role: 'customer',
+    sessionId: familyId,
+  });
+  const now = new Date();
+
   const user = await User.create({
+    _id: userId,
     name: record.name,
     email: record.email,
     mobile: record.mobile,
@@ -286,11 +299,20 @@ const completeVerifiedRegistration = async (
     emailVerified: record.channel === 'email',
     mobileVerified: record.channel === 'mobile',
     accountStatus: 'active',
+    lastLoginAt: now,
+    refreshTokens: [
+      {
+        tokenHash: hashToken(refreshToken),
+        familyId,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        createdAt: now,
+      },
+    ],
   });
 
-  const { accessToken, refreshToken } = await issueUserSession(user, req, res);
+  setAuthCookies(res, accessToken, refreshToken, req);
 
-  await dispatchNotification({
+  const welcomeNotificationTask = dispatchNotification({
     userId: user._id,
     type: 'auth',
     title: 'Welcome to STORY ART',
@@ -302,7 +324,11 @@ const completeVerifiedRegistration = async (
     emailBodyHtml: `<p>Welcome, ${escapeHtml(user.name)}.</p><p>Your Story Art collector account is verified and ready. You can sign in anytime using your email address or mobile number.</p>`,
     ctaLabel: 'Explore Collections',
     ctaUrl: `${env.frontendUrl}/shop`,
-  });
+  }).catch(() => undefined);
+
+  if (env.isTest) {
+    await welcomeNotificationTask;
+  }
 
   return sendSuccess(
     res,
@@ -367,15 +393,18 @@ router.post(
       throw new AppError('Enter a valid mobile number', 400, 'INVALID_MOBILE');
     }
 
-    await ensureIdentityAvailable(email, mobile, normalizedMobile);
-
-    await RegistrationOtp.deleteMany({ expiresAt: { $lte: new Date() } });
-
-    const existingPending = await RegistrationOtp.findOne({
-      email,
-      normalizedMobile,
-      verifiedAt: { $exists: false },
-    }).sort({ createdAt: -1 });
+    // Check identity uniqueness and active pending OTP in a single parallel DB roundtrip
+    const [, existingPending] = await Promise.all([
+      ensureIdentityAvailable(email, mobile, normalizedMobile),
+      RegistrationOtp.findOne({
+        email,
+        normalizedMobile,
+        verifiedAt: { $exists: false },
+        expiresAt: { $gt: new Date() },
+      })
+        .sort({ createdAt: -1 })
+        .lean(),
+    ]);
 
     // Never auto-send a duplicate OTP on accidental retries/back-and-forth while an OTP is still active;
     // only generate & dispatch a fresh code when switching channels or clicking Resend OTP (action === 'resend').
@@ -506,27 +535,32 @@ router.post(
 
     const deliveryStatus =
       deliveryResult.status === 'sent' ? 'sent' : 'pending_provider';
+    const sentAt = new Date();
+    const newOtpId = new mongoose.Types.ObjectId();
 
-    await RegistrationOtp.deleteMany({
-      $or: [{ email }, { normalizedMobile }],
-      verifiedAt: { $exists: false },
-    });
-
-    const record = await RegistrationOtp.create({
-      name,
-      email,
-      mobile,
-      normalizedMobile,
-      channel,
-      otpHash,
-      otpSalt,
-      previousOtpDigests: updatedDigests,
-      attempts: 0,
-      resendCount: (existingPending?.resendCount ?? -1) + 1,
-      lastSentAt: new Date(),
-      expiresAt,
-      deliveryStatus,
-    });
+    const [, record] = await Promise.all([
+      RegistrationOtp.deleteMany({
+        _id: { $ne: newOtpId },
+        $or: [{ email }, { normalizedMobile }],
+        verifiedAt: { $exists: false },
+      }),
+      RegistrationOtp.create({
+        _id: newOtpId,
+        name,
+        email,
+        mobile,
+        normalizedMobile,
+        channel,
+        otpHash,
+        otpSalt,
+        previousOtpDigests: updatedDigests,
+        attempts: 0,
+        resendCount: (existingPending?.resendCount ?? -1) + 1,
+        lastSentAt: sentAt,
+        expiresAt,
+        deliveryStatus,
+      }),
+    ]);
 
     const maskedTarget =
       channel === 'email' ? maskEmailAddress(email) : maskMobileNumber(normalizedMobile);
@@ -566,7 +600,6 @@ router.post(
     });
 
     if (!record) {
-      await RegistrationOtp.deleteMany({ expiresAt: { $lte: new Date() } });
       throw new AppError(
         'Verification session not found or expired. Please request a new OTP.',
         400,
@@ -703,15 +736,14 @@ router.post(
         .lean()) as unknown as IUser | null;
     } else if (isPhoneIdentifier(rawIdentifier)) {
       const normalized = normalizeMobileNumber(rawIdentifier);
-      user =
-        (normalized
-          ? ((await User.findOne({ normalizedMobile: normalized })
-              .select(LOGIN_USER_FIELDS)
-              .lean()) as unknown as IUser | null)
-          : null) ||
-        ((await User.findOne({ mobile: rawIdentifier })
-          .select(LOGIN_USER_FIELDS)
-          .lean()) as unknown as IUser | null);
+      user = (await User.findOne({
+        $or: [
+          ...(normalized ? [{ normalizedMobile: normalized }] : []),
+          { mobile: rawIdentifier },
+        ],
+      })
+        .select(LOGIN_USER_FIELDS)
+        .lean()) as unknown as IUser | null;
     } else {
       user = (await User.findOne({ username: lowered })
         .select(LOGIN_USER_FIELDS)
@@ -946,7 +978,6 @@ router.post(
       user.resetPasswordOtpHash = computeRecoveryOtpHash(user.email, recoveryOtp);
       user.resetPasswordOtpExpires = new Date(Date.now() + 15 * 60 * 1000);
       user.resetPasswordOtpAttempts = 0;
-      await user.save();
 
       const suppressLiveRecoveryDispatch =
         env.isTest ||
@@ -955,6 +986,7 @@ router.post(
           /@storyart\.gallery$/i.test(user.email));
 
       if (suppressLiveRecoveryDispatch) {
+        await user.save();
         devOtpPreview = recoveryOtp;
         devResetTokenPreview = rawToken;
       } else {
@@ -978,12 +1010,15 @@ router.post(
           { label: 'Reset Password', url: resetUrl }
         );
 
-        const deliveryResult = await sendEmail({
-          to: user.email,
-          subject: `${recoveryOtp} is your STORY ART password reset code`,
-          html: recoveryHtml,
-          text: `Your STORY ART password reset code is ${recoveryOtp} (valid 15 minutes), or open: ${resetUrl}`,
-        });
+        const [, deliveryResult] = await Promise.all([
+          user.save(),
+          sendEmail({
+            to: user.email,
+            subject: `${recoveryOtp} is your STORY ART password reset code`,
+            html: recoveryHtml,
+            text: `Your STORY ART password reset code is ${recoveryOtp} (valid 15 minutes), or open: ${resetUrl}`,
+          }),
+        ]);
 
         if (deliveryResult.status === 'failed') {
           throw new AppError(
@@ -994,12 +1029,15 @@ router.post(
         }
       }
 
-      await dispatchNotification({
+      const notifTask = dispatchNotification({
         userId: user._id,
         type: 'auth',
         title: 'Password Reset Requested',
         message: 'A password recovery code and reset link were sent to your registered email.',
       }).catch(() => undefined);
+      if (env.isTest) {
+        await notifTask;
+      }
     }
 
     return sendSuccess(

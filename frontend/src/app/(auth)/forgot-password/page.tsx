@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -17,7 +17,7 @@ import {
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Input } from '@/components/ui/primitives';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getApiBaseUrl } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 
 function ForgotPasswordFlow() {
@@ -36,7 +36,18 @@ function ForgotPasswordFlow() {
   const [sendingOtp, setSendingOtp] = useState(false);
   const [submittingReset, setSubmittingReset] = useState(false);
   const [error, setError] = useState('');
+  const otpInputRef = useRef<HTMLInputElement | null>(null);
   const pushToast = useStoryArtStore((s) => s.pushToast);
+
+  useEffect(() => {
+    void fetch(`${getApiBaseUrl()}/health`, { method: 'GET', keepalive: true }).catch(
+      () => undefined
+    );
+    void fetch('/api/smtp-transport?warm=1', { method: 'GET', keepalive: true }).catch(
+      () => undefined
+    );
+    router.prefetch(signInHref);
+  }, [router, signInHref]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -66,6 +77,9 @@ function ForgotPasswordFlow() {
         title: 'Recovery OTP sent',
         description: `Check ${cleanEmail} for your 6-digit verification code or reset link.`,
         variant: 'success',
+      });
+      window.requestAnimationFrame(() => {
+        otpInputRef.current?.focus();
       });
     } catch (err) {
       setError(
@@ -103,6 +117,7 @@ function ForgotPasswordFlow() {
     }
 
     setSubmittingReset(true);
+    let navigating = false;
     try {
       await apiFetch('/auth/reset-password', {
         method: 'POST',
@@ -113,6 +128,7 @@ function ForgotPasswordFlow() {
           confirmPassword,
         }),
       });
+      navigating = true;
       pushToast({
         title: 'Password updated successfully',
         description: 'You can now sign in with your new password.',
@@ -122,7 +138,9 @@ function ForgotPasswordFlow() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to verify OTP and update password.');
     } finally {
-      setSubmittingReset(false);
+      if (!navigating) {
+        setSubmittingReset(false);
+      }
     }
   };
 
@@ -207,6 +225,7 @@ function ForgotPasswordFlow() {
               Email OTP Code *
             </label>
             <Input
+              ref={otpInputRef}
               id="recovery-otp"
               type="text"
               inputMode="numeric"

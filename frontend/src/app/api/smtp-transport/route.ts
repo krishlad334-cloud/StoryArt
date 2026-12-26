@@ -98,12 +98,23 @@ const payloadSchema = z.object({
     .optional(),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
   const cfg = getSmtpConfig();
+  const configured = Boolean(cfg.host && cfg.user && cfg.pass);
+  if (configured && req.url?.includes('warm=1')) {
+    try {
+      const transporter = getTransporter(cfg) as Transporter & { verify?: () => Promise<unknown> };
+      if (typeof transporter.verify === 'function') {
+        void transporter.verify().catch(() => undefined);
+      }
+    } catch {
+      // Ignore background warmup failures
+    }
+  }
   return NextResponse.json({
     success: true,
     data: {
-      smtpConfigured: Boolean(cfg.host && cfg.user && cfg.pass),
+      smtpConfigured: configured,
       host: cfg.host || null,
       port: cfg.port,
     },
