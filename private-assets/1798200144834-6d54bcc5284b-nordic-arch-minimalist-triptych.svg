@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="3200" viewBox="0 0 2400 3200">
+  <rect width="2400" height="3200" fill="#F8F4EC"/>
+  <rect x="180" y="180" width="2040" height="2840" fill="none" stroke="#675548" stroke-width="6"/>
+  <rect x="260" y="260" width="1880" height="2360" fill="#FFFFFF" stroke="#E8D8C5" stroke-width="4"/>
+  <circle cx="1200" cy="1280" r="520" fill="#D8A878" opacity="0.85"/>
+  <path d="M520 2250 Q1200 1650 1880 2250 Z" fill="#675548" opacity="0.9"/>
+  <text x="1200" y="2820" text-anchor="middle" font-family="Georgia, serif" font-size="68" fill="#675548" letter-spacing="10">STORY ART ARCHIVAL PRINT</text>
+  <text x="1200" y="2910" text-anchor="middle" font-family="Arial, sans-serif" font-size="36" fill="#8C7B6E">Nordic Arch Minimalist Triptych (300 DPI)</text>
+</svg>
