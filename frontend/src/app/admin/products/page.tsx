@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Archive,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Edit2,
   Eye,
@@ -104,11 +106,16 @@ interface EditableImage {
   isPrimary: boolean;
 }
 
+const PRODUCTS_PER_PAGE = 25;
+
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft' | 'archived'>('all');
+  const [page, setPage] = useState(1);
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
@@ -145,10 +152,28 @@ export default function AdminProductsPage() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const loadData = useCallback(() => {
-    const params = new URLSearchParams({ canvasOnly: 'true', limit: '50', status: statusFilter });
-    if (search) params.set('search', search);
+    const params = new URLSearchParams({
+      canvasOnly: 'true',
+      page: String(page),
+      limit: String(PRODUCTS_PER_PAGE),
+      status: statusFilter,
+    });
+    if (search.trim()) params.set('search', search.trim());
     apiFetch<Product[]>(`/admin/products?${params.toString()}`)
-      .then((res) => setProducts(res.data))
+      .then((res) => {
+        const nextTotal = res.meta?.total ?? res.data.length;
+        const nextTotalPages = Math.max(
+          1,
+          res.meta?.totalPages ?? Math.ceil(nextTotal / PRODUCTS_PER_PAGE)
+        );
+        if (res.data.length === 0 && page > 1 && nextTotal > 0) {
+          setPage(nextTotalPages);
+          return;
+        }
+        setProducts(res.data);
+        setTotalProducts(nextTotal);
+        setTotalPages(nextTotalPages);
+      })
       .catch((err) =>
         pushToast({
           title: 'Could not load products',
@@ -156,7 +181,7 @@ export default function AdminProductsPage() {
           variant: 'error',
         })
       );
-  }, [search, statusFilter, pushToast]);
+  }, [page, search, statusFilter, pushToast]);
 
   useEffect(() => {
     loadData();
@@ -565,7 +590,10 @@ export default function AdminProductsPage() {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brown-muted" />
             <Input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search products by title or SKU..."
               className="pl-9"
             />
@@ -575,7 +603,10 @@ export default function AdminProductsPage() {
               <button
                 key={st}
                 type="button"
-                onClick={() => setStatusFilter(st)}
+                onClick={() => {
+                  setStatusFilter(st);
+                  setPage(1);
+                }}
                 className={`rounded-[3px] border px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
                   statusFilter === st
                     ? 'border-brown bg-brown text-white'
@@ -716,6 +747,82 @@ export default function AdminProductsPage() {
             <p className="px-4 py-10 text-center text-sm text-brown-muted">
               No canvas artworks match this filter or search query.
             </p>
+          )}
+        </div>
+
+        {/* Pagination Bar (25 products per page) */}
+        <div className="flex flex-col gap-3 border-t border-border bg-ivory/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-brown-muted">
+            {totalProducts > 0
+              ? `Showing ${(page - 1) * PRODUCTS_PER_PAGE + 1}–${Math.min(
+                  (page - 1) * PRODUCTS_PER_PAGE + products.length,
+                  totalProducts
+                )} of ${totalProducts} product${totalProducts === 1 ? '' : 's'}`
+              : 'Showing 0 products'}
+          </p>
+
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => {
+                  setPage((p) => Math.max(1, p - 1));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="inline-flex h-8 items-center gap-1 rounded-[3px] border border-border bg-white px-2.5 text-xs font-medium text-brown transition-colors hover:bg-champagne/40 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                <span>Prev</span>
+              </button>
+
+              {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .filter(
+                  (pNum) =>
+                    pNum === 1 ||
+                    pNum === totalPages ||
+                    Math.abs(pNum - page) <= 1
+                )
+                .map((pNum, idx, arr) => {
+                  const prevNum = arr[idx - 1];
+                  const showGap = prevNum !== undefined && pNum - prevNum > 1;
+                  return (
+                    <React.Fragment key={pNum}>
+                      {showGap && (
+                        <span className="px-1 text-xs text-brown-muted">…</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPage(pNum);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        aria-current={page === pNum ? 'page' : undefined}
+                        className={`flex h-8 min-w-[32px] items-center justify-center rounded-[3px] border px-2 text-xs font-medium transition-colors ${
+                          page === pNum
+                            ? 'border-brown bg-brown text-white shadow-xs'
+                            : 'border-border bg-white text-brown hover:bg-champagne/40'
+                        }`}
+                      >
+                        {pNum}
+                      </button>
+                    </React.Fragment>
+                  );
+                })}
+
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => {
+                  setPage((p) => Math.min(totalPages, p + 1));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="inline-flex h-8 items-center gap-1 rounded-[3px] border border-border bg-white px-2.5 text-xs font-medium text-brown transition-colors hover:bg-champagne/40 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <span>Next</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           )}
         </div>
       </div>
