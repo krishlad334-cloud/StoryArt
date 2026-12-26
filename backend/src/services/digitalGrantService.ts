@@ -32,6 +32,10 @@ export const releaseDigitalDownloadsForOrder = async (order: IOrder): Promise<vo
     const asset = await DigitalAsset.findById(assetId);
     if (!asset || !asset.isActive) continue;
 
+    const expiresAt = new Date(
+      Date.now() + (asset.defaultExpiryDays || 30) * 24 * 60 * 60 * 1000
+    );
+
     const existing = await DownloadGrant.findOne({
       order: order._id,
       product: item.product,
@@ -39,19 +43,26 @@ export const releaseDigitalDownloadsForOrder = async (order: IOrder): Promise<vo
     });
 
     if (!existing) {
-      const expiresAt = new Date(
-        Date.now() + (asset.defaultExpiryDays || 30) * 24 * 60 * 60 * 1000
+      await DownloadGrant.findOneAndUpdate(
+        {
+          order: order._id,
+          product: item.product || asset.product,
+          digitalAsset: asset._id,
+        },
+        {
+          $setOnInsert: {
+            user: new Types.ObjectId(order.user),
+            order: order._id,
+            product: item.product || asset.product,
+            digitalAsset: asset._id,
+            grantToken: crypto.randomBytes(24).toString('hex'),
+            maxDownloads: asset.defaultDownloadLimit || 5,
+            downloadsUsed: 0,
+            expiresAt,
+          },
+        },
+        { upsert: true, new: true }
       );
-      await DownloadGrant.create({
-        user: new Types.ObjectId(order.user),
-        order: order._id,
-        product: item.product || asset.product,
-        digitalAsset: asset._id,
-        grantToken: crypto.randomBytes(24).toString('hex'),
-        maxDownloads: asset.defaultDownloadLimit || 5,
-        downloadsUsed: 0,
-        expiresAt,
-      });
       releasedAny = true;
     }
   }

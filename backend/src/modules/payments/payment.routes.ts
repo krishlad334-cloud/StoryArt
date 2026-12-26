@@ -322,6 +322,22 @@ router.post(
       throw new AppError('Payment signature verification failed', 400, 'INVALID_PAYMENT_SIGNATURE');
     }
 
+    // Prevent replay of a captured gatewayPaymentId across different orders before external API lookup
+    const replayedPayment = await Payment.findOne({
+      gatewayPaymentId: razorpay_payment_id,
+      order: { $ne: order._id },
+      status: { $in: ['captured', 'refunded', 'partially_refunded'] },
+    })
+      .select('_id')
+      .lean();
+    if (replayedPayment) {
+      throw new AppError(
+        'This payment reference is already linked to another order',
+        409,
+        'PAYMENT_REPLAY_DETECTED'
+      );
+    }
+
     const captured = await isRazorpayPaymentCaptured({
       orderId: razorpay_order_id,
       paymentId: razorpay_payment_id,
@@ -384,7 +400,18 @@ router.post(
       payment.paymentMethod = req.body.paymentSubLabel;
       payment.paymentSubMethod = req.body.paymentSubLabel;
     }
-    await payment.save();
+    try {
+      await payment.save();
+    } catch (err: unknown) {
+      if ((err as { code?: number })?.code === 11000) {
+        throw new AppError(
+          'This payment reference has already been settled for another order',
+          409,
+          'PAYMENT_REPLAY_DETECTED'
+        );
+      }
+      throw err;
+    }
 
     const confirmedOrder = await confirmPaidOrder({
       orderId: order._id as Types.ObjectId,
@@ -498,6 +525,21 @@ router.post(
           'Webhook payment does not match the recorded order amount',
           400,
           'PAYMENT_MISMATCH'
+        );
+      }
+
+      const duplicatePayment = await Payment.findOne({
+        gatewayPaymentId,
+        order: { $ne: payment.order },
+        status: { $in: ['captured', 'refunded', 'partially_refunded'] },
+      })
+        .select('_id')
+        .lean();
+      if (duplicatePayment) {
+        throw new AppError(
+          'Webhook payment ID is already bound to another order',
+          409,
+          'PAYMENT_REPLAY_DETECTED'
         );
       }
 

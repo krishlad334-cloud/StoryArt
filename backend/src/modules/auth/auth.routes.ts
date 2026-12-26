@@ -4,7 +4,13 @@ import mongoose from 'mongoose';
 import { env, integrationStatus } from '../../config/env';
 import { isAllowedCorsOrigin } from '../../config/cors';
 import { authenticate, AuthenticatedRequest, optionalAuth } from '../../middlewares/auth';
-import { authRateLimiter } from '../../middlewares/rateLimiter';
+import {
+  assertLoginNotLocked,
+  authRateLimiter,
+  clearFailedLoginAttempts,
+  recordFailedLoginAttempt,
+} from '../../middlewares/rateLimiter';
+import { escapeHtml } from '../../utils/sanitize';
 import { validateRequest } from '../../middlewares/validateRequest';
 import { RegistrationOtp } from '../../models/RegistrationOtp';
 import { IUser, User } from '../../models/User';
@@ -49,14 +55,6 @@ const OTP_RESEND_COOLDOWN_MS = 30 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
 const MAX_OTP_RESENDS = 5;
 const COMPLETION_WINDOW_MS = 5 * 60 * 1000;
-
-const escapeHtml = (input: string): string =>
-  input
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 
 /** Track short-lived HMAC session digests so resent/retried OTPs never repeat a prior 6-digit code. */
 const recentOtpFingerprints = new Map<string, Array<{ digest: string; expiresAtMs: number }>>();
@@ -685,6 +683,18 @@ router.post(
     const rawIdentifier = String(loginId || email || mobile || '').trim();
     const lowered = rawIdentifier.toLowerCase();
 
+    try {
+      assertLoginNotLocked(lowered);
+    } catch (lockErr) {
+      const msg = lockErr instanceof Error ? lockErr.message : '';
+      const minutes = msg.startsWith('LOGIN_LOCKED:') ? msg.split(':')[1] : '10';
+      throw new AppError(
+        `Too many failed sign-in attempts. Please wait ${minutes} minute(s) or reset your password.`,
+        429,
+        'LOGIN_THROTTLED'
+      );
+    }
+
     let user: IUser | null = null;
 
     if (lowered.includes('@')) {
@@ -709,6 +719,7 @@ router.post(
     }
 
     if (!user) {
+      recordFailedLoginAttempt(lowered);
       throw new AppError(
         'Invalid email, mobile number, or password',
         401,
@@ -726,12 +737,23 @@ router.post(
 
     const { valid, needsRehash } = await verifyPassword(password, user.passwordHash);
     if (!valid) {
+      const throttle = recordFailedLoginAttempt(lowered);
+      if (throttle.locked) {
+        throw new AppError(
+          `Too many failed sign-in attempts. Please wait ${throttle.retryMinutes} minute(s) or reset your password.`,
+          429,
+          'LOGIN_THROTTLED'
+        );
+      }
       throw new AppError(
         'Invalid email, mobile number, or password',
         401,
         'INVALID_CREDENTIALS'
       );
     }
+
+    clearFailedLoginAttempts(lowered);
+    clearFailedLoginAttempts(user.email);
 
     const upgradedHash = needsRehash ? await hashPassword(password) : undefined;
     const { accessToken, refreshToken } = await issueUserSession(user, req, res, upgradedHash);
@@ -769,6 +791,7 @@ router.get(
 
 router.post(
   '/refresh',
+  authRateLimiter,
   asyncHandler(async (req, res) => {
     const bodyToken =
       typeof req.body?.refreshToken === 'string' && req.body.refreshToken.trim()
@@ -1038,12 +1061,20 @@ router.post(
         );
       if (!validOtp) {
         candidate.resetPasswordOtpAttempts = (candidate.resetPasswordOtpAttempts || 0) + 1;
-        await candidate.save();
         const remaining = Math.max(0, MAX_OTP_ATTEMPTS - candidate.resetPasswordOtpAttempts);
+        if (remaining === 0) {
+          candidate.resetPasswordOtpHash = undefined;
+          candidate.resetPasswordOtpExpires = undefined;
+          await candidate.save();
+          throw new AppError(
+            'Too many incorrect recovery code attempts. Please request a new code.',
+            429,
+            'RESET_OTP_LOCKED'
+          );
+        }
+        await candidate.save();
         throw new AppError(
-          remaining > 0
-            ? `Incorrect recovery code. ${remaining} attempt(s) remaining.`
-            : 'Too many incorrect recovery code attempts. Please request a new code.',
+          `Incorrect recovery code. ${remaining} attempt(s) remaining.`,
           400,
           'INVALID_RESET_OTP'
         );
@@ -1083,6 +1114,7 @@ router.post(
 
 router.post(
   '/verify-email',
+  authRateLimiter,
   asyncHandler(async (req, res) => {
     const token = String(req.body?.token || req.query?.token || '');
     if (!token) {

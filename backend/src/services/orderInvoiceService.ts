@@ -9,7 +9,9 @@ import { Payment } from '../models/Payment';
 import { User } from '../models/User';
 import { emitToUser } from '../sockets';
 import { generateCode128EmailHtml, generateCode128Png } from '../utils/barcode';
+import { escapeHtml } from '../utils/sanitize';
 import { EmailPayload, sendEmail, wrapStoryArtEmail } from './emailService';
+import { isSafeOrderImageUrl } from './pricingService';
 
 export interface PaymentSnapshot {
   paymentMethod?: string;
@@ -31,14 +33,6 @@ export interface OrderPaymentPresentation {
   upiVpa?: string;
   upiReferenceNumber?: string;
 }
-
-const escapeHtml = (input: string): string =>
-  input
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 
 export const formatInr = (amount: number): string =>
   `Rs. ${Number(amount || 0).toLocaleString('en-IN')}`;
@@ -191,6 +185,9 @@ const loadProductImageAsset = async (
   }
 
   if (/^https?:\/\//i.test(rawUrl)) {
+    if (!isSafeOrderImageUrl(rawUrl)) {
+      return null;
+    }
     const fetchUrl =
       rawUrl.includes('res.cloudinary.com') && /\.webp(\?|$)/i.test(rawUrl)
         ? rawUrl.replace('/upload/', '/upload/f_jpg/')

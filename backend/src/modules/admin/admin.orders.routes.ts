@@ -7,6 +7,7 @@ import { Payment } from '../../models/Payment';
 import { Shipment } from '../../models/Shipment';
 import { User } from '../../models/User';
 import { recordAuditLog } from '../../services/auditService';
+import { releaseCouponUsageForOrder } from '../../services/couponService';
 import { releaseOrderStock } from '../../services/inventoryService';
 import { dispatchNotification } from '../../services/notificationService';
 import { generateOrderInvoicePdf } from '../../services/orderInvoiceService';
@@ -17,6 +18,7 @@ import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { hydrateOrderItemsWithValidImages } from '../../utils/orderImageHelper';
+import { escapeHtml, sanitizeSearchTerm } from '../../utils/sanitize';
 
 const router = Router();
 router.use(requireAdmin);
@@ -39,20 +41,52 @@ const updateOrderStatusSchema = z.object({
   note: z.string().trim().max(300).optional(),
 });
 
+const updateShipmentSchema = z.object({
+  courierName: z.string().trim().min(1).max(120).optional(),
+  awbNumber: z.string().trim().min(1).max(120).optional(),
+  trackingUrl: z
+    .string()
+    .trim()
+    .url('Invalid tracking URL')
+    .refine((val) => /^https?:\/\//i.test(val), 'Tracking URL must use HTTP or HTTPS')
+    .optional(),
+  currentStatus: z.string().trim().min(1).max(80).optional(),
+  location: z.string().trim().max(160).optional(),
+  description: z.string().trim().max(300).optional(),
+  orderFulfillmentStatus: z
+    .enum([
+      'order_placed',
+      'payment_confirmed',
+      'processing',
+      'packed',
+      'shipped',
+      'out_for_delivery',
+      'delivered',
+      'cancelled',
+      'return_requested',
+      'returned',
+      'refund_initiated',
+      'refunded',
+    ])
+    .optional(),
+});
+
 router.get(
   '/orders',
   requirePermission('orders:read'),
   asyncHandler(async (req, res) => {
-    const { search, paymentStatus, fulfillmentStatus, page = '1', limit = '20' } = req.query as Record<
-      string,
-      string | undefined
-    >;
+    const rawSearch = sanitizeSearchTerm(req.query.search);
+    const paymentStatus = typeof req.query.paymentStatus === 'string' ? req.query.paymentStatus.trim() : undefined;
+    const fulfillmentStatus =
+      typeof req.query.fulfillmentStatus === 'string' ? req.query.fulfillmentStatus.trim() : undefined;
+    const page = typeof req.query.page === 'string' ? req.query.page : '1';
+    const limit = typeof req.query.limit === 'string' ? req.query.limit : '20';
 
     const filter: Record<string, unknown> = {};
     if (paymentStatus && paymentStatus !== 'all') filter.paymentStatus = paymentStatus;
     if (fulfillmentStatus && fulfillmentStatus !== 'all') filter.fulfillmentStatus = fulfillmentStatus;
-    if (search && search.trim()) {
-      const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    if (rawSearch) {
+      const regex = new RegExp(rawSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.$or = [{ orderNumber: regex }, { guestEmail: regex }];
     }
 
@@ -149,6 +183,9 @@ router.patch(
         `Admin marked ${order.orderNumber} as ${nextStatus}`,
         req.user!._id
       );
+      if (nextStatus === 'cancelled' && order.pricing?.couponCode) {
+        await releaseCouponUsageForOrder(order._id, order.pricing.couponCode);
+      }
     }
 
     order.statusHistory.push({
@@ -181,7 +218,11 @@ router.patch(
           link: `/account/orders/${order._id}`,
           emailTo: customer.email,
           emailSubject: `Order Update — ${order.orderNumber}`,
-          emailBodyHtml: `<p>Hi ${customer.name}, your order <strong>${order.orderNumber}</strong> status has updated to <strong>${nextStatus.replace(/_/g, ' ')}</strong>.</p>`,
+          emailBodyHtml: `<p>Hi ${escapeHtml(customer.name)}, your order <strong>${escapeHtml(
+            order.orderNumber
+          )}</strong> status has updated to <strong>${escapeHtml(
+            nextStatus.replace(/_/g, ' ')
+          )}</strong>.</p>`,
         });
       }
     }
@@ -394,6 +435,7 @@ router.post(
 router.patch(
   '/shipments/:id',
   requirePermission('shipping:write'),
+  validateRequest({ body: updateShipmentSchema }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const shipment = await Shipment.findById(req.params.id);
     if (!shipment) throw new AppError('Shipment not found', 404, 'SHIPMENT_NOT_FOUND');

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import path from 'path';
 import multer from 'multer';
 import type { FilterQuery } from 'mongoose';
 import { z } from 'zod';
@@ -20,15 +21,46 @@ import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCatalog';
-import { slugify } from '../../utils/sanitize';
+import {
+  ALLOWED_DIGITAL_EXTENSIONS,
+  detectDigitalAssetMimeType,
+} from '../../utils/imageMime';
+import { sanitizeSearchTerm, slugify } from '../../utils/sanitize';
 import { adjustInventorySchema, updateDigitalAssetSchema } from '../../validators/commerce.validators';
 
 const router = Router();
 router.use(requireAdmin);
 
+const ALLOWED_DIGITAL_UPLOAD_MIMES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'application/zip',
+  'application/x-zip-compressed',
+]);
+
 const uploadDigitalFile = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (
+      !ALLOWED_DIGITAL_EXTENSIONS.has(ext) ||
+      !ALLOWED_DIGITAL_UPLOAD_MIMES.has((file.mimetype || '').toLowerCase())
+    ) {
+      cb(
+        new AppError(
+          'Only PDF, PNG, JPG, WEBP, and ZIP master print files are allowed for digital assets',
+          400,
+          'INVALID_DIGITAL_FILE'
+        )
+      );
+      return;
+    }
+    cb(null, true);
+  },
 });
 
 const variantSchema = z.object({
@@ -115,7 +147,7 @@ router.get(
   '/products',
   requirePermission('products:read'),
   asyncHandler(async (req, res) => {
-    const search = String(req.query.search || '').trim();
+    const search = sanitizeSearchTerm(req.query.search);
     const status = typeof req.query.status === 'string' ? req.query.status : 'all';
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.min(50, Number(req.query.limit || 20));
@@ -568,15 +600,25 @@ router.post(
       throw new AppError('Digital master file is required', 400, 'FILE_REQUIRED');
     }
 
-    const saved = await savePrivateDigitalFile(req.file.buffer, req.file.originalname);
+    const detectedMime = detectDigitalAssetMimeType(req.file.buffer, req.file.originalname);
+    if (!detectedMime) {
+      throw new AppError(
+        'Uploaded digital master failed file signature verification (must be valid PDF, PNG, JPG, WEBP, or ZIP)',
+        400,
+        'INVALID_DIGITAL_FILE'
+      );
+    }
+
+    const safeFilename = path.basename(req.file.originalname || 'master.pdf').slice(0, 140);
+    const saved = await savePrivateDigitalFile(req.file.buffer, safeFilename);
 
     const asset = await DigitalAsset.create({
-      title: String(req.body.title || req.file.originalname),
+      title: String(req.body.title || safeFilename),
       product: req.body.productId || null,
       storageType: 'local_private',
       storageKey: saved.storageKey,
-      originalFilename: req.file.originalname,
-      mimeType: req.file.mimetype || 'application/octet-stream',
+      originalFilename: safeFilename,
+      mimeType: detectedMime,
       fileFormat: String(req.body.fileFormat || 'High-Res Master Print File'),
       dimensionsLabel: String(req.body.dimensionsLabel || '24 × 36 in (300 DPI)'),
       fileSizeBytes: saved.fileSizeBytes,

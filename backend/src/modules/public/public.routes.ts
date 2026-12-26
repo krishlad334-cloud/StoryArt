@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { env, integrationStatus } from '../../config/env';
@@ -23,6 +24,7 @@ import {
   interleaveCanvasAndRollerBlinds,
 } from '../../utils/canvasCatalog';
 import { getOrSetCache } from '../../utils/memoryCache';
+import { escapeHtml } from '../../utils/sanitize';
 
 const CARD_PRODUCT_PROJECTION = '-description -seo -customizerOptions';
 
@@ -166,14 +168,6 @@ router.get(
     });
   })
 );
-
-const escapeHtml = (input: string): string =>
-  input
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 
 const getAdminInquiryRecipients = async (): Promise<string[]> => {
   const admins = await User.find({ role: 'super_admin', accountStatus: 'active' })
@@ -319,11 +313,24 @@ router.post(
 router.post(
   '/webhooks/shiprocket',
   asyncHandler(async (req, res) => {
-    if (env.shiprocketWebhookToken) {
-      const incomingToken = String(req.headers['x-api-key'] || '');
-      if (incomingToken !== env.shiprocketWebhookToken) {
-        throw new AppError('Invalid Shiprocket webhook token', 401, 'INVALID_WEBHOOK_TOKEN');
-      }
+    if (!env.shiprocketWebhookToken) {
+      throw new AppError(
+        'Shiprocket webhook verification token is not configured on the server',
+        503,
+        'WEBHOOK_TOKEN_UNCONFIGURED'
+      );
+    }
+    const incomingToken = String(req.headers['x-api-key'] || '');
+    const expectedDigest = crypto
+      .createHash('sha256')
+      .update(env.shiprocketWebhookToken)
+      .digest();
+    const receivedDigest = crypto
+      .createHash('sha256')
+      .update(incomingToken)
+      .digest();
+    if (!incomingToken || !crypto.timingSafeEqual(expectedDigest, receivedDigest)) {
+      throw new AppError('Invalid Shiprocket webhook token', 401, 'INVALID_WEBHOOK_TOKEN');
     }
 
     const awb = String(req.body?.awb || req.body?.awb_code || '');

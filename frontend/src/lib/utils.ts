@@ -156,8 +156,12 @@ export function resolveImageUrl(url?: string | null, fallbackSeed?: string): str
     return getFallbackCanvasImage(fallbackSeed);
   }
 
-  if (cleaned.startsWith('data:image/')) {
+  if (/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,/i.test(cleaned)) {
     return cleaned;
+  }
+
+  if (/^(?:javascript|vbscript|data):/i.test(cleaned)) {
+    return getFallbackCanvasImage(fallbackSeed);
   }
 
   const withLeadingSlash =

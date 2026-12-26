@@ -3,8 +3,8 @@ import { env } from '../config/env';
 import { Auction } from '../models/Auction';
 import { FulfillmentStatus, IOrder, Order } from '../models/Order';
 import { Payment } from '../models/Payment';
-import { User } from '../models/User';
 import { AppError } from '../utils/AppError';
+import { releaseCouponUsageForOrder } from './couponService';
 import { releaseDigitalDownloadsForOrder } from './digitalGrantService';
 import { finalizeOrderStock, releaseOrderStock } from './inventoryService';
 import { dispatchOrderConfirmationWithInvoice } from './orderInvoiceService';
@@ -45,49 +45,62 @@ export const confirmPaidOrder = async (params: {
   gatewayPaymentId?: string;
   actorId?: Types.ObjectId | string;
 }): Promise<IOrder> => {
-  const order = await Order.findById(params.orderId);
+  const claimedPaid = await Order.findOneAndUpdate(
+    { _id: params.orderId, paymentStatus: { $ne: 'paid' } },
+    {
+      $set: {
+        paymentStatus: 'paid',
+        ...(params.paymentId ? { paymentRef: new Types.ObjectId(params.paymentId) } : {}),
+      },
+    },
+    { new: true }
+  );
+
+  const order = claimedPaid || (await Order.findById(params.orderId));
   if (!order) {
     throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
   }
 
-  const wasAlreadyPaid = order.paymentStatus === 'paid';
+  const nextFulfillmentStatus: FulfillmentStatus =
+    order.orderType === 'digital' ? 'delivered' : 'payment_confirmed';
 
-  order.paymentStatus = 'paid';
-  if (params.paymentId) {
-    order.paymentRef = new Types.ObjectId(params.paymentId);
-  }
+  const advanced = await Order.findOneAndUpdate(
+    { _id: order._id, fulfillmentStatus: 'order_placed' },
+    {
+      $set: { fulfillmentStatus: nextFulfillmentStatus },
+      $push: {
+        statusHistory: {
+          status: nextFulfillmentStatus,
+          note: 'Payment verified and confirmed',
+          updatedBy: params.actorId ? new Types.ObjectId(params.actorId) : undefined,
+          timestamp: new Date(),
+        },
+      },
+    },
+    { new: true }
+  );
 
-  if (order.fulfillmentStatus === 'order_placed') {
-    order.fulfillmentStatus = order.orderType === 'digital' ? 'delivered' : 'payment_confirmed';
-    order.statusHistory.push({
-      status: order.fulfillmentStatus,
-      note: 'Payment verified and confirmed',
-      updatedBy: params.actorId ? new Types.ObjectId(params.actorId) : undefined,
-      timestamp: new Date(),
-    });
-  }
-
-  await order.save();
+  const workingOrder = advanced || order;
 
   // Finalize reserved stock idempotently
-  await finalizeOrderStock(order, params.actorId);
+  await finalizeOrderStock(workingOrder, params.actorId);
 
   // Release digital downloads strictly after verified payment
-  await releaseDigitalDownloadsForOrder(order);
+  await releaseDigitalDownloadsForOrder(workingOrder);
 
   // If this order settles an auction, mark the auction completed
-  if (order.orderType === 'auction' && order.auctionRef) {
-    await Auction.findByIdAndUpdate(order.auctionRef, {
+  if (workingOrder.orderType === 'auction' && workingOrder.auctionRef) {
+    await Auction.findByIdAndUpdate(workingOrder.auctionRef, {
       $set: {
         status: 'completed',
         paymentStatus: 'paid',
-        paymentOrder: order._id,
+        paymentOrder: workingOrder._id,
       },
     });
   }
 
-  if (!wasAlreadyPaid) {
-    const invoiceTask = dispatchOrderConfirmationWithInvoice(order._id, {
+  if (claimedPaid) {
+    const invoiceTask = dispatchOrderConfirmationWithInvoice(workingOrder._id, {
       trigger: 'payment_confirmed',
     }).catch((err) => {
       console.error('[Order] Background paid invoice dispatch error:', err);
@@ -97,7 +110,7 @@ export const confirmPaidOrder = async (params: {
     }
   }
 
-  return (await Order.findById(order._id)) || order;
+  return (await Order.findById(workingOrder._id)) || workingOrder;
 };
 
 export const releaseExpiredOrderReservations = async (): Promise<number> => {
@@ -112,23 +125,37 @@ export const releaseExpiredOrderReservations = async (): Promise<number> => {
 
   let releasedCount = 0;
   for (const order of expiredOrders) {
-    await releaseOrderStock(
-      order,
-      'release',
-      `Stock reservation expired for unpaid order ${order.orderNumber}`
+    const cancelled = await Order.findOneAndUpdate(
+      { _id: order._id, fulfillmentStatus: 'order_placed', paymentStatus: 'pending' },
+      {
+        $set: {
+          paymentStatus: 'failed',
+          fulfillmentStatus: 'cancelled',
+          cancellationReason: 'Payment reservation window expired',
+        },
+        $push: {
+          statusHistory: {
+            status: 'cancelled',
+            note: 'Order auto-cancelled after unpaid reservation timeout',
+            timestamp: now,
+          },
+        },
+      },
+      { new: true }
     );
-    order.paymentStatus = 'failed';
-    order.fulfillmentStatus = 'cancelled';
-    order.cancellationReason = 'Payment reservation window expired';
-    order.statusHistory.push({
-      status: 'cancelled',
-      note: 'Order auto-cancelled after unpaid reservation timeout',
-      timestamp: now,
-    });
-    await order.save();
+    if (!cancelled) continue;
+
+    await releaseOrderStock(
+      cancelled,
+      'release',
+      `Stock reservation expired for unpaid order ${cancelled.orderNumber}`
+    );
+    if (cancelled.pricing?.couponCode) {
+      await releaseCouponUsageForOrder(cancelled._id, cancelled.pricing.couponCode);
+    }
 
     await Payment.updateMany(
-      { order: order._id, status: 'created' },
+      { order: cancelled._id, status: 'created' },
       { $set: { status: 'failed', failureReason: 'Reservation expired' } }
     );
     releasedCount++;

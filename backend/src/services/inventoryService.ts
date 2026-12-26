@@ -166,12 +166,21 @@ export const releaseOrderStock = async (
   note: string,
   performedBy?: Types.ObjectId | string
 ): Promise<void> => {
-  const wasReserved = order.inventoryReserved;
-  const wasFinalized = order.inventoryFinalized;
+  const claimed = await Order.findOneAndUpdate(
+    {
+      _id: order._id,
+      $or: [{ inventoryReserved: true }, { inventoryFinalized: true }],
+    },
+    { $set: { inventoryReserved: false, inventoryFinalized: false } },
+    { new: false }
+  );
 
-  if (!wasReserved && !wasFinalized) return;
+  if (!claimed) return;
 
-  for (const item of order.items) {
+  const wasReserved = claimed.inventoryReserved;
+  const wasFinalized = claimed.inventoryFinalized;
+
+  for (const item of claimed.items) {
     if (item.productType === 'digital' || !item.product || !item.variantId) continue;
     const product = await Product.findById(item.product);
     const variant = product?.variants.find((v) => String(v._id) === String(item.variantId));
@@ -213,15 +222,11 @@ export const releaseOrderStock = async (
       newAvailable: prevAvail + item.quantity,
       previousReserved: prevReserved,
       newReserved: wasReserved ? Math.max(0, prevReserved - item.quantity) : prevReserved,
-      order: order._id,
+      order: claimed._id,
       performedBy: performedBy ? new Types.ObjectId(performedBy) : undefined,
       note,
     });
   }
-
-  await Order.findByIdAndUpdate(order._id, {
-    $set: { inventoryReserved: false },
-  });
 };
 
 export const adjustVariantStock = async (params: {

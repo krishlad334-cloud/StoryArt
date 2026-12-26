@@ -1,14 +1,56 @@
 import { z } from 'zod';
+import {
+  FRAME_DESIGN_FEE,
+  MATERIAL_SURCHARGE,
+  MAT_SURCHARGE,
+  SIZE_SURCHARGE,
+  isSafeOrderImageUrl,
+} from '../services/pricingService';
 
 export const customFrameConfigSchema = z.object({
-  frameDesign: z.string().trim().min(1),
-  size: z.string().trim().min(1),
-  material: z.string().trim().min(1),
-  frameColor: z.string().trim().min(1),
-  matOption: z.string().trim().min(1),
-  uploadedImageUrl: z.string().optional(),
-  uploadedImageFilename: z.string().optional(),
-  previewSummary: z.string().optional(),
+  frameDesign: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    .refine((val) => Object.hasOwn(FRAME_DESIGN_FEE, val), {
+      message: 'Unsupported frame design selection',
+    }),
+  size: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .refine((val) => Object.hasOwn(SIZE_SURCHARGE, val), {
+      message: 'Unsupported frame size selection',
+    }),
+  material: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    .refine((val) => Object.hasOwn(MATERIAL_SURCHARGE, val), {
+      message: 'Unsupported frame material selection',
+    }),
+  frameColor: z.string().trim().min(1).max(60),
+  matOption: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .refine((val) => Object.hasOwn(MAT_SURCHARGE, val), {
+      message: 'Unsupported mat option selection',
+    }),
+  uploadedImageUrl: z
+    .string()
+    .trim()
+    .max(600)
+    .refine((val) => isSafeOrderImageUrl(val), {
+      message: 'Custom image URL must use an approved Story Art upload or gallery path',
+    })
+    .optional(),
+  uploadedImageFilename: z.string().trim().max(200).optional(),
+  previewSummary: z.string().trim().max(400).optional(),
 });
 
 export const addCartItemSchema = z.object({

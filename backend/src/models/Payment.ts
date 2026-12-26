@@ -38,7 +38,7 @@ const paymentSchema = new Schema<IPayment>(
     paymentMethod: { type: String, default: 'razorpay' },
     gateway: { type: String, enum: ['razorpay', 'cod'], required: true },
     gatewayOrderId: { type: String, sparse: true, index: true },
-    gatewayPaymentId: { type: String, sparse: true, index: true },
+    gatewayPaymentId: { type: String },
     gatewaySignature: { type: String },
     upiVpa: { type: String, trim: true },
     upiReferenceNumber: { type: String, trim: true, index: true },
@@ -65,5 +65,15 @@ const paymentSchema = new Schema<IPayment>(
 );
 
 paymentSchema.index({ createdAt: -1 });
+paymentSchema.index(
+  { gatewayPaymentId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      gatewayPaymentId: { $type: 'string' },
+      status: { $in: ['captured', 'refunded', 'partially_refunded'] },
+    },
+  }
+);
 
 export const Payment = mongoose.model<IPayment>('Payment', paymentSchema);

@@ -7,6 +7,7 @@ import { emitToAuction } from '../sockets';
 import { dispatchNotification } from './notificationService';
 import { env } from '../config/env';
 import { invalidateCacheByPrefix } from '../utils/memoryCache';
+import { escapeHtml } from '../utils/sanitize';
 
 export interface PlaceBidInput {
   auctionId: string;
@@ -173,7 +174,7 @@ export const placeBid = async (input: PlaceBidInput): Promise<{
           link: `/auction/${auction._id}`,
           emailTo: prevUser.email,
           emailSubject: `Outbid Alert — ${auction.title}`,
-          emailBodyHtml: `<p>Hi ${prevUser.name}, another collector has placed a higher bid of <strong>₹${numericAmount.toLocaleString('en-IN')}</strong> on <strong>${auction.title}</strong>.</p>`,
+          emailBodyHtml: `<p>Hi ${escapeHtml(prevUser.name)}, another collector has placed a higher bid of <strong>₹${numericAmount.toLocaleString('en-IN')}</strong> on <strong>${escapeHtml(auction.title)}</strong>.</p>`,
           ctaLabel: 'Return to Live Auction',
           ctaUrl: `${env.frontendUrl}/auction/${auction._id}`,
           metadata: { auctionId: String(auction._id), newBid: numericAmount },
@@ -303,7 +304,7 @@ export const processAuctionLifecycle = async (options?: { force?: boolean }): Pr
             link: `/auction/${updated._id}`,
             emailTo: winnerUser.email,
             emailSubject: `Auction Won — Complete Payment for ${updated.title}`,
-            emailBodyHtml: `<p>Dear ${winnerUser.name},</p><p>Congratulations! Your bid of <strong>₹${(updated.winningBidAmount || 0).toLocaleString('en-IN')}</strong> won <strong>${updated.title}</strong>. Please complete payment before <strong>${paymentDeadline.toUTCString()}</strong>.</p>`,
+            emailBodyHtml: `<p>Dear ${escapeHtml(winnerUser.name)},</p><p>Congratulations! Your bid of <strong>₹${(updated.winningBidAmount || 0).toLocaleString('en-IN')}</strong> won <strong>${escapeHtml(updated.title)}</strong>. Please complete payment before <strong>${escapeHtml(paymentDeadline.toUTCString())}</strong>.</p>`,
             ctaLabel: 'Complete Auction Payment',
             ctaUrl: `${env.frontendUrl}/auction/${updated._id}`,
             metadata: { auctionId: String(updated._id) },

@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import { Notification, INotification } from '../models/Notification';
 import { emitToUser } from '../sockets';
+import { escapeHtml } from '../utils/sanitize';
 import { sendEmail, wrapStoryArtEmail } from './emailService';
 
 export interface DispatchNotificationInput {
@@ -45,10 +46,10 @@ export const dispatchNotification = async (
     setImmediate(async () => {
       try {
         const html = wrapStoryArtEmail(
-          input.title,
-          input.emailBodyHtml || `<p>${input.message}</p>`,
+          escapeHtml(input.title),
+          input.emailBodyHtml || `<p>${escapeHtml(input.message)}</p>`,
           input.ctaLabel && input.ctaUrl
-            ? { label: input.ctaLabel, url: input.ctaUrl }
+            ? { label: escapeHtml(input.ctaLabel), url: input.ctaUrl }
             : undefined
         );
         const result = await sendEmail({

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { Types } from 'mongoose';
 import { authenticate, AuthenticatedRequest } from '../../middlewares/auth';
 import { DigitalAsset } from '../../models/DigitalAsset';
 import { DownloadGrant } from '../../models/DownloadGrant';
@@ -44,15 +45,21 @@ router.get(
 router.get(
   '/:grantId/file',
   asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const grantId = String(req.params.grantId || '');
     const token = String(req.query.token || '');
     const sig = String(req.query.sig || '');
 
-    if (!token || !sig || !verifyGrantSignature(String(req.params.grantId), token, sig)) {
+    if (
+      !Types.ObjectId.isValid(grantId) ||
+      !token ||
+      !sig ||
+      !verifyGrantSignature(grantId, token, sig)
+    ) {
       throw new AppError('Unauthorized or malformed download signature', 403, 'DOWNLOAD_UNAUTHORIZED');
     }
 
     const grant = await DownloadGrant.findOne({
-      _id: req.params.grantId,
+      _id: grantId,
       grantToken: token,
     });
 
@@ -73,7 +80,7 @@ router.get(
     }
 
     const order = await Order.findById(grant.order);
-    if (!order || order.paymentStatus !== 'paid') {
+    if (!order || order.paymentStatus !== 'paid' || String(order.user) !== String(grant.user)) {
       throw new AppError('Payment has not been verified for this digital download', 403, 'PAYMENT_NOT_VERIFIED');
     }
 
@@ -87,18 +94,37 @@ router.get(
       throw new AppError('Master digital asset file missing from private vault', 404, 'FILE_MISSING');
     }
 
-    grant.downloadsUsed += 1;
-    grant.downloadHistory.push({
-      downloadedAt: new Date(),
-      ipAddress: req.ip,
-      userAgent: req.headers['user-agent'],
-    });
-    await grant.save();
+    const claimedGrant = await DownloadGrant.findOneAndUpdate(
+      {
+        _id: grant._id,
+        grantToken: token,
+        isRevoked: false,
+        expiresAt: { $gt: new Date() },
+        $expr: { $lt: ['$downloadsUsed', '$maxDownloads'] },
+      },
+      {
+        $inc: { downloadsUsed: 1 },
+        $push: {
+          downloadHistory: {
+            downloadedAt: new Date(),
+            ipAddress: req.ip,
+            userAgent: req.headers['user-agent'],
+          },
+        },
+      },
+      { new: true }
+    );
+
+    if (!claimedGrant) {
+      throw new AppError('Download limit reached for this purchase', 403, 'DOWNLOAD_LIMIT_REACHED');
+    }
 
     res.setHeader('Content-Type', asset.mimeType || 'application/octet-stream');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="${asset.originalFilename.replace(/"/g, '')}"`
+      `attachment; filename="${asset.originalFilename.replace(/["\r\n]/g, '')}"`
     );
     res.setHeader('Cache-Control', 'no-store');
     res.send(fileBuffer);

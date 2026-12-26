@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { Coupon, ICoupon } from '../models/Coupon';
+import { CouponRedemption } from '../models/CouponRedemption';
 import { Order } from '../models/Order';
 import { AppError } from '../utils/AppError';
 
@@ -98,10 +99,15 @@ export const validateAndComputeCoupon = async (params: {
     }
   }
 
+  const effectiveDiscountValue =
+    coupon.discountType === 'percentage'
+      ? Math.min(100, Math.max(0, coupon.discountValue))
+      : Math.max(0, coupon.discountValue);
+
   let discountAmount =
     coupon.discountType === 'percentage'
-      ? Math.round((eligibleSubtotal * coupon.discountValue) / 100)
-      : Math.min(coupon.discountValue, eligibleSubtotal);
+      ? Math.round((eligibleSubtotal * effectiveDiscountValue) / 100)
+      : Math.min(effectiveDiscountValue, eligibleSubtotal);
 
   if (coupon.maxDiscountAmount && discountAmount > coupon.maxDiscountAmount) {
     discountAmount = coupon.maxDiscountAmount;
@@ -110,4 +116,131 @@ export const validateAndComputeCoupon = async (params: {
   discountAmount = Math.max(0, Math.min(discountAmount, params.subtotal));
 
   return { coupon, discountAmount };
+};
+
+export interface ClaimedCouponReservation {
+  couponId: Types.ObjectId;
+  orderId: Types.ObjectId;
+  redemptionId?: Types.ObjectId;
+}
+
+/**
+ * Atomically reserves both a global coupon usage slot and a per-customer redemption slot
+ * before order persistence so parallel checkout bursts cannot bypass usageLimit or perCustomerLimit.
+ */
+export const claimCouponUsageForOrder = async (params: {
+  couponId: Types.ObjectId;
+  userId?: Types.ObjectId | string | null;
+  orderId: Types.ObjectId;
+}): Promise<ClaimedCouponReservation> => {
+  const now = new Date();
+  const claimedCoupon = await Coupon.findOneAndUpdate(
+    {
+      _id: params.couponId,
+      isActive: true,
+      startDate: { $lte: now },
+      expiryDate: { $gt: now },
+      $or: [
+        { usageLimit: null },
+        { usageLimit: { $exists: false } },
+        { $expr: { $lt: ['$usedCount', '$usageLimit'] } },
+      ],
+    },
+    { $inc: { usedCount: 1 } },
+    { new: true }
+  );
+
+  if (!claimedCoupon) {
+    throw new AppError(
+      'This coupon has reached its maximum usage limit or is no longer active',
+      400,
+      'COUPON_EXHAUSTED'
+    );
+  }
+
+  if (!params.userId) {
+    return { couponId: claimedCoupon._id as Types.ObjectId, orderId: params.orderId };
+  }
+
+  const userObjId = new Types.ObjectId(params.userId);
+  const perCustomerLimit = Math.max(1, claimedCoupon.perCustomerLimit || 1);
+
+  try {
+    if (claimedCoupon.firstOrderOnly) {
+      const priorOrders = await Order.countDocuments({
+        user: userObjId,
+        paymentStatus: { $in: ['paid', 'pending'] },
+        fulfillmentStatus: { $ne: 'cancelled' },
+      });
+      if (priorOrders > 0) {
+        throw new AppError(
+          'This coupon is valid on first orders only',
+          400,
+          'COUPON_FIRST_ORDER_ONLY'
+        );
+      }
+    }
+
+    const legacyNonCancelledUses = await Order.countDocuments({
+      user: userObjId,
+      'pricing.couponCode': claimedCoupon.code,
+      fulfillmentStatus: { $ne: 'cancelled' },
+    });
+
+    const maxTrackedSlots = Math.min(perCustomerLimit, 100);
+    for (let slot = legacyNonCancelledUses; slot < maxTrackedSlots; slot += 1) {
+      try {
+        const redemption = await CouponRedemption.create({
+          coupon: claimedCoupon._id,
+          user: userObjId,
+          order: params.orderId,
+          slot,
+        });
+        return {
+          couponId: claimedCoupon._id as Types.ObjectId,
+          orderId: params.orderId,
+          redemptionId: redemption._id as Types.ObjectId,
+        };
+      } catch (err: unknown) {
+        if ((err as { code?: number })?.code === 11000) {
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    throw new AppError(
+      'You have already used this coupon the maximum allowed times',
+      400,
+      'COUPON_USER_LIMIT'
+    );
+  } catch (err) {
+    await Coupon.updateOne(
+      { _id: claimedCoupon._id, usedCount: { $gt: 0 } },
+      { $inc: { usedCount: -1 } }
+    );
+    throw err;
+  }
+};
+
+export const releaseCouponUsageForOrder = async (
+  orderId: Types.ObjectId | string,
+  fallbackCouponCode?: string
+): Promise<void> => {
+  const deleted = await CouponRedemption.findOneAndDelete({
+    order: new Types.ObjectId(orderId),
+  });
+  if (deleted) {
+    await Coupon.updateOne(
+      { _id: deleted.coupon, usedCount: { $gt: 0 } },
+      { $inc: { usedCount: -1 } }
+    );
+    return;
+  }
+  if (fallbackCouponCode) {
+    await Coupon.updateOne(
+      { code: fallbackCouponCode.trim().toUpperCase(), usedCount: { $gt: 0 } },
+      { $inc: { usedCount: -1 } }
+    );
+  }
 };

@@ -63,9 +63,13 @@ router.post(
 router.delete(
   '/:productId',
   asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const productId = String(req.params.productId || '');
+    if (!Types.ObjectId.isValid(productId)) {
+      throw new AppError('Invalid product ID', 400, 'INVALID_ID');
+    }
     const wishlist = await Wishlist.findOneAndUpdate(
       { user: req.user!._id },
-      { $pull: { items: { product: new Types.ObjectId(String(req.params.productId)) } } },
+      { $pull: { items: { product: new Types.ObjectId(productId) } } },
       { new: true }
     )
       .populate({

@@ -312,7 +312,9 @@ export default function ProductDetailPage() {
     <div className="pb-24 lg:pb-14">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
+        }}
       />
 
       <div className="gallery-container py-8 sm:py-12">

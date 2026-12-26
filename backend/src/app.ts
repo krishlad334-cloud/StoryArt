@@ -34,6 +34,7 @@ import { detectImageMimeType } from './utils/imageMime';
 export const createApp = () => {
   const app = express();
 
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
   app.use(
@@ -78,10 +79,16 @@ export const createApp = () => {
   );
   app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
-  // Sanitize incoming JSON payloads against NoSQL operators and XSS scripts
+  // Sanitize incoming JSON, query parameters, and route params against NoSQL operators and script payloads
   app.use((req, _res, next) => {
     if (req.body && typeof req.body === 'object') {
       req.body = sanitizeObject(req.body);
+    }
+    if (req.query && typeof req.query === 'object') {
+      req.query = sanitizeObject(req.query) as typeof req.query;
+    }
+    if (req.params && typeof req.params === 'object') {
+      req.params = sanitizeObject(req.params) as typeof req.params;
     }
     next();
   });
@@ -100,7 +107,6 @@ export const createApp = () => {
     }
 
     let data: Buffer;
-    let storedMimeType: string | undefined;
     try {
       data = await fs.readFile(filePath);
     } catch (error) {
@@ -115,11 +121,27 @@ export const createApp = () => {
         next();
         return;
       }
-      data = asset.data;
-      storedMimeType = asset.mimeType;
+      const rawData = asset.data as unknown;
+      data = Buffer.isBuffer(rawData)
+        ? rawData
+        : Buffer.from(
+            (rawData as { buffer?: Uint8Array })?.buffer ?? (rawData as Uint8Array)
+          );
     }
 
-    res.setHeader('Content-Type', detectImageMimeType(data) || storedMimeType || 'application/octet-stream');
+    const detectedMime = detectImageMimeType(data);
+    if (!detectedMime) {
+      res.status(415).json({
+        success: false,
+        message: 'Unsupported or corrupted image format',
+        code: 'UNSUPPORTED_MEDIA_TYPE',
+      });
+      return;
+    }
+
+    res.setHeader('Content-Type', detectedMime);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'");
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.send(data);
   });

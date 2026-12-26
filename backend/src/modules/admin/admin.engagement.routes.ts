@@ -19,6 +19,7 @@ import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCatalog';
+import { escapeHtml, sanitizeSearchTerm } from '../../utils/sanitize';
 import { recalculateProductRating } from '../reviews/review.routes';
 
 const router = Router();
@@ -55,7 +56,7 @@ const toReportCsv = (dataset: {
   ].join('\n');
 };
 
-const couponSchema = z.object({
+const couponBaseSchema = z.object({
   code: z.string().trim().min(3).max(40).toUpperCase(),
   description: z.string().trim().min(3).max(300),
   discountType: z.enum(['percentage', 'fixed']),
@@ -70,12 +71,42 @@ const couponSchema = z.object({
   isActive: z.boolean().default(true),
 });
 
+const validateCouponRules = (
+  data: { discountType?: 'percentage' | 'fixed'; discountValue?: number },
+  ctx: z.RefinementCtx
+) => {
+  if (
+    data.discountType === 'percentage' &&
+    typeof data.discountValue === 'number' &&
+    data.discountValue > 100
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['discountValue'],
+      message: 'Percentage discount cannot exceed 100%',
+    });
+  }
+};
+
+const couponSchema = couponBaseSchema.superRefine(validateCouponRules);
+const couponPatchSchema = couponBaseSchema.partial().superRefine(validateCouponRules);
+
+const homepageSectionSchema = z.object({
+  sectionKey: z.string().trim().min(1).max(80),
+  sectionType: z.string().trim().min(1).max(80),
+  title: z.string().trim().max(200).optional(),
+  subtitle: z.string().trim().max(400).optional(),
+  content: z.record(z.unknown()).optional(),
+  displayOrder: z.number().int().min(0).max(500).optional(),
+  isVisible: z.boolean().optional(),
+});
+
 // CUSTOMERS
 router.get(
   '/customers',
   requirePermission('customers:read'),
   asyncHandler(async (req, res) => {
-    const search = String(req.query.search || '').trim();
+    const search = sanitizeSearchTerm(req.query.search);
     const filter: Record<string, unknown> = { role: 'customer' };
     if (search) {
       const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -173,7 +204,7 @@ router.post(
 router.patch(
   '/coupons/:id',
   requirePermission('coupons:write'),
-  validateRequest({ body: couponSchema.partial() }),
+  validateRequest({ body: couponPatchSchema }),
   asyncHandler(async (req, res) => {
     const coupon = await Coupon.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true });
     if (!coupon) throw new AppError('Coupon not found', 404, 'COUPON_NOT_FOUND');
@@ -238,6 +269,7 @@ router.get(
 router.post(
   '/homepage',
   requirePermission('homepage:write'),
+  validateRequest({ body: homepageSectionSchema }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const section = await HomepageSection.create({
       ...req.body,
@@ -250,6 +282,7 @@ router.post(
 router.patch(
   '/homepage/:id',
   requirePermission('homepage:write'),
+  validateRequest({ body: homepageSectionSchema.partial() }),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const section = await HomepageSection.findByIdAndUpdate(
       req.params.id,
@@ -608,9 +641,9 @@ router.post(
       subject: `STORY ART ${type} report (${dataset.rows.length} rows)`,
       html: wrapStoryArtEmail(
         'Your report is ready',
-        `<p>The <strong>${type}</strong> report (${dataset.rows.length} record${
+        `<p>The <strong>${escapeHtml(type)}</strong> report (${dataset.rows.length} record${
           dataset.rows.length === 1 ? '' : 's'
-        }) is attached as ${format.toUpperCase()}.</p>`
+        }) is attached as ${escapeHtml(format.toUpperCase())}.</p>`
       ),
       text: `The STORY ART ${type} report (${dataset.rows.length} rows) is attached as ${format.toUpperCase()}.`,
       attachments: [{ filename, content, contentType }],

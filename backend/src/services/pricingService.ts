@@ -60,14 +60,14 @@ export const getRuntimePricingConfig = async (): Promise<RuntimePricingConfig> =
   }
 };
 
-const FRAME_DESIGN_FEE: Record<string, number> = {
+export const FRAME_DESIGN_FEE: Record<string, number> = {
   'Gallery Minimal': 0,
   'Classic Bevel': 350,
   'Floating Shadowbox': 650,
   'Heritage Fillet': 850,
 };
 
-const SIZE_SURCHARGE: Record<string, number> = {
+export const SIZE_SURCHARGE: Record<string, number> = {
   '8x10 in': 0,
   '12x16 in': 450,
   '18x24 in': 950,
@@ -75,27 +75,79 @@ const SIZE_SURCHARGE: Record<string, number> = {
   '30x40 in': 2350,
 };
 
-const MATERIAL_SURCHARGE: Record<string, number> = {
+export const MATERIAL_SURCHARGE: Record<string, number> = {
   'Solid White Oak': 450,
   'American Walnut': 650,
   'Brushed Champagne Metal': 500,
   'Museum Clear Acrylic': 750,
 };
 
-const MAT_SURCHARGE: Record<string, number> = {
+export const MAT_SURCHARGE: Record<string, number> = {
   'No Mat': 0,
   'Warm Ivory Museum Mat (2 in)': 300,
   'Deep Gallery Mat (3 in)': 480,
   'Float Mount Raised': 600,
 };
 
+const getOwnFee = (table: Record<string, number>, key: string | undefined, fallback: number): number => {
+  if (!key || !Object.hasOwn(table, key)) {
+    return fallback;
+  }
+  return table[key];
+};
+
 export const calculateCustomFrameExtra = (config?: Partial<ICustomFrameConfig>): number => {
   if (!config) return 0;
-  const designFee = FRAME_DESIGN_FEE[config.frameDesign || 'Gallery Minimal'] ?? 0;
-  const sizeFee = SIZE_SURCHARGE[config.size || '12x16 in'] ?? 450;
-  const materialFee = MATERIAL_SURCHARGE[config.material || 'Solid White Oak'] ?? 450;
-  const matFee = MAT_SURCHARGE[config.matOption || 'No Mat'] ?? 0;
+  const designFee = getOwnFee(FRAME_DESIGN_FEE, config.frameDesign, 0);
+  const sizeFee = getOwnFee(SIZE_SURCHARGE, config.size, 450);
+  const materialFee = getOwnFee(MATERIAL_SURCHARGE, config.material, 450);
+  const matFee = getOwnFee(MAT_SURCHARGE, config.matOption, 0);
   return designFee + sizeFee + materialFee + matFee;
+};
+
+const TRUSTED_IMAGE_EXTERNAL_HOSTS = new Set([
+  'storage.googleapis.com',
+  'res.cloudinary.com',
+  'storyart-backend.onrender.com',
+  'api.storyart.studio',
+  'storyart-beta.vercel.app',
+  'storyart.studio',
+  'www.storyart.studio',
+]);
+
+/** Restrict custom and invoice image URLs to local gallery/upload paths or verified storage origins (SSRF guard). */
+export const isSafeOrderImageUrl = (rawUrl?: string): boolean => {
+  if (!rawUrl) return true;
+  const cleaned = rawUrl.trim().replace(/\\/g, '/');
+  if (!cleaned) return false;
+
+  if (cleaned.startsWith('/uploads/') || cleaned.startsWith('/images/')) {
+    return !cleaned.includes('..');
+  }
+
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return false;
+    }
+    const hostname = parsed.hostname.toLowerCase();
+    if (TRUSTED_IMAGE_EXTERNAL_HOSTS.has(hostname) || hostname.endsWith('.storage.googleapis.com')) {
+      return true;
+    }
+    const configuredOrigins = [env.appUrl, env.frontendUrl, env.gcsPublicBaseUrl]
+      .filter(Boolean)
+      .map((origin) => {
+        try {
+          return new URL(origin).origin;
+        } catch {
+          return '';
+        }
+      })
+      .filter(Boolean);
+    return configuredOrigins.includes(parsed.origin);
+  } catch {
+    return false;
+  }
 };
 
 export const calculateShippingFee = (params: {

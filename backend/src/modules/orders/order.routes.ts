@@ -5,11 +5,14 @@ import { env } from '../../config/env';
 import { authenticate, AuthenticatedRequest } from '../../middlewares/auth';
 import { validateRequest } from '../../middlewares/validateRequest';
 import { Cart } from '../../models/Cart';
-import { Coupon } from '../../models/Coupon';
 import { IOrder, Order, OrderType } from '../../models/Order';
 import { Payment } from '../../models/Payment';
 import { Product } from '../../models/Product';
 import { Shipment } from '../../models/Shipment';
+import {
+  claimCouponUsageForOrder,
+  releaseCouponUsageForOrder,
+} from '../../services/couponService';
 import { releaseOrderStock, reserveVariantStock } from '../../services/inventoryService';
 import {
   buildOrderPaymentPresentation,
@@ -159,6 +162,7 @@ router.post(
 
     const orderId = new Types.ObjectId();
     const reservedSoFar: Array<{ productId: Types.ObjectId; variantId?: Types.ObjectId; quantity: number }> = [];
+    let claimedCoupon = false;
 
     try {
       for (const item of orderItems) {
@@ -177,8 +181,20 @@ router.post(
           });
         }
       }
+
+      if (appliedCouponId) {
+        await claimCouponUsageForOrder({
+          couponId: appliedCouponId,
+          userId: req.user._id,
+          orderId,
+        });
+        claimedCoupon = true;
+      }
     } catch (err) {
       await rollbackStockReservations(reservedSoFar);
+      if (claimedCoupon) {
+        await releaseCouponUsageForOrder(orderId, verifiedCouponCode);
+      }
       throw err;
     }
 
@@ -227,6 +243,9 @@ router.post(
       });
     } catch (error) {
       await rollbackStockReservations(reservedSoFar);
+      if (claimedCoupon) {
+        await releaseCouponUsageForOrder(orderId, verifiedCouponCode);
+      }
       const mongoError = error as { code?: number; keyPattern?: Record<string, unknown> };
       if (idempotencyKey && mongoError.code === 11000 && mongoError.keyPattern?.idempotencyKey) {
         const existingOrder = await Order.findOne({ idempotencyKey });
@@ -244,10 +263,6 @@ router.post(
         }
       }
       throw error;
-    }
-
-    if (appliedCouponId) {
-      await Coupon.findByIdAndUpdate(appliedCouponId, { $inc: { usedCount: 1 } });
     }
 
     // For COD physical orders: record pending COD payment, finalize inventory, clear cart
@@ -478,31 +493,56 @@ router.get(
 router.post(
   '/:orderId/cancel',
   asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const reason = String(req.body?.reason || 'Cancelled by customer').trim();
-    const order = await Order.findOne({ _id: req.params.orderId, user: req.user!._id });
-    if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
-
+    if (!Types.ObjectId.isValid(String(req.params.orderId))) {
+      throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
+    }
+    const reason = String(req.body?.reason || 'Cancelled by customer').trim().slice(0, 300);
     const cancellable = ['order_placed', 'payment_confirmed', 'processing'];
-    if (!cancellable.includes(order.fulfillmentStatus)) {
+
+    const cancelledOrder = await Order.findOneAndUpdate(
+      {
+        _id: req.params.orderId,
+        user: req.user!._id,
+        fulfillmentStatus: { $in: cancellable },
+      },
+      {
+        $set: {
+          fulfillmentStatus: 'cancelled',
+          cancellationReason: reason,
+        },
+        $push: {
+          statusHistory: {
+            status: 'cancelled',
+            note: reason,
+            updatedBy: req.user!._id,
+            timestamp: new Date(),
+          },
+        },
+      },
+      { new: true }
+    );
+
+    if (!cancelledOrder) {
+      const existing = await Order.findOne({ _id: req.params.orderId, user: req.user!._id }).lean();
+      if (!existing) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
       throw new AppError(
-        `Order cannot be cancelled once it is "${order.fulfillmentStatus}"`,
+        `Order cannot be cancelled once it is "${existing.fulfillmentStatus}"`,
         400,
         'CANNOT_CANCEL'
       );
     }
 
-    await releaseOrderStock(order, 'cancellation', `Order ${order.orderNumber} cancelled: ${reason}`, req.user!._id);
-    order.fulfillmentStatus = 'cancelled';
-    order.cancellationReason = reason;
-    order.statusHistory.push({
-      status: 'cancelled',
-      note: reason,
-      updatedBy: req.user!._id,
-      timestamp: new Date(),
-    });
-    await order.save();
+    await releaseOrderStock(
+      cancelledOrder,
+      'cancellation',
+      `Order ${cancelledOrder.orderNumber} cancelled: ${reason}`,
+      req.user!._id
+    );
+    if (cancelledOrder.pricing?.couponCode) {
+      await releaseCouponUsageForOrder(cancelledOrder._id, cancelledOrder.pricing.couponCode);
+    }
 
-    return sendSuccess(res, order, 'Order cancelled successfully');
+    return sendSuccess(res, cancelledOrder, 'Order cancelled successfully');
   })
 );
 

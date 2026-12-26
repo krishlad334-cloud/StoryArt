@@ -15,6 +15,7 @@ import {
   interleaveCanvasAndRollerBlinds,
 } from '../../utils/canvasCatalog';
 import { getOrSetCache } from '../../utils/memoryCache';
+import { sanitizeSearchTerm } from '../../utils/sanitize';
 
 const router = Router();
 router.use(authenticate);
@@ -130,31 +131,30 @@ router.post(
 router.get(
   '/',
   asyncHandler(async (req, res) => {
-    const {
-      search,
-      category,
-      subcategory,
-      minPrice,
-      maxPrice,
-      size,
-      material,
-      color,
-      orientation,
-      inStock,
-      productType,
-      featured,
-      bestseller,
-      newArrival,
-      limitedEdition,
-      sort = 'newest',
-      page = '1',
-      limit = '12',
-    } = req.query as Record<string, string | undefined>;
+    const query = req.query as Record<string, unknown>;
+    const search = sanitizeSearchTerm(query.search);
+    const category = typeof query.category === 'string' ? query.category : undefined;
+    const subcategory = typeof query.subcategory === 'string' ? query.subcategory : undefined;
+    const minPrice = typeof query.minPrice === 'string' ? query.minPrice : undefined;
+    const maxPrice = typeof query.maxPrice === 'string' ? query.maxPrice : undefined;
+    const size = typeof query.size === 'string' ? query.size : undefined;
+    const material = typeof query.material === 'string' ? query.material : undefined;
+    const color = typeof query.color === 'string' ? query.color : undefined;
+    const orientation = typeof query.orientation === 'string' ? query.orientation : undefined;
+    const inStock = typeof query.inStock === 'string' ? query.inStock : undefined;
+    const productType = typeof query.productType === 'string' ? query.productType : undefined;
+    const featured = typeof query.featured === 'string' ? query.featured : undefined;
+    const bestseller = typeof query.bestseller === 'string' ? query.bestseller : undefined;
+    const newArrival = typeof query.newArrival === 'string' ? query.newArrival : undefined;
+    const limitedEdition = typeof query.limitedEdition === 'string' ? query.limitedEdition : undefined;
+    const sort = typeof query.sort === 'string' ? query.sort : 'newest';
+    const page = typeof query.page === 'string' ? query.page : '1';
+    const limit = typeof query.limit === 'string' ? query.limit : '12';
 
     const filter: FilterQuery<IProduct> = { status: 'published' };
 
-    if (search && search.trim()) {
-      const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    if (search) {
+      const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.$or = [{ title: regex }, { shortDescription: regex }, { tags: regex }, { sku: regex }];
     }
 
@@ -196,9 +196,16 @@ router.get(
     }
 
     if (minPrice || maxPrice) {
-      filter.basePrice = {};
-      if (minPrice) filter.basePrice.$gte = Number(minPrice);
-      if (maxPrice) filter.basePrice.$lte = Number(maxPrice);
+      const priceFilter: { $gte?: number; $lte?: number } = {};
+      if (minPrice !== undefined && Number.isFinite(Number(minPrice))) {
+        priceFilter.$gte = Number(minPrice);
+      }
+      if (maxPrice !== undefined && Number.isFinite(Number(maxPrice))) {
+        priceFilter.$lte = Number(maxPrice);
+      }
+      if (Object.keys(priceFilter).length > 0) {
+        filter.basePrice = priceFilter;
+      }
     }
 
     if (size) filter.availableSizes = { $in: size.split(',').map((s) => s.trim()) };
