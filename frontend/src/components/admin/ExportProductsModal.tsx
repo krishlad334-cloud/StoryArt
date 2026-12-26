@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Download, FileSpreadsheet, FileText, Grid2x2, Loader2, X } from 'lucide-react';
+import { Download, FilePenLine, FileText, Loader2, X } from 'lucide-react';
 import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Button } from '@/components/ui/primitives';
 import { getApiBaseUrl, getStoredAccessToken } from '@/lib/api';
@@ -137,10 +137,10 @@ export function ExportProductsModal({
               id="export-products-modal-title"
               className="truncate font-serif text-lg font-medium text-brown sm:text-xl"
             >
-              Export Product Catalog
+              Export Products
             </h2>
             <p className="mt-0.5 text-[11px] text-brown-muted sm:text-xs">
-              Download a 4-image-per-page lookbook in PDF or Word format
+              4 photos per page · Automatically fitted by image size
             </p>
           </div>
           <button
@@ -157,8 +157,8 @@ export function ExportProductsModal({
         <div className="space-y-4 p-4 text-xs sm:p-6">
           {/* Format */}
           <div>
-            <span className="mb-2 block text-[11px] font-semibold uppercase tracking-wider text-brown">
-              Choose Format
+            <span className="mb-2 block text-[11px] font-semibold text-brown">
+              1. File Format
             </span>
             <div className="grid grid-cols-2 gap-2.5">
               <button
@@ -181,7 +181,7 @@ export function ExportProductsModal({
                     format === 'pdf' ? 'text-ivory/80' : 'text-brown-muted'
                   )}
                 >
-                  4 images / page · Print ready
+                  Ready to print &amp; share
                 </span>
               </button>
 
@@ -196,7 +196,7 @@ export function ExportProductsModal({
                 )}
               >
                 <div className="flex items-center gap-1.5 text-xs font-semibold">
-                  <FileSpreadsheet className="h-4 w-4 shrink-0" />
+                  <FilePenLine className="h-4 w-4 shrink-0" />
                   <span>Word (.docx)</span>
                 </div>
                 <span
@@ -205,36 +205,47 @@ export function ExportProductsModal({
                     format === 'docx' ? 'text-ivory/80' : 'text-brown-muted'
                   )}
                 >
-                  4 images / page · Editable
+                  Edit in MS Word
                 </span>
               </button>
             </div>
           </div>
 
-          {/* Scope & Category */}
-          <div className="grid gap-3 rounded-[4px] border border-border bg-[#FBF9F4] p-3.5 sm:grid-cols-2">
+          {/* Which Products */}
+          <div className="space-y-3 rounded-[4px] border border-border bg-[#FBF9F4] p-3.5">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-brown">
-                Products to Export
-              </label>
-              <GallerySelect
-                value={scope}
-                onChange={(val) => setScope(val as ExportScope)}
-                ariaLabel="Export scope"
-                options={[
-                  { value: 'all', label: 'All Canvas & Blinds' },
-                  {
-                    value: 'current',
-                    label: `Current Filter (${activeStatus === 'all' ? 'All' : activeStatus})`,
-                  },
-                  { value: 'canvas', label: 'Canvas Artworks Only' },
-                  { value: 'roller_blind', label: 'Roller Blinds Only' },
-                ]}
-              />
+              <span className="mb-2 block text-[11px] font-semibold text-brown">
+                2. Which Products?
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {([
+                  { id: 'all' as const, label: 'All Products' },
+                  { id: 'canvas' as const, label: 'Canvas Art' },
+                  { id: 'roller_blind' as const, label: 'Roller Blinds' },
+                  ...(activeStatus !== 'all' || activeSearch.trim()
+                    ? [{ id: 'current' as const, label: 'Current Filter' }]
+                    : []),
+                ]).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setScope(opt.id)}
+                    className={cn(
+                      'rounded-[3px] border px-3 py-1.5 text-xs font-medium transition-colors',
+                      scope === opt.id
+                        ? 'border-brown bg-brown text-white'
+                        : 'border-border bg-white text-brown hover:bg-ivory'
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
+
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-brown">
-                Category (Optional)
+              <label className="mb-1 block text-[11px] font-medium text-brown-muted">
+                Category (optional)
               </label>
               <GallerySelect
                 value={categoryId}
@@ -246,15 +257,6 @@ export function ExportProductsModal({
                 ]}
               />
             </div>
-          </div>
-
-          {/* Layout Confirmation Note */}
-          <div className="flex items-start gap-2.5 rounded-[4px] border border-border/80 bg-ivory/60 px-3.5 py-2.5 text-[11px] text-brown-muted">
-            <Grid2x2 className="mt-0.5 h-4 w-4 shrink-0 text-terracotta" />
-            <span>
-              Automatically arranges <strong className="text-brown">4 images per page (2×2)</strong>{' '}
-              and scales each artwork or blind proportionally to its original photo size.
-            </span>
           </div>
         </div>
 
@@ -277,7 +279,7 @@ export function ExportProductsModal({
               ? `Preparing ${format.toUpperCase()}...`
               : format === 'pdf'
                 ? 'Download PDF'
-                : 'Download Word (.docx)'}
+                : 'Download Word'}
           </Button>
         </div>
       </div>
