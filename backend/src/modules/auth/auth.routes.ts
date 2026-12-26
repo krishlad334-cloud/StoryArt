@@ -1,5 +1,4 @@
 import crypto from 'crypto';
-import bcrypt from 'bcryptjs';
 import { Router, Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { env, integrationStatus } from '../../config/env';
@@ -24,6 +23,7 @@ import {
   verifyRefreshToken,
 } from '../../utils/jwt';
 import { getRolePermissions } from '../../utils/permissions';
+import { hashPassword, verifyPassword } from '../../utils/password';
 import {
   isPhoneIdentifier,
   maskEmailAddress,
@@ -196,7 +196,15 @@ const ensureIdentityAvailable = async (email: string, mobile: string, normalized
   );
 };
 
-const issueUserSession = async (user: IUser, req: Request, res: Response) => {
+const LOGIN_USER_FIELDS =
+  '_id name username email mobile role accountStatus emailVerified mobileVerified passwordHash createdAt';
+
+const issueUserSession = async (
+  user: Pick<IUser, '_id' | 'role'>,
+  req: Request,
+  res: Response,
+  upgradedPasswordHash?: string
+) => {
   const familyId = crypto.randomUUID();
   const accessToken = signAccessToken({ userId: String(user._id), role: user.role });
   const refreshToken = signRefreshToken({
@@ -213,10 +221,16 @@ const issueUserSession = async (user: IUser, req: Request, res: Response) => {
     createdAt: now,
   };
 
-  await User.findByIdAndUpdate(user._id, {
-    $set: { lastLoginAt: now },
-    $push: { refreshTokens: { $each: [entry], $slice: -10 } },
-  });
+  await User.updateOne(
+    { _id: user._id },
+    {
+      $set: {
+        lastLoginAt: now,
+        ...(upgradedPasswordHash ? { passwordHash: upgradedPasswordHash } : {}),
+      },
+      $push: { refreshTokens: { $each: [entry], $slice: -10 } },
+    }
+  );
 
   setAuthCookies(res, accessToken, refreshToken, req);
   return { accessToken, refreshToken };
@@ -249,7 +263,7 @@ const completeVerifiedRegistration = async (
 
   await ensureIdentityAvailable(record.email, record.mobile, record.normalizedMobile);
 
-  const passwordHash = await bcrypt.hash(params.password, env.bcryptRounds);
+  const passwordHash = await hashPassword(params.password);
 
   // Atomically consume the verified token before creating the user so replays fail
   const consumed = await RegistrationOtp.findOneAndDelete({
@@ -674,17 +688,24 @@ router.post(
     let user: IUser | null = null;
 
     if (lowered.includes('@')) {
-      user = await User.findOne({ email: lowered });
+      user = (await User.findOne({ email: lowered })
+        .select(LOGIN_USER_FIELDS)
+        .lean()) as unknown as IUser | null;
     } else if (isPhoneIdentifier(rawIdentifier)) {
       const normalized = normalizeMobileNumber(rawIdentifier);
-      user = await User.findOne({
-        $or: [
-          ...(normalized ? [{ normalizedMobile: normalized }] : []),
-          { mobile: rawIdentifier },
-        ],
-      });
+      user =
+        (normalized
+          ? ((await User.findOne({ normalizedMobile: normalized })
+              .select(LOGIN_USER_FIELDS)
+              .lean()) as unknown as IUser | null)
+          : null) ||
+        ((await User.findOne({ mobile: rawIdentifier })
+          .select(LOGIN_USER_FIELDS)
+          .lean()) as unknown as IUser | null);
     } else {
-      user = await User.findOne({ username: lowered });
+      user = (await User.findOne({ username: lowered })
+        .select(LOGIN_USER_FIELDS)
+        .lean()) as unknown as IUser | null;
     }
 
     if (!user) {
@@ -703,7 +724,7 @@ router.post(
       );
     }
 
-    const valid = await bcrypt.compare(password, user.passwordHash);
+    const { valid, needsRehash } = await verifyPassword(password, user.passwordHash);
     if (!valid) {
       throw new AppError(
         'Invalid email, mobile number, or password',
@@ -712,7 +733,8 @@ router.post(
       );
     }
 
-    const { accessToken, refreshToken } = await issueUserSession(user, req, res);
+    const upgradedHash = needsRehash ? await hashPassword(password) : undefined;
+    const { accessToken, refreshToken } = await issueUserSession(user, req, res, upgradedHash);
 
     return sendSuccess(
       res,
@@ -1033,7 +1055,7 @@ router.post(
       throw new AppError('Reset token or verification code is invalid', 400, 'INVALID_RESET_TOKEN');
     }
 
-    user.passwordHash = await bcrypt.hash(password, env.bcryptRounds);
+    user.passwordHash = await hashPassword(password);
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
     user.resetPasswordOtpHash = undefined;
@@ -1137,12 +1159,12 @@ router.post(
     const user = await User.findById(req.user!._id);
     if (!user) throw new AppError('User not found', 404, 'USER_NOT_FOUND');
 
-    const matches = await bcrypt.compare(req.body.currentPassword, user.passwordHash);
+    const { valid: matches } = await verifyPassword(req.body.currentPassword, user.passwordHash);
     if (!matches) {
       throw new AppError('Current password is incorrect', 400, 'WRONG_PASSWORD');
     }
 
-    user.passwordHash = await bcrypt.hash(req.body.newPassword, env.bcryptRounds);
+    user.passwordHash = await hashPassword(req.body.newPassword);
     user.refreshTokens = [];
     await user.save();
 

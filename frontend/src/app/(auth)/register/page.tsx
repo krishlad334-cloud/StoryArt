@@ -79,7 +79,7 @@ function RegisterFlow() {
   const digitRefs = useRef<Array<HTMLInputElement | null>>([]);
   const sendingOtpRef = useRef(false);
   const setUser = useStoryArtStore((s) => s.setUser);
-  const mergeGuestCart = useStoryArtStore((s) => s.mergeGuestCart);
+  const fetchCart = useStoryArtStore((s) => s.fetchCart);
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
@@ -345,7 +345,7 @@ function RegisterFlow() {
         setStoredAuthTokens(res.data.accessToken, res.data.refreshToken, res.data.user.role);
       }
       setUser(res.data.user);
-      await mergeGuestCart();
+      void fetchCart();
       pushToast({
         title: 'Collector account verified & created!',
         description: 'You can now sign in with your email address or mobile number.',

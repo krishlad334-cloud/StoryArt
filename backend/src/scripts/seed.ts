@@ -1,8 +1,8 @@
-import bcrypt from 'bcryptjs';
 import fs from 'fs/promises';
 import path from 'path';
 import { connectDatabase, disconnectDatabase } from '../config/database';
 import { env } from '../config/env';
+import { hashPassword } from '../utils/password';
 import { Address } from '../models/Address';
 import { Auction } from '../models/Auction';
 import { Bid } from '../models/Bid';
@@ -51,9 +51,11 @@ export const seedDatabase = async (skipDisconnect = false) => {
     process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD.length >= 8
       ? process.env.ADMIN_PASSWORD
       : 'StoryArtAdmin!2026';
-  const adminPass = await bcrypt.hash(adminRawPassword, env.bcryptRounds);
-  const staffPass = await bcrypt.hash('StoryArtAdmin!2026', env.bcryptRounds);
-  const collectorPass = await bcrypt.hash('Collector!2026', env.bcryptRounds);
+  const [adminPass, staffPass, collectorPass] = await Promise.all([
+    hashPassword(adminRawPassword),
+    hashPassword('StoryArtAdmin!2026'),
+    hashPassword('Collector!2026'),
+  ]);
 
   const superAdmin = await User.findOneAndUpdate(
     { email: adminEmail },

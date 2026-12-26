@@ -103,7 +103,7 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
   notificationsLoading: false,
   notificationsError: null,
 
-  setUser: (user) => set({ user }),
+  setUser: (user) => set({ user, authLoaded: true }),
   setAuthLoaded: (authLoaded) => set({ authLoaded }),
 
   fetchMe: async () => {

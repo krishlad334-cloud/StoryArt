@@ -1,13 +1,13 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Loader2, Lock, ShieldCheck } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Input } from '@/components/ui/primitives';
-import { apiFetch, setStoredAuthTokens } from '@/lib/api';
+import { apiFetch, getApiBaseUrl, setStoredAuthTokens } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 import { User } from '@/types';
 
@@ -22,6 +22,7 @@ function AdminLoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const submittedNavRef = useRef(false);
 
   const user = useStoryArtStore((s) => s.user);
   const authLoaded = useStoryArtStore((s) => s.authLoaded);
@@ -29,6 +30,13 @@ function AdminLoginForm() {
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
+    void fetch(`${getApiBaseUrl()}/health`, { method: 'GET', keepalive: true }).catch(
+      () => undefined
+    );
+  }, []);
+
+  useEffect(() => {
+    if (submittedNavRef.current) return;
     if (authLoaded && user && user.role !== 'customer') {
       const target = redirect.startsWith('/admin') && redirect !== '/admin/login'
         ? redirect
@@ -52,7 +60,7 @@ function AdminLoginForm() {
       );
 
       if (res.data.user.role === 'customer') {
-        await apiFetch('/auth/logout', {
+        void apiFetch('/auth/logout', {
           method: 'POST',
           body: res.data.refreshToken
             ? JSON.stringify({ refreshToken: res.data.refreshToken })
@@ -65,6 +73,7 @@ function AdminLoginForm() {
       if (res.data.accessToken || res.data.refreshToken) {
         setStoredAuthTokens(res.data.accessToken, res.data.refreshToken, res.data.user.role);
       }
+      submittedNavRef.current = true;
       pushToast({ title: `Welcome to Admin Studio, ${res.data.user.name}`, variant: 'success' });
       setUser(res.data.user);
 

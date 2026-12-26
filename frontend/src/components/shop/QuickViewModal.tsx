@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, X } from 'lucide-react';
 import { SafeImage } from '@/components/ui/SafeImage';
@@ -15,9 +16,12 @@ import {
 import { useStoryArtStore } from '@/store/useStore';
 
 export function QuickViewModal() {
+  const router = useRouter();
   const product = useStoryArtStore((s) => s.quickViewProduct);
   const setProduct = useStoryArtStore((s) => s.setQuickViewProduct);
+  const user = useStoryArtStore((s) => s.user);
   const addToCart = useStoryArtStore((s) => s.addToCart);
+  const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [adding, setAdding] = useState(false);
@@ -39,6 +43,17 @@ export function QuickViewModal() {
     : product.discountPrice ?? product.basePrice;
 
   const handleAdd = async () => {
+    if (!user) {
+      pushToast({
+        title: 'Sign in required',
+        description: 'Please sign in to add canvas art to your bag.',
+        variant: 'default',
+      });
+      const slugTarget = `/product/${product.slug}`;
+      setProduct(null);
+      router.push(`/login?redirect=${encodeURIComponent(slugTarget)}`);
+      return;
+    }
     setAdding(true);
     await addToCart({
       productId: product._id,

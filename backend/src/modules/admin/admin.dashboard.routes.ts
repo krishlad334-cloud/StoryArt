@@ -1,8 +1,7 @@
-import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { env, integrationStatus } from '../../config/env';
+import { integrationStatus } from '../../config/env';
 import { AuthenticatedRequest, requireAdmin, requirePermission } from '../../middlewares/auth';
 import { validateRequest } from '../../middlewares/validateRequest';
 import { Auction } from '../../models/Auction';
@@ -21,6 +20,7 @@ import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCatalog';
 import { hashToken, setAuthCookies, signAccessToken, signRefreshToken } from '../../utils/jwt';
+import { hashPassword, verifyPassword } from '../../utils/password';
 import { serializeUser } from '../auth/auth.routes';
 
 const router = Router();
@@ -327,7 +327,7 @@ router.post(
     const exists = await User.findOne({ email: req.body.email });
     if (exists) throw new AppError('Email already registered', 409, 'EMAIL_EXISTS');
 
-    const passwordHash = await bcrypt.hash(req.body.password, env.bcryptRounds);
+    const passwordHash = await hashPassword(req.body.password);
     const staff = await User.create({
       name: req.body.name,
       email: req.body.email,
@@ -405,7 +405,7 @@ router.patch(
     const admin = await User.findById(req.user!._id);
     if (!admin) throw new AppError('Administrator account not found', 404, 'USER_NOT_FOUND');
 
-    const matches = await bcrypt.compare(req.body.currentPassword, admin.passwordHash);
+    const { valid: matches } = await verifyPassword(req.body.currentPassword, admin.passwordHash);
     if (!matches) {
       throw new AppError('Current password is incorrect', 400, 'WRONG_PASSWORD');
     }
@@ -441,7 +441,7 @@ router.patch(
     }
 
     if (req.body.newPassword) {
-      admin.passwordHash = await bcrypt.hash(req.body.newPassword, env.bcryptRounds);
+      admin.passwordHash = await hashPassword(req.body.newPassword);
     }
 
     const familyId = crypto.randomUUID();

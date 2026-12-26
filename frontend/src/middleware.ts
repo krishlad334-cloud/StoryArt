@@ -5,6 +5,7 @@ const SESSION_REFRESH_COOKIE = 'story_art_session_refresh';
 const SESSION_ROLE_COOKIE = 'story_art_session_role';
 
 const PUBLIC_AUTH_ROUTES = ['/login', '/register', '/forgot-password', '/reset-password', '/admin/login'];
+const PUBLIC_LANDING_ROUTES = new Set(['/', '/landing']);
 const PUBLIC_ASSET_PREFIXES = ['/_next', '/api', '/images', '/uploads'];
 const PUBLIC_EXACT_PATHS = new Set(['/favicon.ico', '/icon.png', '/robots.txt', '/sitemap.xml']);
 
@@ -23,7 +24,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (matchesPrefix(pathname, PUBLIC_AUTH_ROUTES)) {
+  if (PUBLIC_LANDING_ROUTES.has(pathname) || matchesPrefix(pathname, PUBLIC_AUTH_ROUTES)) {
     const response = NextResponse.next();
     response.headers.set('Cache-Control', 'private, no-store, max-age=0');
     return response;

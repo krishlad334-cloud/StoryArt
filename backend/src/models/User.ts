@@ -65,7 +65,7 @@ const userSchema = new Schema<IUser>(
       trim: true,
       index: true,
     },
-    mobile: { type: String, required: true, trim: true, maxlength: 20 },
+    mobile: { type: String, required: true, trim: true, maxlength: 20, index: true },
     normalizedMobile: {
       type: String,
       trim: true,

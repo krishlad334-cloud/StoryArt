@@ -27,7 +27,6 @@ import { getOrSetCache } from '../../utils/memoryCache';
 const CARD_PRODUCT_PROJECTION = '-description -seo -customizerOptions';
 
 const router = Router();
-router.use(authenticate);
 
 const contactSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -138,7 +137,7 @@ router.get(
       };
     });
 
-    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
     return sendSuccess(res, payload);
   })
 );
@@ -152,7 +151,7 @@ router.get(
       }).lean()
     );
 
-    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
     return sendSuccess(res, {
       settings: publicSettings,
       integrations: {
@@ -233,6 +232,7 @@ const notifyAdminsOfVisitorInquiry = async (params: {
 
 router.post(
   '/contact',
+  authenticate,
   validateRequest({ body: contactSchema }),
   asyncHandler(async (req, res) => {
     const inquiry = await ContactInquiry.create(req.body);

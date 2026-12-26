@@ -1,13 +1,13 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Input } from '@/components/ui/primitives';
-import { apiFetch, setStoredAuthTokens } from '@/lib/api';
+import { apiFetch, getApiBaseUrl, setStoredAuthTokens } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 import { User } from '@/types';
 
@@ -25,13 +25,21 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [verifyMsg, setVerifyMsg] = useState('');
+  const submittedNavRef = useRef(false);
 
   const user = useStoryArtStore((s) => s.user);
   const authLoaded = useStoryArtStore((s) => s.authLoaded);
   const setUser = useStoryArtStore((s) => s.setUser);
-  const mergeGuestCart = useStoryArtStore((s) => s.mergeGuestCart);
+  const fetchCart = useStoryArtStore((s) => s.fetchCart);
   const fetchWishlist = useStoryArtStore((s) => s.fetchWishlist);
   const pushToast = useStoryArtStore((s) => s.pushToast);
+
+  useEffect(() => {
+    // Warm up backend TLS, server instance & DB pool while the user enters credentials
+    void fetch(`${getApiBaseUrl()}/health`, { method: 'GET', keepalive: true }).catch(
+      () => undefined
+    );
+  }, []);
 
   useEffect(() => {
     if (!verifyToken) return;
@@ -44,7 +52,7 @@ function LoginForm() {
   }, [verifyToken]);
 
   useEffect(() => {
-    if (!authLoaded || !user) return;
+    if (submittedNavRef.current || !authLoaded || !user) return;
     if (user.role !== 'customer') {
       router.replace(
         redirect && redirect.startsWith('/admin') && redirect !== '/admin/login'
@@ -75,27 +83,28 @@ function LoginForm() {
       if (res.data.accessToken || res.data.refreshToken) {
         setStoredAuthTokens(res.data.accessToken, res.data.refreshToken, res.data.user.role);
       }
-      setUser(res.data.user);
 
       if (isAdminIntent && res.data.user.role === 'customer') {
-        await Promise.allSettled([mergeGuestCart(), fetchWishlist()]);
+        setUser(res.data.user);
+        void Promise.allSettled([fetchCart(), fetchWishlist()]);
         setError(
           'Signed in with a Collector account. Administrator credentials are required for the Admin Portal.'
         );
         return;
       }
 
+      submittedNavRef.current = true;
       pushToast({ title: `Welcome back, ${res.data.user.name}`, variant: 'success' });
+      setUser(res.data.user);
+      void Promise.allSettled([fetchCart(), fetchWishlist()]);
 
       if (res.data.user.role !== 'customer') {
-        void Promise.allSettled([mergeGuestCart(), fetchWishlist()]);
         router.replace(
           redirect && redirect.startsWith('/admin') && redirect !== '/admin/login'
             ? redirect
             : '/admin/dashboard'
         );
       } else {
-        await Promise.allSettled([mergeGuestCart(), fetchWishlist()]);
         router.replace(redirect && !isAdminIntent ? redirect : '/account/profile');
       }
     } catch (err) {

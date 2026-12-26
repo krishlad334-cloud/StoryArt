@@ -6,23 +6,27 @@ import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { useStoryArtStore } from '@/store/useStore';
 
 export function StoreAuthGuard({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const pathname = usePathname() || '/';
   const router = useRouter();
   const user = useStoryArtStore((s) => s.user);
   const authLoaded = useStoryArtStore((s) => s.authLoaded);
 
-  useEffect(() => {
-    router.prefetch('/login');
-  }, [router]);
+  const isPublicLanding = pathname === '/' || pathname === '/landing';
 
   useEffect(() => {
-    if (!authLoaded || user) return;
+    if (!isPublicLanding) {
+      router.prefetch('/login');
+    }
+  }, [isPublicLanding, router]);
+
+  useEffect(() => {
+    if (isPublicLanding || !authLoaded || user) return;
     const search = typeof window !== 'undefined' ? window.location.search || '' : '';
-    const target = `${pathname || '/'}${search}`;
+    const target = `${pathname}${search}`;
     router.replace(`/login?redirect=${encodeURIComponent(target)}`);
-  }, [authLoaded, user, pathname, router]);
+  }, [isPublicLanding, authLoaded, user, pathname, router]);
 
-  if (!authLoaded || !user) {
+  if (!isPublicLanding && (!authLoaded || !user)) {
     return <StoryArtLoader fullScreen />;
   }
 

@@ -244,11 +244,19 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(adminAllowed.body.data.metrics.totalProducts).toBeGreaterThanOrEqual(10);
   });
 
-  it('Requires authentication across catalog, homepage, cart, orders, auctions, uploads, and payments', async () => {
+  it('Allows public landing APIs while requiring authentication across shop, catalog, cart, orders, auctions, uploads, payments, and contact', async () => {
+    const publicLandingRes = await Promise.all([
+      request(app).get('/api/v1/health'),
+      request(app).get('/api/v1/homepage'),
+      request(app).get('/api/v1/settings'),
+    ]);
+    for (const res of publicLandingRes) {
+      expect(res.status).toBe(200);
+    }
+
     const protectedRequests = await Promise.all([
       request(app).get('/api/v1/products'),
       request(app).get('/api/v1/categories'),
-      request(app).get('/api/v1/homepage'),
       request(app).get('/api/v1/auctions'),
       request(app).get('/api/v1/cart'),
       request(app).post('/api/v1/orders').send({}),
@@ -257,12 +265,51 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       request(app).post('/api/v1/payments/create').send({}),
       request(app).post('/api/v1/payments/verify').send({}),
       request(app).post('/api/v1/uploads/custom-frame'),
-      request(app).post('/api/v1/newsletter').send({ email: 'anon@example.com' }),
+      request(app).post('/api/v1/contact').send({
+        name: 'Anon Visitor',
+        email: 'anon@example.com',
+        subject: 'Question',
+        message: 'Testing unauthenticated contact guard.',
+      }),
     ]);
 
     for (const res of protectedRequests) {
       expect(res.status).toBe(401);
     }
+  });
+
+  it('Verifies legacy bcrypt hashes seamlessly and upgrades them to fast scrypt on login', async () => {
+    const bcrypt = await import('bcryptjs');
+    const { User } = await import('../src/models/User');
+    const legacyEmail = `legacy.bcrypt.${Date.now()}@storyart.gallery`;
+    const legacyHash = await bcrypt.default.hash('LegacyPass!2026', 8);
+
+    const created = await User.create({
+      name: 'Legacy Collector',
+      email: legacyEmail,
+      mobile: '+91 98100 99881',
+      passwordHash: legacyHash,
+      role: 'customer',
+      emailVerified: true,
+      accountStatus: 'active',
+    });
+
+    const firstLogin = await request(app).post('/api/v1/auth/login').send({
+      loginId: legacyEmail,
+      password: 'LegacyPass!2026',
+    });
+    expect(firstLogin.status).toBe(200);
+    expect(firstLogin.body.data.accessToken).toBeTruthy();
+
+    const upgraded = await User.findById(created._id).select('passwordHash').lean();
+    expect(upgraded?.passwordHash.startsWith('scrypt$')).toBe(true);
+
+    const secondLogin = await request(app).post('/api/v1/auth/login').send({
+      loginId: legacyEmail,
+      password: 'LegacyPass!2026',
+    });
+    expect(secondLogin.status).toBe(200);
+    await User.deleteOne({ _id: created._id });
   });
 
   it('Limits public product browsing to canvas artwork', async () => {

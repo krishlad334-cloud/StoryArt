@@ -20,6 +20,9 @@ const extractAccessToken = (req: Request): string | null => {
   return null;
 };
 
+const AUTH_USER_FIELDS =
+  '_id name username email mobile role accountStatus emailVerified mobileVerified createdAt';
+
 export const authenticate = async (
   req: AuthenticatedRequest,
   _res: Response,
@@ -32,7 +35,9 @@ export const authenticate = async (
     }
 
     const decoded = verifyAccessToken(token);
-    const user = await User.findById(decoded.userId).select('-passwordHash');
+    const user = (await User.findById(decoded.userId)
+      .select(AUTH_USER_FIELDS)
+      .lean()) as unknown as IUser | null;
 
     if (!user) {
       throw new AppError('Account no longer exists', 401, 'UNAUTHORIZED');
@@ -65,7 +70,9 @@ export const optionalAuth = async (
       return;
     }
     const decoded = verifyAccessToken(token);
-    const user = await User.findById(decoded.userId).select('-passwordHash');
+    const user = (await User.findById(decoded.userId)
+      .select(AUTH_USER_FIELDS)
+      .lean()) as unknown as IUser | null;
     if (user && user.accountStatus === 'active') {
       req.user = user;
     }

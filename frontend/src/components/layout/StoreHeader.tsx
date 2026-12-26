@@ -141,6 +141,11 @@ export function StoreHeader() {
               type="button"
               onClick={() => {
                 setNotificationsOpen(false);
+                if (!user) {
+                  setSearchOpen(false);
+                  router.push('/login?redirect=%2Fcart');
+                  return;
+                }
                 setCartDrawerOpen(true);
               }}
               className="relative inline-flex h-8 items-center gap-0.5 rounded-[3px] px-1 text-brown hover:bg-champagne/60 min-[360px]:h-9 min-[360px]:gap-1 min-[360px]:px-1.5 sm:h-10 sm:gap-1.5 sm:px-2.5"

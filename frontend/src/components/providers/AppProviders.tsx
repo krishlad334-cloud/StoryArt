@@ -99,6 +99,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         cancelIdleCallback?: (id: number) => void;
       };
       const warmRoutes = () => {
+        if (!useStoryArtStore.getState().user) return;
         router.prefetch('/shop');
         router.prefetch('/checkout');
       };

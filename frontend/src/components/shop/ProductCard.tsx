@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Eye, Heart, ShoppingBag } from 'lucide-react';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge } from '@/components/ui/primitives';
@@ -16,12 +17,15 @@ import { useStoryArtStore } from '@/store/useStore';
 import { Product } from '@/types';
 
 export function ProductCard({ product }: { product: Product }) {
+  const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [hoverLoaded, setHoverLoaded] = useState(false);
+  const user = useStoryArtStore((s) => s.user);
   const wishlistIds = useStoryArtStore((s) => s.wishlistIds);
   const toggleWishlist = useStoryArtStore((s) => s.toggleWishlist);
   const addToCart = useStoryArtStore((s) => s.addToCart);
   const setQuickViewProduct = useStoryArtStore((s) => s.setQuickViewProduct);
+  const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const isWishlisted = wishlistIds.includes(product._id);
   const primaryImage = getCanvasArtworkImageUrl(product.slug, product.images[0]?.url);
@@ -43,6 +47,15 @@ export function ProductCard({ product }: { product: Product }) {
   const handleQuickAdd = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (!user) {
+      pushToast({
+        title: 'Sign in required',
+        description: 'Please sign in to add canvas art to your bag.',
+        variant: 'default',
+      });
+      router.push(`/login?redirect=${encodeURIComponent(`/product/${product.slug}`)}`);
+      return;
+    }
     if (totalAvailable <= 0) return;
     setAdding(true);
     await addToCart({
@@ -51,6 +64,15 @@ export function ProductCard({ product }: { product: Product }) {
       quantity: 1,
     });
     setAdding(false);
+  };
+
+  const handleWishlistClick = () => {
+    if (!user) {
+      void toggleWishlist(product._id);
+      router.push(`/login?redirect=${encodeURIComponent(`/product/${product.slug}`)}`);
+      return;
+    }
+    void toggleWishlist(product._id);
   };
 
   return (
@@ -124,7 +146,7 @@ export function ProductCard({ product }: { product: Product }) {
           {/* Wishlist Heart */}
           <button
             type="button"
-            onClick={() => void toggleWishlist(product._id)}
+            onClick={handleWishlistClick}
             aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
             className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full border border-[#DBD2C1]/90 bg-[#FAF6EE]/95 text-brown shadow-xs backdrop-blur-xs transition-[background-color,transform] hover:bg-white active:scale-90 sm:right-2.5 sm:top-2.5 sm:h-9 sm:w-9"
           >

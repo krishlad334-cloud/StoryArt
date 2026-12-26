@@ -1,7 +1,6 @@
-import bcrypt from 'bcryptjs';
 import { connectDatabase, disconnectDatabase } from '../config/database';
-import { env } from '../config/env';
 import { User } from '../models/User';
+import { hashPassword } from '../utils/password';
 
 const createAdmin = async () => {
   const email = process.env.ADMIN_EMAIL?.toLowerCase().trim();
@@ -30,7 +29,7 @@ const createAdmin = async () => {
       }
     }
 
-    const passwordHash = await bcrypt.hash(password, env.bcryptRounds);
+    const passwordHash = await hashPassword(password);
 
     if (existing) {
       existing.email = email;

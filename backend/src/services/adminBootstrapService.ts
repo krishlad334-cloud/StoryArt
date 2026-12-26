@@ -1,6 +1,6 @@
-import bcrypt from 'bcryptjs';
 import { env } from '../config/env';
 import { User } from '../models/User';
+import { hashPassword } from '../utils/password';
 import { normalizeMobileNumber } from '../utils/phone';
 
 export const ensureNormalizedUserMobiles = async (): Promise<void> => {
@@ -42,7 +42,7 @@ export const ensureInitialAdmin = async (): Promise<void> => {
     return;
   }
 
-  const passwordHash = await bcrypt.hash(password, env.bcryptRounds);
+  const passwordHash = await hashPassword(password);
   await User.create({
     name,
     ...(username ? { username } : {}),

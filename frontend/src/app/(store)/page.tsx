@@ -10,15 +10,10 @@ async function getHomepageData(): Promise<HomepagePayload> {
     const cookieStore = await cookies();
     const token =
       cookieStore.get(SESSION_ACCESS_COOKIE)?.value || cookieStore.get('accessToken')?.value;
-    if (!token) {
-      throw new Error('Authentication required');
-    }
     const res = await fetch(`${API_BASE_URL}/homepage`, {
       cache: 'no-store',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      signal: AbortSignal.timeout(1800),
+      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+      signal: AbortSignal.timeout(1200),
     });
     if (res.ok) {
       const json = (await res.json()) as { data?: HomepagePayload };

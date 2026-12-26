@@ -79,11 +79,21 @@ const signInAsCollector = async (
 };
 
 test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () => {
-  test('Requires login across the entire site, persists session in open browser/tabs, blocks customer admin access, and clears on browser close', async ({
+  test('Landing page (/ & /landing) opens directly without login, protected flows require fast login, and session clears on browser close', async ({
     browser,
     page,
   }) => {
-    for (const protectedRoute of ['/', '/shop', '/collections', '/auction', '/account/profile']) {
+    // 1. Opening shared landing URL directly opens Landing Page instead of Login Page
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { name: /Canvas art for walls with a story/i })).toBeVisible();
+
+    await page.goto('/landing');
+    await expect(page).toHaveURL(/\/landing$/);
+    await expect(page.getByRole('heading', { name: /Canvas art for walls with a story/i })).toBeVisible();
+
+    // 2. Proceeding further beyond landing (Shop, Collections, Auction, Account, Admin) enforces login
+    for (const protectedRoute of ['/shop', '/collections', '/auction', '/account/profile']) {
       await page.goto(protectedRoute);
       await page.waitForURL(/\/login/);
       await expect(page.getByRole('heading', { name: /Collector Sign In/i })).toBeVisible();
@@ -93,8 +103,19 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     await page.waitForURL(/\/admin\/login/);
     await expect(page.getByRole('heading', { name: /Administrator Sign In/i })).toBeVisible();
 
-    await signInAsCollector(page, '/');
-    await expect(page.getByRole('heading', { name: /Canvas art for walls with a story/i })).toBeVisible();
+    // 3. Clicking forward from Landing -> Shop prompts login and signs in fast (< 2.5s) back to /shop
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Shop canvas art', exact: true }).first().click();
+    await page.waitForURL(/\/login\?redirect=%2Fshop/);
+
+    await page.getByLabel(/Email Address, Mobile Number, or Login ID/i).fill('collector@storyart.gallery');
+    await page.getByPlaceholder('••••••••').fill('Collector!2026');
+    const loginStartMs = Date.now();
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await page.waitForURL(/\/shop$/);
+    const loginDurationMs = Date.now() - loginStartMs;
+    expect(loginDurationMs).toBeLessThan(2500);
+    await expect(page.getByRole('heading', { name: /Canvas Art for Every Room/i })).toBeVisible();
 
     const localStorageAuthCount = await page.evaluate(() =>
       ['story_art_access_token', 'story_art_refresh_token', 'story_art_user_role'].filter((key) =>
@@ -109,11 +130,11 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     expect(accessCookie?.expires).toBe(-1);
 
     await page.reload({ waitUntil: 'networkidle' });
-    await expect(page.getByRole('heading', { name: /Canvas art for walls with a story/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Canvas Art for Every Room/i })).toBeVisible();
 
     const secondTab = await page.context().newPage();
-    await secondTab.goto('/shop');
-    await expect(secondTab.getByRole('heading', { name: /Canvas Art for Every Room/i })).toBeVisible();
+    await secondTab.goto('/collections');
+    await expect(secondTab.getByRole('heading', { name: /Canvas Collections/i })).toBeVisible();
 
     await page.goto('/admin/dashboard');
     await expect(page).not.toHaveURL(/\/admin\/dashboard/);
@@ -122,8 +143,10 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
     try {
       const restartedPage = await freshBrowserContext.newPage();
       await restartedPage.goto('/');
+      await expect(restartedPage).toHaveURL(/\/$/);
+      await expect(restartedPage.getByRole('heading', { name: /Canvas art for walls with a story/i })).toBeVisible();
+      await restartedPage.goto('/shop');
       await restartedPage.waitForURL(/\/login/);
-      await expect(restartedPage.getByRole('heading', { name: /Collector Sign In/i })).toBeVisible();
     } finally {
       await freshBrowserContext.close();
     }
@@ -142,7 +165,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
   test('Homepage & /landing render the canvas collection with zero horizontal overflow', async ({
     page,
   }) => {
-    await signInAsCollector(page, '/');
+    await page.goto('/');
     await expect(page.getByRole('heading', { name: /Canvas art for walls with a story/i })).toBeVisible();
     await expect(
       page.getByRole('link', { name: 'Shop canvas art', exact: true }).first()
@@ -176,7 +199,6 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
   });
 
   test('An empty homepage feed still shows the supplied canvas artworks', async ({ page }) => {
-    await signInAsCollector(page, '/');
     await page.route('**/api/v1/homepage*', (route) =>
       route.fulfill({
         json: {
@@ -193,7 +215,7 @@ test.describe('STORY ART Canvas Storefront E2E & Responsive Verification', () =>
         },
       })
     );
-    await page.reload();
+    await page.goto('/');
 
     for (const title of [
       'Alpine Sunset Five-Panel Canvas Set',
