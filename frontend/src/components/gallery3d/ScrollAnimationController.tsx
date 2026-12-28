@@ -48,7 +48,7 @@ class CanvasErrorBoundary extends React.Component<
 
 const SCENE_MARKERS: Array<{ id: GallerySceneId; num: string; label: string; targetProgress: number }> = [
   { id: 'living-room', num: '01', label: 'Living Room', targetProgress: 0.02 },
-  { id: 'product-showcase', num: '02', label: 'Canvas Wall', targetProgress: 0.25 },
+  { id: 'product-showcase', num: '02', label: 'Canvas Wall', targetProgress: 0.255 },
   { id: 'art-gallery', num: '03', label: 'Art Gallery', targetProgress: 0.72 },
   { id: 'final-showcase', num: '04', label: 'Grand Finale', targetProgress: 0.96 },
 ];
@@ -85,9 +85,8 @@ function getGallerySpotFromProgress(p: number): number {
 }
 
 /**
- * ScrollAnimationController
- * Coordinates GSAP ScrollTrigger pinned choreography across all 4 continuous 3D scenes:
- * Scene 1 Living Room -> Scene 2 Wall Canvas Showcase -> Scene 3 Luxury Art Gallery -> Scene 4 Grand Finale.
+ * Full-screen continuous GSAP ScrollTrigger controller coordinating all 4 3D gallery scenes:
+ * Living Room -> Wall Canvas Showcase -> Left Hallway -> Luxury Art Gallery -> Grand Atrium Finale.
  */
 export function ScrollAnimationController({
   homepageData,
@@ -115,7 +114,6 @@ export function ScrollAnimationController({
     [homepageData]
   );
 
-  // Detect WebGL capability, reduced-motion preference & hardware tier cleanly on mount
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const perfTier = detectDevicePerformanceTier();
@@ -137,18 +135,17 @@ export function ScrollAnimationController({
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  // GSAP ScrollTrigger continuous 4-scene scrub controller (reversible both up & down)
   useEffect(() => {
     if (renderMode !== 'webgl' || !wrapperRef.current) return undefined;
 
-    const scrollDistance = isMobile ? 3400 : 4400;
+    const scrollDistance = isMobile ? 3600 : 4800;
     const proxy = { progress: 0 };
 
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: wrapperRef.current,
-          start: () => (window.innerWidth >= 640 ? 'top 80px' : 'top 64px'),
+          start: 'top top',
           end: `+=${scrollDistance}`,
           pin: true,
           scrub: 0.9,
@@ -187,7 +184,6 @@ export function ScrollAnimationController({
     };
   }, [renderMode, isMobile]);
 
-  // Refresh ScrollTrigger measurements whenever async homepage data swaps catalog items
   useEffect(() => {
     if (renderMode !== 'webgl') return;
     const id = window.requestAnimationFrame(() => {
@@ -229,9 +225,9 @@ export function ScrollAnimationController({
         ref={wrapperRef}
         data-testid="storyart-3d-gallery-stage"
         aria-label="Story Art 3D Architectural Showroom & Gallery Experience"
-        className="relative h-[calc(100dvh-4rem)] w-full overflow-hidden bg-[#EFE7D9] sm:h-[calc(100dvh-5rem)]"
+        className="relative h-[100dvh] w-full overflow-hidden bg-[#EFE8DC]"
       >
-        {/* Instant First-Paint Luxury Poster Backing Until WebGL Canvas Ready */}
+        {/* Instant First-Paint Poster Backing Until WebGL Canvas Renders */}
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute inset-0 z-0 transition-opacity duration-700 ${
@@ -248,7 +244,7 @@ export function ScrollAnimationController({
             fetchPriority="high"
             className="h-full w-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#102C25]/70 via-[#102C25]/25 to-[#102C25]/40" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#102C25]/55 via-transparent to-[#102C25]/20" />
         </div>
 
         {/* Continuous 3D WebGL Environment */}
@@ -264,34 +260,34 @@ export function ScrollAnimationController({
           </div>
         )}
 
-        {/* Scene 1 Opening Luxury Living Room Overlay */}
+        {/* Scene 1 Opening Architectural Brand Identity Overlay */}
         <div
           aria-hidden={activeScene !== 'living-room'}
-          className={`pointer-events-none absolute inset-0 z-20 flex flex-col justify-between px-4 pb-20 pt-4 transition-all duration-500 sm:px-8 sm:pb-8 sm:pt-7 lg:px-14 lg:pt-8 ${
+          className={`pointer-events-none absolute inset-0 z-20 flex flex-col justify-between px-4 pb-20 pt-20 transition-all duration-500 sm:px-8 sm:pb-8 sm:pt-24 lg:px-14 ${
             activeScene === 'living-room'
               ? 'translate-y-0 opacity-100'
               : '-translate-y-4 opacity-0'
           }`}
         >
-          <div className="max-w-2xl rounded-[4px] bg-gradient-to-br from-[#F7F2E7]/90 via-[#F7F2E7]/78 to-[#F7F2E7]/35 p-5 shadow-[0_18px_40px_-18px_rgba(16,44,37,0.28)] backdrop-blur-sm sm:p-7">
+          <div className="max-w-xl rounded-[4px] bg-[#F9F5EC]/78 p-4 shadow-[0_14px_38px_-16px_rgba(16,44,37,0.22)] backdrop-blur-sm sm:p-6">
             <p className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#28594B] sm:text-[11px]">
               <Sparkles className="h-3.5 w-3.5" />
               Story Art Studio · 3D Architectural Showroom
             </p>
-            <h1 className="mt-3 font-serif text-[36px] font-medium leading-[1.04] tracking-[-0.015em] text-[#183D34] sm:text-5xl lg:text-[62px]">
+            <h1 className="mt-2 font-serif text-[30px] font-medium leading-[1.06] tracking-[-0.015em] text-[#183D34] sm:text-5xl lg:text-[54px]">
               Transform Your Walls Into Art
             </h1>
-            <p className="mt-3 max-w-lg text-sm leading-relaxed text-[#394840] sm:text-base">
-              Discover premium canvas artwork designed to make every space extraordinary.
+            <p className="mt-2.5 max-w-lg text-xs leading-relaxed text-[#394840] sm:text-[15px]">
+              Discover beautiful canvas artwork that brings your living space to life.
             </p>
           </div>
 
-          {/* Bottom Minimal Scroll Prompt + Quick Skip (left-aligned clear of WhatsApp FAB) */}
+          {/* Bottom Minimal Scroll Cue + Catalog Shortcut */}
           <div className="flex flex-wrap items-center justify-start gap-2.5 sm:gap-3">
             <button
               type="button"
-              onClick={() => scrollToProgress(0.25)}
-              className="pointer-events-auto inline-flex items-center gap-2.5 rounded-full border border-[#183D34]/25 bg-[#FBF8F1]/90 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#183D34] shadow-sm backdrop-blur-sm transition-colors hover:bg-white"
+              onClick={() => scrollToProgress(0.255)}
+              className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-[#183D34]/25 bg-[#FBF8F1]/90 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#183D34] shadow-sm backdrop-blur-sm transition-colors hover:bg-white"
             >
               <span>Scroll to Explore</span>
               <ArrowDown className="h-3.5 w-3.5 animate-bounce" />
@@ -300,7 +296,7 @@ export function ScrollAnimationController({
             <a
               href="#featured-collections"
               onClick={scrollToCatalog}
-              className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-[#183D34]/20 bg-[#183D34]/85 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F7F2E7] backdrop-blur-sm transition-colors hover:bg-[#102C25]"
+              className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-[#183D34]/20 bg-[#183D34]/90 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F7F2E7] backdrop-blur-sm transition-colors hover:bg-[#102C25]"
             >
               Browse Catalog
               <ArrowRight className="h-3 w-3" />
@@ -311,7 +307,7 @@ export function ScrollAnimationController({
         {/* Scene 2 Subtle Architectural Header Cue */}
         <div
           aria-hidden={activeScene !== 'product-showcase'}
-          className={`pointer-events-none absolute left-4 top-4 z-20 transition-all duration-500 sm:left-8 sm:top-6 lg:left-14 ${
+          className={`pointer-events-none absolute left-4 top-20 z-20 transition-all duration-500 sm:left-8 sm:top-24 lg:left-14 ${
             scene2PanelVisible ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0'
           }`}
         >
@@ -365,7 +361,7 @@ export function ScrollAnimationController({
         {/* Scene 4 Grand Exhibition Atrium Finale Overlay */}
         <div
           aria-hidden={!scene4Visible}
-          className={`pointer-events-none absolute inset-0 z-30 flex items-center justify-center px-4 pb-16 transition-all duration-700 sm:pb-6 ${
+          className={`pointer-events-none absolute inset-0 z-30 flex items-center justify-center px-4 pb-16 pt-20 transition-all duration-700 sm:pb-8 sm:pt-24 ${
             scene4Visible ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
           }`}
         >

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -17,7 +17,14 @@ import { NotificationBellMenu } from './NotificationBellMenu';
 import { cn } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 
-const NAV_LINKS = [
+const NAV_LINKS_LANDING = [
+  { href: '/', label: 'Home' },
+  { href: '/shop', label: 'Shop' },
+  { href: '/collections', label: 'Collections' },
+  { href: '/about', label: 'About Us' },
+];
+
+const NAV_LINKS_INNER = [
   { href: '/shop', label: 'Shop' },
   { href: '/collections', label: 'Collections' },
   { href: '/shop?category=roller-blinds', label: 'Roller Blinds' },
@@ -27,11 +34,28 @@ const NAV_LINKS = [
 ];
 
 export function StoreHeader() {
-  const pathname = usePathname();
+  const pathname = usePathname() || '/';
   const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [scrolledPastHero, setScrolledPastHero] = useState(false);
+
+  const isLandingPage = pathname === '/' || pathname === '/landing';
+  const navLinks = isLandingPage ? NAV_LINKS_LANDING : NAV_LINKS_INNER;
+
+  useEffect(() => {
+    if (!isLandingPage) {
+      setScrolledPastHero(false);
+      return undefined;
+    }
+    const onScroll = () => {
+      setScrolledPastHero(window.scrollY > 40);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [isLandingPage]);
 
   const user = useStoryArtStore((s) => s.user);
   const cart = useStoryArtStore((s) => s.cart);
@@ -50,7 +74,16 @@ export function StoreHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-border bg-ivory/95 backdrop-blur-md print:hidden">
+      <header
+        className={cn(
+          'z-50 transition-colors duration-300 print:hidden',
+          isLandingPage
+            ? scrolledPastHero || searchOpen
+              ? 'fixed inset-x-0 top-0 border-b border-border bg-ivory/95 backdrop-blur-md'
+              : 'fixed inset-x-0 top-0 border-b border-[#183D34]/10 bg-[#FAF6EE]/50 backdrop-blur-md'
+            : 'sticky top-0 border-b border-border bg-ivory/95 backdrop-blur-md'
+        )}
+      >
         <a
           href="#main-content"
           className="sr-only fixed left-3 top-3 z-[70] rounded-[3px] bg-brown px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white focus:not-sr-only"
@@ -69,8 +102,11 @@ export function StoreHeader() {
 
           {/* Center: Clean Editorial Nav Links */}
           <nav className="hidden items-center gap-4 lg:flex xl:gap-6 2xl:gap-8" aria-label="Main navigation">
-            {NAV_LINKS.map((link) => {
-              const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
+            {navLinks.map((link) => {
+              const active =
+                link.href === '/'
+                  ? pathname === '/'
+                  : pathname === link.href || pathname.startsWith(`${link.href}/`);
               return (
                 <Link
                   key={link.href}

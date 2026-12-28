@@ -3,7 +3,7 @@
 import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { FramedCanvas3D } from './FramedCanvas3D';
+import { CanvasFrame3D } from './CanvasFrame3D';
 import type { ShowcaseArtwork } from './types';
 
 interface CanvasProductShowcaseProps {
@@ -12,16 +12,16 @@ interface CanvasProductShowcaseProps {
   lowPower?: boolean;
 }
 
-const WALL_CENTER_X = -0.3;
-const WALL_CENTER_Y = 1.92;
-const WALL_SURFACE_Z = 0.125;
+const WALL_CENTER_X = 0.72;
+const WALL_CENTER_Y = 2.04;
+const WALL_SURFACE_Z = 0.028;
 
-// Scroll sub-windows within Scene 2 (overall progress 0.19 -> 0.57)
+// Scroll sub-windows within Scene 2 (overall progress 0.18 -> 0.56)
 const SLOTS: Array<[number, number, number, number]> = [
   // [enterStart, settledStart, settledEnd, exitEnd]
   [0.18, 0.23, 0.30, 0.34],
   [0.31, 0.35, 0.43, 0.47],
-  [0.44, 0.48, 0.56, 0.62],
+  [0.44, 0.48, 0.55, 0.61],
 ];
 
 function smoothStepRange(val: number, min: number, max: number): number {
@@ -32,8 +32,9 @@ function smoothStepRange(val: number, min: number, max: number): number {
 }
 
 /**
- * Scene 2: Animates curated 3D canvas artworks sequentially into the living room feature wall.
- * Each frame arrives slightly forward in 3D space before gliding seamlessly flush onto the wall.
+ * Scene 2: Animates real 3D canvas artworks sequentially into the living room central
+ * wall above the sectional sofa—entering forward in 3D space, rotating into alignment,
+ * and settling flush onto the plaster wall under museum ceiling spotlights.
  */
 export function CanvasProductShowcase({
   artworks,
@@ -42,14 +43,19 @@ export function CanvasProductShowcase({
 }: CanvasProductShowcaseProps) {
   const itemRefs = useRef<Array<THREE.Group | null>>([]);
   const spotlightRef = useRef<THREE.PointLight | null>(null);
+  const haloMeshRef = useRef<THREE.Mesh | null>(null);
 
   useFrame(({ clock }) => {
     const p = progressRef.current;
 
+    const showcasePresence =
+      smoothStepRange(p, 0.17, 0.24) * (1 - smoothStepRange(p, 0.55, 0.62));
+
     if (spotlightRef.current) {
-      const showcasePresence =
-        smoothStepRange(p, 0.16, 0.24) * (1 - smoothStepRange(p, 0.57, 0.64));
-      spotlightRef.current.intensity = showcasePresence * 2.4;
+      spotlightRef.current.intensity = showcasePresence * 2.5;
+    }
+    if (haloMeshRef.current) {
+      haloMeshRef.current.visible = showcasePresence > 0.03;
     }
 
     artworks.forEach((_, idx) => {
@@ -69,18 +75,17 @@ export function CanvasProductShowcase({
       const enterT = smoothStepRange(p, enterStart, settledStart);
       const exitT = isLast ? 0 : smoothStepRange(p, settledEnd, exitEnd);
 
-      // Subtle breathing micro-motion only while mounted flush in focus
       const settledWeight = enterT * (1 - exitT);
-      const idleFloat = Math.sin(clock.getElapsedTime() * 1.1 + idx) * 0.008 * settledWeight;
+      const idleFloat = Math.sin(clock.getElapsedTime() * 1.1 + idx) * 0.006 * settledWeight;
 
-      // Non-slider 3D entrance: forward in Z -> settles flush on wall -> drifts gracefully aside
-      const zOffset = (1 - enterT) * 0.82 + exitT * 0.42;
-      const xOffset = (1 - enterT) * 0.45 - exitT * 1.45;
-      const yOffset = (1 - enterT) * 0.22 + exitT * 0.26 + idleFloat;
-      const rotY = (1 - enterT) * -0.22 + exitT * 0.28;
-      const rotX = (1 - enterT) * 0.06;
+      // 3D physical installation: moves forward in depth, pivots slightly into perspective, settles on wall
+      const zOffset = (1 - enterT) * 0.9 + exitT * 0.48;
+      const xOffset = (1 - enterT) * 0.48 - exitT * 1.35;
+      const yOffset = (1 - enterT) * 0.2 + exitT * 0.25 + idleFloat;
+      const rotY = (1 - enterT) * -0.24 + exitT * 0.26;
+      const rotX = (1 - enterT) * 0.05;
       const scaleVal = THREE.MathUtils.clamp(
-        (0.76 + 0.24 * enterT) * (1 - exitT * 0.35),
+        (0.76 + 0.24 * enterT) * (1 - exitT * 0.32),
         0.01,
         1
       );
@@ -97,19 +102,20 @@ export function CanvasProductShowcase({
 
   return (
     <group name="canvas-product-showcase">
-      {/* Architectural Picture Rail Bar mounted gracefully above showcase slot */}
-      <mesh position={[WALL_CENTER_X, 3.08, WALL_SURFACE_Z + 0.04]} castShadow={!lowPower}>
-        <boxGeometry args={[1.6, 0.035, 0.08]} />
-        <meshStandardMaterial color="#B89B66" metalness={0.72} roughness={0.3} />
-      </mesh>
       <pointLight
         ref={spotlightRef}
-        position={[WALL_CENTER_X, 2.95, 0.65]}
+        position={[WALL_CENTER_X, 3.1, 0.72]}
         color="#FFF2DC"
         intensity={0}
-        distance={5.5}
+        distance={5.8}
         decay={1.8}
       />
+
+      {/* Subtle warm top spotlight cone glow visible only during Scene 2 installation */}
+      <mesh ref={haloMeshRef} position={[WALL_CENTER_X, 3.02, 0.02]} visible={false}>
+        <planeGeometry args={[2.8, 1.3]} />
+        <meshBasicMaterial color="#FFF6E2" transparent opacity={0.1} depthWrite={false} />
+      </mesh>
 
       {artworks.slice(0, 3).map((artwork, idx) => (
         <group
@@ -118,9 +124,8 @@ export function CanvasProductShowcase({
             itemRefs.current[idx] = el;
           }}
           visible={false}
-          position={[WALL_CENTER_X, WALL_CENTER_Y, WALL_SURFACE_Z]}
         >
-          <FramedCanvas3D
+          <CanvasFrame3D
             artworkUrl={artwork.imageUrl}
             fallbackUrl={artwork.fallbackUrl}
             widthMeters={artwork.dimensionsMeters[0]}

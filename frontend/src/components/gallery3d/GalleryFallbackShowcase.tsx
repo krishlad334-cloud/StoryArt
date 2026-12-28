@@ -64,7 +64,7 @@ export function GalleryFallbackShowcase({ artworks }: GalleryFallbackShowcasePro
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#102C25]/92 via-[#15342C]/75 to-transparent" />
         </div>
-        <div className="gallery-container relative z-10 py-16 sm:py-24 lg:py-28">
+        <div className="gallery-container relative z-10 py-20 sm:py-28 lg:py-32">
           <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-[#C8D5CE]">
             <Sparkles className="h-3.5 w-3.5" />
             Story Art Studio · Exhibition Showroom
@@ -73,7 +73,7 @@ export function GalleryFallbackShowcase({ artworks }: GalleryFallbackShowcasePro
             Transform Your Walls Into Art
           </h1>
           <p className="mt-4 max-w-lg text-sm leading-relaxed text-[#E2ECE6]/90 sm:text-base">
-            Discover premium canvas artwork designed to make every space extraordinary.
+            Discover beautiful canvas artwork that brings your living space to life.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <a

@@ -11,46 +11,46 @@ export const DEFAULT_SHOWCASE_ARTWORKS: ShowcaseArtwork[] = [
     sizeLabel: '24 × 36 Inches',
     price: 2499,
     originalPrice: 3499,
-    imageUrl: '/images/canvas-earth-horizon.jpg',
-    fallbackUrl: '/images/canvas-earth-horizon.jpg',
+    imageUrl: '/images/showcase/gold-abstract-horizon.jpg',
+    fallbackUrl: '/images/showcase/gold-abstract-horizon.jpg',
     categoryLabel: 'Signature Canvas',
-    materialLabel: '380 GSM Unframed Gallery-Wrapped Canvas',
-    orientation: 'landscape',
-    frameTone: 'brass',
-    inStock: true,
-    dimensionsMeters: [1.85, 1.32],
-  },
-  {
-    key: 'showcase-terracotta-impasto',
-    slug: 'terracotta-horizon-impasto-canvas',
-    title: 'Terracotta Horizon Impasto Canvas',
-    sizeLabel: '24 × 30 Inches',
-    price: 5490,
-    originalPrice: 6490,
-    imageUrl: '/images/impasto-terracotta-oak.jpg',
-    fallbackUrl: '/images/impasto-terracotta-oak.jpg',
-    categoryLabel: 'Abstract Collection',
-    materialLabel: 'Textured Belgian Linen Canvas',
-    orientation: 'portrait',
-    frameTone: 'walnut',
-    inStock: true,
-    dimensionsMeters: [1.42, 1.72],
-  },
-  {
-    key: 'showcase-coastal-serenity',
-    slug: 'coastal-horizon-tranquility-canvas',
-    title: 'Coastal Horizon Tranquility Canvas',
-    sizeLabel: '30 × 40 Inches',
-    price: 4950,
-    originalPrice: 5890,
-    imageUrl: '/images/canvas-art/coastal-horizon-canvas.jpg',
-    fallbackUrl: '/images/canvas-art/coastal-horizon-canvas.jpg',
-    categoryLabel: 'Serene Horizon',
-    materialLabel: 'Cotton-Linen Gallery Wrap',
+    materialLabel: '380 GSM Gallery-Wrapped Canvas · Matte Aluminum Frame',
     orientation: 'landscape',
     frameTone: 'charcoal',
     inStock: true,
-    dimensionsMeters: [1.92, 1.36],
+    dimensionsMeters: [2.42, 1.32],
+  },
+  {
+    key: 'showcase-onyx-gold-flow',
+    slug: 'onyx-gold-abstract-flow',
+    title: 'Onyx & Gold Leaf Horizon',
+    sizeLabel: '30 × 40 Inches',
+    price: 4950,
+    originalPrice: 5990,
+    imageUrl: '/images/showcase/portrait-gold-onyx-wave.jpg',
+    fallbackUrl: '/images/showcase/portrait-gold-onyx-wave.jpg',
+    categoryLabel: 'Luxury Canvas Collection',
+    materialLabel: 'Cotton-Linen Texture Relief',
+    orientation: 'portrait',
+    frameTone: 'charcoal',
+    inStock: true,
+    dimensionsMeters: [1.38, 1.72],
+  },
+  {
+    key: 'showcase-crimson-maple-sunset',
+    slug: 'crimson-maple-sunset-horizon',
+    title: 'Crimson Maple Sunset Panorama',
+    sizeLabel: '24 × 42 Inches',
+    price: 3890,
+    originalPrice: 4690,
+    imageUrl: '/images/showcase/crimson-maple-sunset.jpg',
+    fallbackUrl: '/images/showcase/crimson-maple-sunset.jpg',
+    categoryLabel: 'Nature Collection',
+    materialLabel: 'Archival Pigment Fine-Art Canvas',
+    orientation: 'landscape',
+    frameTone: 'charcoal',
+    inStock: true,
+    dimensionsMeters: [2.45, 1.32],
   },
 ];
 
@@ -68,26 +68,25 @@ function computeDimensionsMeters(
           orientation === 'landscape' || orientation === 'panoramic'
             ? Math.max(a, b) / Math.min(a, b)
             : Math.min(a, b) / Math.max(a, b);
-        const clampedAspect = Math.min(1.85, Math.max(0.66, aspect));
+        const clampedAspect = Math.min(1.9, Math.max(0.68, aspect));
         if (clampedAspect >= 1) {
-          return [1.85, Number((1.85 / clampedAspect).toFixed(2))];
+          return [2.25, Number((2.25 / clampedAspect).toFixed(2))];
         }
         return [Number((1.72 * clampedAspect).toFixed(2)), 1.72];
       }
     }
   }
-  if (orientation === 'square') return [1.55, 1.55];
-  if (orientation === 'landscape' || orientation === 'panoramic') return [1.92, 1.34];
-  return [1.38, 1.72];
+  if (orientation === 'square') return [1.58, 1.58];
+  if (orientation === 'landscape' || orientation === 'panoramic') return [2.35, 1.34];
+  return [1.36, 1.7];
 }
 
 function formatInchesLabel(raw?: string): string {
   if (!raw) return '24 × 36 Inches';
-  const cleaned = raw.replace(/in\b/i, 'Inches').replace(/x/i, ' × ').replace(/\s+/g, ' ').trim();
-  return cleaned;
+  return raw.replace(/in\b/i, 'Inches').replace(/x/i, ' × ').replace(/\s+/g, ' ').trim();
 }
 
-const FRAME_TONES: Array<ShowcaseArtwork['frameTone']> = ['brass', 'walnut', 'charcoal'];
+const FRAME_TONES: Array<ShowcaseArtwork['frameTone']> = ['charcoal', 'walnut', 'brass'];
 
 export function buildShowcaseArtworksFromHomepage(data?: HomepagePayload | null): ShowcaseArtwork[] {
   if (!data) return DEFAULT_SHOWCASE_ARTWORKS;
@@ -125,7 +124,7 @@ export function buildShowcaseArtworksFromHomepage(data?: HomepagePayload | null)
     const rawImg = product.images?.find((img) => img.isPrimary)?.url || product.images?.[0]?.url;
     const fallbackUrl =
       DEFAULT_SHOWCASE_ARTWORKS[index % DEFAULT_SHOWCASE_ARTWORKS.length]?.fallbackUrl ||
-      '/images/canvas-earth-horizon.jpg';
+      '/images/showcase/gold-abstract-horizon.jpg';
 
     return {
       key: `db-${product._id}`,
@@ -150,7 +149,6 @@ export function buildShowcaseArtworksFromHomepage(data?: HomepagePayload | null)
     };
   });
 
-  // Pad cleanly to 3 canvases if DB currently has fewer than 3 non-blind artworks
   while (mapped.length < 3) {
     const fallback = DEFAULT_SHOWCASE_ARTWORKS[mapped.length];
     if (!mapped.some((item) => item.slug === fallback.slug)) {
@@ -167,66 +165,66 @@ export const GALLERY_COLLECTION_SPOTS: GalleryCollectionSpot[] = [
   {
     key: 'abstract-collection',
     label: 'Abstract Collection',
-    subtitle: 'Warm mineral impasto & expressive palette-knife forms',
+    subtitle: 'Impasto gold leaf, charcoal & warm mineral canvas reliefs',
     href: '/shop?category=abstract-art',
-    title: 'Ochre Forest Abstract Canvas',
-    imageUrl: '/images/canvas-art/ochre-forest-abstract-canvas.jpg',
+    title: 'Abstract Golden Horizon',
+    imageUrl: '/images/showcase/gold-abstract-horizon.jpg',
     fallbackUrl: '/images/impasto-terracotta-oak.jpg',
-    position: [0.3, 1.9, -6.2],
+    position: [-7.9, 1.96, -10.5],
     rotationY: Math.PI / 2,
-    sizeMeters: [1.95, 1.48],
-    frameTone: 'walnut',
+    sizeMeters: [2.5, 1.36],
+    frameTone: 'charcoal',
   },
   {
     key: 'nature-collection',
     label: 'Nature Collection',
-    subtitle: 'Botanical eucalyptus, emerald valleys & wildflower studies',
+    subtitle: 'Alpine reflection peaks, misty valleys & organic coastal vistas',
     href: '/shop?category=nature-art',
-    title: 'Emerald Mist Valleys Canvas',
-    imageUrl: '/images/canvas-art/emerald-mist-valleys-canvas.jpg',
-    fallbackUrl: '/images/canvas-art/wildflower-meadow-canvas.jpg',
-    position: [8.1, 1.9, -10.2],
+    title: 'Alpine Lake & Pine Reflection',
+    imageUrl: '/images/showcase/alpine-lake-reflection.jpg',
+    fallbackUrl: '/images/canvas-art/emerald-mist-valleys-canvas.jpg',
+    position: [-0.08, 1.96, -15.0],
     rotationY: -Math.PI / 2,
-    sizeMeters: [1.95, 1.48],
-    frameTone: 'brass',
+    sizeMeters: [2.5, 1.36],
+    frameTone: 'charcoal',
   },
   {
     key: 'modern-art',
     label: 'Modern Art',
-    subtitle: 'Architectural Bauhaus arches in clay terracotta & sage',
+    subtitle: 'Architectural geometry in terracotta ochre, charcoal & brushed brass',
     href: '/shop?category=modern-art',
-    title: 'Bauhaus Geometry Canvas',
-    imageUrl: '/images/canvas-art/bauhaus-gallery-canvas.jpg',
-    fallbackUrl: '/images/canvas-art/travertine-arches-canvas.jpg',
-    position: [0.3, 1.9, -14.2],
+    title: 'Bauhaus Terracotta & Gold Orbit',
+    imageUrl: '/images/showcase/bauhaus-terracotta-circles.jpg',
+    fallbackUrl: '/images/canvas-art/bauhaus-gallery-canvas.jpg',
+    position: [-7.9, 1.96, -19.5],
     rotationY: Math.PI / 2,
-    sizeMeters: [1.85, 1.55],
+    sizeMeters: [2.5, 1.36],
     frameTone: 'charcoal',
   },
   {
     key: 'minimalist-collection',
     label: 'Minimalist Collection',
-    subtitle: 'Quiet ink linework & tactile unframed Belgian linen',
+    subtitle: 'Sculptural cream blossoms & gold-leaf reliefs on quiet plaster walls',
     href: '/shop?category=canvas-art',
-    title: 'Ink Minimalist Studio Study',
-    imageUrl: '/images/canvas-art/ink-minimalist-canvas.jpg',
+    title: 'White Blossoms Gold Relief',
+    imageUrl: '/images/showcase/white-blossoms-gold.jpg',
     fallbackUrl: '/images/canvas-earth-horizon.jpg',
-    position: [8.1, 1.9, -18.2],
+    position: [-0.08, 1.96, -24.0],
     rotationY: -Math.PI / 2,
-    sizeMeters: [1.55, 1.92],
-    frameTone: 'walnut',
+    sizeMeters: [2.5, 1.36],
+    frameTone: 'charcoal',
   },
   {
     key: 'luxury-canvas-collection',
     label: 'Luxury Canvas Collection',
-    subtitle: 'Collector diptychs, multi-panel sets & gallery centerpieces',
+    subtitle: 'Statement gallery collector centerpieces crafted for grand interiors',
     href: '/collections',
-    title: 'Travertine Arches Grand Edition',
-    imageUrl: '/images/canvas-art/travertine-arches-canvas.jpg',
-    fallbackUrl: '/images/canvas-art/tuscan-triptych-canvas.jpg',
-    position: [2.25, 1.95, -23.0],
-    rotationY: Math.PI / 6,
-    sizeMeters: [2.1, 1.55],
-    frameTone: 'brass',
+    title: 'Golden Serenity Stone Relief',
+    imageUrl: '/images/showcase/golden-buddha-relief.jpg',
+    fallbackUrl: '/images/showcase/portrait-gold-onyx-wave.jpg',
+    position: [-7.9, 1.96, -28.5],
+    rotationY: Math.PI / 2,
+    sizeMeters: [2.5, 1.36],
+    frameTone: 'charcoal',
   },
 ];
