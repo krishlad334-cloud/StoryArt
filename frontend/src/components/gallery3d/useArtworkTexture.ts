@@ -42,26 +42,36 @@ function loadTextureSafe(url: string): Promise<THREE.Texture | null> {
   return promise;
 }
 
-/** Loads product artwork onto a 3D canvas face with CORS support and seamless fallback. */
+/** Loads product artwork onto a 3D canvas face with CORS support and graceful missing-image handling. */
 export function useArtworkTexture(primaryUrl: string, fallbackUrl: string): THREE.Texture | null {
   const [texture, setTexture] = useState<THREE.Texture | null>(() => {
-    return loadedArtworkCache.get(primaryUrl) || loadedArtworkCache.get(fallbackUrl) || null;
+    return (
+      (primaryUrl ? loadedArtworkCache.get(primaryUrl) : undefined) ||
+      (fallbackUrl ? loadedArtworkCache.get(fallbackUrl) : undefined) ||
+      null
+    );
   });
 
   useEffect(() => {
     let active = true;
 
     const resolveTex = async () => {
-      const primary = await loadTextureSafe(primaryUrl);
-      if (active && primary) {
-        setTexture(primary);
-        return;
+      if (primaryUrl) {
+        const primary = await loadTextureSafe(primaryUrl);
+        if (active && primary) {
+          setTexture(primary);
+          return;
+        }
       }
       if (fallbackUrl && fallbackUrl !== primaryUrl) {
         const fb = await loadTextureSafe(fallbackUrl);
         if (active && fb) {
           setTexture(fb);
+          return;
         }
+      }
+      if (active) {
+        setTexture(null);
       }
     };
 

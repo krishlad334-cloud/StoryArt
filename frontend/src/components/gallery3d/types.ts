@@ -18,6 +18,25 @@ export interface ShowcaseArtwork {
   dimensionsMeters: [number, number];
 }
 
+export interface FeaturedCanvasProduct {
+  id: string;
+  variantId?: string;
+  slug: string;
+  title: string;
+  categoryLabel: string | null;
+  shortDescription: string | null;
+  dimensionsLabel: string | null;
+  materialLabel: string | null;
+  sellingPrice: number | null;
+  originalPrice: number | null;
+  imageUrl: string | null;
+  fallbackImageUrl: string;
+  hasProductImage: boolean;
+  inStock: boolean;
+  availableStock: number;
+  orientation: 'portrait' | 'landscape' | 'square' | 'panoramic';
+}
+
 export interface GalleryCollectionSpot {
   key: string;
   label: string;

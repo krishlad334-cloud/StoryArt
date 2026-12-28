@@ -1,12 +1,16 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
+import { RoundedBox } from '@react-three/drei';
+import * as THREE from 'three';
 import {
-  getCanvasWeaveTextures,
+  getBotanicalLeafTextures,
   getCoveGlowTexture,
   getOutdoorFoliageTexture,
   getPlasterWallTextures,
-  getSunlitWindowBeamTexture,
+  getRugWeaveTextures,
+  getSheerCurtainTexture,
+  getSoftSunPoolTexture,
   getWoodPlankTextures,
 } from './proceduralTextures';
 
@@ -14,334 +18,521 @@ interface RoomEnvironmentProps {
   lowPower?: boolean;
 }
 
-const CURTAIN_PLEATS = Array.from({ length: 18 }, (_, i) => i);
-const SHEER_PANELS = Array.from({ length: 24 }, (_, i) => i);
-const CLOSET_PANELS = [-0.65, -2.15, -3.65, -5.15];
+/**
+ * Generates an organic pleated floor-to-ceiling curtain mesh with smooth
+ * undulating vertical folds and gentle hem flare near the floor.
+ */
+function createWaveCurtainGeometry(
+  spanWidth: number,
+  height: number,
+  folds: number,
+  foldDepth: number,
+  segW = 64,
+  segH = 12
+): THREE.BufferGeometry {
+  const geo = new THREE.PlaneGeometry(spanWidth, height, segW, segH);
+  const pos = geo.attributes.position;
+
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const u = x / spanWidth + 0.5;
+    const v = 0.5 - y / height;
+
+    const wave =
+      Math.sin(u * Math.PI * 2 * folds) * foldDepth * (0.8 + 0.25 * v) +
+      Math.sin(u * Math.PI * 2 * folds * 0.5 + 0.8) * (foldDepth * 0.22);
+
+    pos.setZ(i, wave);
+  }
+
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Creates a tall ceramic floor vase silhouette via LatheGeometry. */
+function createFloorVaseGeometry(height = 0.66, maxRadius = 0.16): THREE.BufferGeometry {
+  const pts = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(maxRadius * 0.72, 0.0),
+    new THREE.Vector2(maxRadius * 0.96, height * 0.22),
+    new THREE.Vector2(maxRadius, height * 0.48),
+    new THREE.Vector2(maxRadius * 0.76, height * 0.74),
+    new THREE.Vector2(maxRadius * 0.45, height * 0.92),
+    new THREE.Vector2(maxRadius * 0.5, height),
+    new THREE.Vector2(maxRadius * 0.42, height),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 32);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Creates a wide architectural stoneware planter silhouette for the left plant. */
+function createPlanterGeometry(): THREE.BufferGeometry {
+  const pts = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.16, 0.0),
+    new THREE.Vector2(0.21, 0.2),
+    new THREE.Vector2(0.23, 0.42),
+    new THREE.Vector2(0.22, 0.47),
+    new THREE.Vector2(0.19, 0.47),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 28);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const RIGHT_BRANCH_DEFS = [
+  [
+    new THREE.Vector3(0, 0.52, 0),
+    new THREE.Vector3(-0.04, 0.92, 0.03),
+    new THREE.Vector3(-0.15, 1.32, 0.05),
+    new THREE.Vector3(-0.26, 1.64, 0.02),
+  ],
+  [
+    new THREE.Vector3(0, 0.52, 0),
+    new THREE.Vector3(0.03, 0.98, -0.02),
+    new THREE.Vector3(0.13, 1.4, -0.06),
+    new THREE.Vector3(0.25, 1.74, -0.08),
+  ],
+  [
+    new THREE.Vector3(0, 0.52, 0),
+    new THREE.Vector3(0.02, 1.04, 0.04),
+    new THREE.Vector3(-0.02, 1.48, 0.08),
+    new THREE.Vector3(0.04, 1.88, 0.1),
+  ],
+  [
+    new THREE.Vector3(-0.1, 1.12, 0.04),
+    new THREE.Vector3(-0.24, 1.28, 0.12),
+    new THREE.Vector3(-0.36, 1.43, 0.17),
+  ],
+  [
+    new THREE.Vector3(0.09, 1.18, -0.04),
+    new THREE.Vector3(0.23, 1.35, 0.06),
+    new THREE.Vector3(0.35, 1.5, 0.13),
+  ],
+  [
+    new THREE.Vector3(-0.01, 1.36, 0.06),
+    new THREE.Vector3(-0.11, 1.56, 0.14),
+    new THREE.Vector3(-0.16, 1.72, 0.18),
+  ],
+];
+
+const RIGHT_BRANCH_LEAVES: Array<{
+  pos: [number, number, number];
+  rot: [number, number, number];
+  scale: number;
+}> = [
+  { pos: [-0.12, 1.22, 0.05], rot: [0.5, 0.4, 0.65], scale: 0.1 },
+  { pos: [-0.17, 1.36, 0.06], rot: [0.3, -0.2, 0.5], scale: 0.11 },
+  { pos: [-0.22, 1.52, 0.04], rot: [0.2, -0.5, 0.45], scale: 0.1 },
+  { pos: [-0.27, 1.65, 0.02], rot: [-0.3, 0.5, 0.3], scale: 0.095 },
+  { pos: [-0.25, 1.3, 0.13], rot: [0.45, 0.8, 0.7], scale: 0.1 },
+  { pos: [-0.33, 1.39, 0.16], rot: [0.2, 0.3, 0.55], scale: 0.095 },
+  { pos: [-0.37, 1.45, 0.17], rot: [-0.2, 0.9, 0.4], scale: 0.085 },
+  { pos: [0.1, 1.28, -0.04], rot: [-0.35, -0.2, -0.45], scale: 0.1 },
+  { pos: [0.15, 1.43, -0.06], rot: [-0.4, -0.4, -0.55], scale: 0.11 },
+  { pos: [0.21, 1.6, -0.07], rot: [0.3, 0.6, -0.45], scale: 0.1 },
+  { pos: [0.26, 1.75, -0.08], rot: [-0.2, -0.5, -0.35], scale: 0.095 },
+  { pos: [0.01, 1.5, 0.08], rot: [0.45, 0.2, -0.15], scale: 0.11 },
+  { pos: [0.03, 1.66, 0.09], rot: [-0.3, -0.6, 0.2], scale: 0.1 },
+  { pos: [0.05, 1.78, 0.1], rot: [-0.35, 0.7, 0.2], scale: 0.1 },
+  { pos: [0.04, 1.9, 0.1], rot: [0.2, -0.3, 0.1], scale: 0.09 },
+  { pos: [0.23, 1.36, 0.07], rot: [0.5, -0.8, -0.6], scale: 0.1 },
+  { pos: [0.31, 1.45, 0.11], rot: [-0.25, 0.4, -0.5], scale: 0.095 },
+  { pos: [0.36, 1.52, 0.13], rot: [0.3, -0.3, -0.4], scale: 0.085 },
+  { pos: [-0.09, 1.53, 0.13], rot: [0.4, 0.5, 0.3], scale: 0.095 },
+  { pos: [-0.15, 1.68, 0.17], rot: [-0.3, 0.2, 0.25], scale: 0.09 },
+];
+
+const LEFT_PLANT_STEMS = [
+  [
+    new THREE.Vector3(0, 0.42, 0),
+    new THREE.Vector3(-0.04, 0.78, 0.03),
+    new THREE.Vector3(-0.14, 1.15, 0.06),
+  ],
+  [
+    new THREE.Vector3(0, 0.42, 0),
+    new THREE.Vector3(0.05, 0.84, -0.03),
+    new THREE.Vector3(0.15, 1.24, -0.05),
+  ],
+  [
+    new THREE.Vector3(0, 0.42, 0),
+    new THREE.Vector3(0.01, 0.92, 0.02),
+    new THREE.Vector3(0.03, 1.44, 0.04),
+  ],
+];
+
+const LEFT_PLANT_LEAVES: Array<{
+  pos: [number, number, number];
+  rot: [number, number, number];
+  scale: number;
+}> = [
+  { pos: [-0.08, 0.88, 0.06], rot: [0.85, 0.3, 0.5], scale: 0.22 },
+  { pos: [-0.15, 1.08, 0.09], rot: [0.65, -0.4, 0.6], scale: 0.24 },
+  { pos: [-0.18, 1.22, 0.05], rot: [0.45, 0.6, 0.4], scale: 0.21 },
+  { pos: [0.09, 0.94, -0.04], rot: [-0.75, 0.4, -0.5], scale: 0.22 },
+  { pos: [0.16, 1.16, -0.06], rot: [0.55, 1.1, -0.6], scale: 0.24 },
+  { pos: [0.19, 1.32, -0.04], rot: [-0.4, -0.5, -0.4], scale: 0.2 },
+  { pos: [-0.02, 1.1, 0.11], rot: [0.9, 0.1, 0.1], scale: 0.23 },
+  { pos: [0.04, 1.28, 0.08], rot: [0.55, -0.3, -0.2], scale: 0.24 },
+  { pos: [0.02, 1.46, 0.04], rot: [0.4, 0.5, 0.15], scale: 0.21 },
+  { pos: [-0.06, 1.34, -0.07], rot: [-0.6, -0.7, 0.3], scale: 0.21 },
+];
 
 /**
- * Recreates the exact modern luxury living room envelope from the primary visual reference:
- * wide cream plaster central wall, linear recessed ceiling cove LED lighting, left hallway
- * corridor with flush matte cabinetry panels, full-height black aluminum sliding windows on
- * the right with layered heavy beige drapes + floor-to-ceiling transparent sheer curtains,
- * golden afternoon window sunlight & shadow streaks, natural oak planks, brass linen drum floor
- * lamp on the left, tall sculptural branches on the right, and foreground indoor foliage.
+ * Recreates the luxury sunlit living room architecture in real 3D:
+ * wide cream plaster central wall, recessed linear ceiling cove LED lighting,
+ * warm oak plank flooring, large beige woven carpet, left minimalist cabinetry & floor lamp,
+ * large floor-to-ceiling windows on the right with undulating sheer & heavy curtains,
+ * organic sculptural branches & indoor plants, and warm natural right-side daylight.
  */
 export function RoomEnvironment({ lowPower = false }: RoomEnvironmentProps) {
   const oakFloor = useMemo(() => getWoodPlankTextures(6, 5), []);
-  const wallPlaster = useMemo(() => getPlasterWallTextures(5, 2), []);
-  const rugWeave = useMemo(() => getCanvasWeaveTextures('#EBE3D4', 18), []);
-  const sunBeamTexture = useMemo(() => getSunlitWindowBeamTexture(), []);
-  const coveGlowTexture = useMemo(() => getCoveGlowTexture(), []);
-  const outdoorTexture = useMemo(() => getOutdoorFoliageTexture(), []);
+  const wallPlaster = useMemo(() => getPlasterWallTextures(4, 2), []);
+  const rugWeave = useMemo(() => getRugWeaveTextures(12, 9), []);
+  const sheerTex = useMemo(() => getSheerCurtainTexture(), []);
+  const coveGlowTex = useMemo(() => getCoveGlowTexture(), []);
+  const sunPoolTex = useMemo(() => getSoftSunPoolTexture(), []);
+  const outdoorTex = useMemo(() => getOutdoorFoliageTexture(), []);
+  const leafTextures = useMemo(() => getBotanicalLeafTextures(), []);
+
+  const sheerCurtainGeo = useMemo(() => createWaveCurtainGeometry(6.4, 3.68, 30, 0.058, 96, 10), []);
+  const drapeStackGeo = useMemo(() => createWaveCurtainGeometry(0.92, 3.68, 7, 0.06, 36, 10), []);
+  const rightVaseGeo = useMemo(() => createFloorVaseGeometry(0.66, 0.155), []);
+  const planterGeo = useMemo(() => createPlanterGeometry(), []);
+
+  const rightBranchGeos = useMemo(
+    () =>
+      RIGHT_BRANCH_DEFS.map((pts, idx) => {
+        const curve = new THREE.CatmullRomCurve3(pts);
+        return new THREE.TubeGeometry(curve, 14, idx < 3 ? 0.011 : 0.007, 7, false);
+      }),
+    []
+  );
+
+  const leftStemGeos = useMemo(
+    () =>
+      LEFT_PLANT_STEMS.map((pts) => {
+        const curve = new THREE.CatmullRomCurve3(pts);
+        return new THREE.TubeGeometry(curve, 12, 0.014, 7, false);
+      }),
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      sheerCurtainGeo.dispose();
+      drapeStackGeo.dispose();
+      rightVaseGeo.dispose();
+      planterGeo.dispose();
+      rightBranchGeos.forEach((g) => g.dispose());
+      leftStemGeos.forEach((g) => g.dispose());
+    };
+  }, [sheerCurtainGeo, drapeStackGeo, rightVaseGeo, planterGeo, rightBranchGeos, leftStemGeos]);
 
   return (
     <group name="room-environment">
-      {/* Wide-Plank Natural Honey Oak Flooring across Living Room & Left Hallway */}
+      {/* WIDE-PLANK NATURAL HONEY OAK FLOORING */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[-0.2, 0, 3.8]}
+        position={[0.2, 0, 4.9]}
         receiveShadow={!lowPower}
       >
-        <planeGeometry args={[12.8, 15.6]} />
+        <planeGeometry args={[12.5, 13.5]} />
         <meshStandardMaterial
           map={oakFloor.map}
           bumpMap={oakFloor.bumpMap}
           bumpScale={0.006}
           roughnessMap={oakFloor.roughnessMap}
-          roughness={0.58}
+          roughness={0.46}
           metalness={0.04}
+          envMapIntensity={1.15}
         />
       </mesh>
 
-      {/* Large Woven Cream / Oatmeal Rectangular Area Rug Under Sectional */}
-      <mesh position={[0.78, 0.011, 2.75]} receiveShadow={!lowPower}>
-        <boxGeometry args={[5.8, 0.02, 4.3]} />
+      {/* LARGE BEIGE WOVEN AREA CARPET UNDER SECTIONAL & COFFEE TABLE */}
+      <RoundedBox
+        args={[5.65, 0.022, 4.05]}
+        radius={0.009}
+        smoothness={2}
+        position={[0.42, 0.011, 2.74]}
+        receiveShadow={!lowPower}
+      >
         <meshStandardMaterial
           map={rugWeave.map}
           bumpMap={rugWeave.bumpMap}
-          bumpScale={0.018}
-          color="#EAE1D1"
+          bumpScale={0.016}
+          color="#E7DEC9"
           roughness={0.96}
         />
-      </mesh>
+      </RoundedBox>
 
-      {/* Primary Empty Central Feature Wall (x: -2.85 to +5.35, z = 0) */}
-      <mesh position={[1.25, 1.88, -0.09]} receiveShadow={!lowPower}>
-        <boxGeometry args={[8.25, 3.76, 0.18]} />
+      {/* LARGE CREAM / OFF-WHITE CENTRAL WALL (Empty Showcase Stage Above Sofa) */}
+      <mesh position={[0.45, 1.89, -0.08]} receiveShadow={!lowPower}>
+        <boxGeometry args={[7.85, 3.78, 0.18]} />
         <meshStandardMaterial
           map={wallPlaster.map}
           bumpMap={wallPlaster.bumpMap}
-          bumpScale={0.005}
-          color="#EFE6D8"
+          bumpScale={0.004}
+          color="#EFE7D9"
           roughness={0.9}
         />
       </mesh>
 
-      {/* Architectural Diagonal Afternoon Window Sunlight & Subtle Foliage Shadows on Right Side of Central Wall */}
-      <mesh position={[2.2, 1.85, 0.012]}>
-        <planeGeometry args={[5.8, 3.55]} />
-        <meshBasicMaterial
-          map={sunBeamTexture}
-          transparent
-          opacity={0.82}
-          depthWrite={false}
-        />
+      {/* Subtle Architectural Baseboard Skirting Along Central Wall */}
+      <mesh position={[0.45, 0.045, 0.015]} receiveShadow={!lowPower}>
+        <boxGeometry args={[7.85, 0.09, 0.018]} />
+        <meshStandardMaterial color="#E4DACB" roughness={0.72} />
       </mesh>
 
-      {/* Soft Recessed LED Cove Down-Wash Glow Along Top Edge of Central Feature Wall */}
-      <mesh position={[1.2, 3.22, 0.015]}>
-        <planeGeometry args={[7.8, 0.92]} />
-        <meshBasicMaterial map={coveGlowTexture} transparent opacity={0.86} depthWrite={false} />
+      {/* Soft Recessed Ceiling Cove LED Wash Down Top Edge of Central Wall */}
+      <mesh position={[0.45, 3.24, 0.014]}>
+        <planeGeometry args={[7.4, 0.92]} />
+        <meshBasicMaterial map={coveGlowTex} transparent opacity={0.82} depthWrite={false} />
       </mesh>
 
-      {/* Linear Emissive LED Cove Light Channel in Recessed Ceiling Gap */}
-      <mesh position={[1.2, 3.7, 0.09]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[7.9, 0.1]} />
-        <meshBasicMaterial color="#FFF3DC" />
+      {/* Linear Emissive LED Cove Light Channel in Recessed Ceiling Perimeter */}
+      <mesh position={[0.45, 3.71, 0.09]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[7.5, 0.1]} />
+        <meshBasicMaterial color="#FFF4DD" />
       </mesh>
-      <mesh position={[4.95, 3.7, 3.2]} rotation={[Math.PI / 2, 0, Math.PI / 2]}>
-        <planeGeometry args={[6.1, 0.09]} />
-        <meshBasicMaterial color="#FFF3DC" />
+      <mesh position={[4.02, 3.71, 3.5]} rotation={[Math.PI / 2, 0, Math.PI / 2]}>
+        <planeGeometry args={[6.6, 0.09]} />
+        <meshBasicMaterial color="#FFF4DD" />
       </mesh>
 
-      {/* Drop Ceiling Architectural Bulkhead Stopping 0.18m Before Central & Window Walls for Cove Reveal */}
-      <mesh position={[1.05, 3.69, 4.65]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[7.9, 8.95]} />
-        <meshStandardMaterial color="#F3ECE0" roughness={0.92} />
+      {/* Modern Drop Ceiling Architectural Bulkhead & Soft Recessed Spotlights */}
+      <mesh position={[0.32, 3.7, 5.65]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[8.4, 11.0]} />
+        <meshStandardMaterial color="#F1EAE0" roughness={0.92} />
       </mesh>
-      {/* Left Corridor Drop Ceiling & Downlights */}
-      <mesh position={[-4.05, 3.62, 1.4]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[2.5, 13.8]} />
-        <meshStandardMaterial color="#EDE4D5" roughness={0.92} />
-      </mesh>
-      {[-1.5, 0.8].map((dz) => (
-        <mesh key={dz} position={[-3.8, 3.605, dz]} rotation={[Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.065, 16]} />
-          <meshBasicMaterial color="#FFF6E2" />
-        </mesh>
-      ))}
-      {/* Subtle Living Room Ceiling Pinhole Spotlights */}
-      {[
-        [-0.35, 0.55],
-        [1.2, 0.55],
-        [2.75, 0.55],
-        [4.15, 0.6],
-      ].map(([lx, lz], idx) => (
-        <mesh key={idx} position={[lx, 3.682, lz]} rotation={[Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.042, 14]} />
-          <meshBasicMaterial color="#FFF8E8" />
+      {[-1.55, -0.2, 1.15, 2.5].map((lx, idx) => (
+        <mesh key={idx} position={[lx, 3.69, 0.62]} rotation={[Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.042, 16]} />
+          <meshBasicMaterial color="#FFF7E6" />
         </mesh>
       ))}
 
-      {/* LEFT SIDE ARCHITECTURE: Corridor Opening + Full-Height Flush Taupe-Beige Cabinetry Wall */}
-      {/* Far left wall behind panels (x = -5.18) extending back into left gallery entrance */}
-      <mesh position={[-5.18, 1.88, 1.4]} receiveShadow={!lowPower}>
-        <boxGeometry args={[0.18, 3.76, 15.8]} />
-        <meshStandardMaterial color="#DFD3C1" roughness={0.78} />
+      {/* LEFT ARCHITECTURAL WALL & MINIMALIST FLUSH TAUPE CABINETRY */}
+      <mesh position={[-3.95, 1.89, 3.8]} receiveShadow={!lowPower}>
+        <boxGeometry args={[0.2, 3.78, 8.2]} />
+        <meshStandardMaterial color="#DDD0BE" roughness={0.82} />
       </mesh>
-      {/* 4 Full-Height Flush Beige Closet Doors on Left Wall */}
-      {CLOSET_PANELS.map((pz, idx) => (
-        <group key={idx} position={[-5.07, 1.72, pz + 4.4]}>
+      {[1.0, 2.45, 3.9, 5.35].map((pz, idx) => (
+        <group key={idx} position={[-3.82, 1.72, pz]}>
           <mesh receiveShadow={!lowPower}>
-            <boxGeometry args={[0.04, 3.38, 1.42]} />
-            <meshStandardMaterial color="#D9CBB7" roughness={0.68} />
+            <boxGeometry args={[0.045, 3.4, 1.39]} />
+            <meshStandardMaterial color="#D5C7B3" roughness={0.72} />
           </mesh>
-          {/* Thin Black Minimal Vertical Door Handle Pull */}
-          <mesh position={[0.028, -0.25, idx % 2 === 0 ? 0.56 : -0.56]}>
-            <boxGeometry args={[0.014, 0.24, 0.022]} />
-            <meshStandardMaterial color="#1E201F" roughness={0.4} metalness={0.4} />
+          <mesh position={[0.028, -0.22, idx % 2 === 0 ? 0.54 : -0.54]}>
+            <boxGeometry args={[0.014, 0.24, 0.02]} />
+            <meshStandardMaterial color="#232524" roughness={0.35} metalness={0.5} />
           </mesh>
         </group>
       ))}
-      {/* Slim Linear Ceiling HVAC Slot Diffuser Above Left Cabinetry */}
-      <mesh position={[-4.82, 3.602, 2.2]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[0.08, 4.8]} />
-        <meshBasicMaterial color="#232220" />
-      </mesh>
 
-      {/* Recessed Hallway Return Wall Backing Living Room Left Side (x = -2.85, z: 0..-5.8) -> Connects into Art Gallery */}
-      <mesh position={[-2.78, 1.88, -2.95]} receiveShadow={!lowPower}>
-        <boxGeometry args={[0.18, 3.76, 5.9]} />
-        <meshStandardMaterial
-          map={wallPlaster.map}
-          color="#E5DAC7"
-          roughness={0.9}
-        />
+      {/* RIGHT SIDE: LARGE FLOOR-TO-CEILING BLACK ALUMINUM WINDOWS & GLASS */}
+      <mesh position={[4.22, 3.7, 3.9]}>
+        <boxGeometry args={[0.1, 0.1, 7.8]} />
+        <meshStandardMaterial color="#1D201E" metalness={0.65} roughness={0.32} />
       </mesh>
-
-      {/* RIGHT SIDE: Floor-to-Ceiling Black Aluminum Sliding Doors, Sheer Curtains & Sunny Exterior */}
-      {/* Slim Dark Charcoal Mullion Frame Top/Bottom/Vertical Posts */}
-      <mesh position={[5.28, 3.69, 4.8]}>
-        <boxGeometry args={[0.08, 0.08, 9.6]} />
-        <meshStandardMaterial color="#1F2220" metalness={0.6} roughness={0.35} />
+      <mesh position={[4.22, 0.025, 3.9]}>
+        <boxGeometry args={[0.1, 0.05, 7.8]} />
+        <meshStandardMaterial color="#1D201E" metalness={0.65} roughness={0.32} />
       </mesh>
-      <mesh position={[5.28, 0.02, 4.8]}>
-        <boxGeometry args={[0.08, 0.04, 9.6]} />
-        <meshStandardMaterial color="#1F2220" metalness={0.6} roughness={0.35} />
+      <mesh position={[4.22, 2.8, 3.9]}>
+        <boxGeometry args={[0.07, 0.05, 7.8]} />
+        <meshStandardMaterial color="#1D201E" metalness={0.65} roughness={0.32} />
       </mesh>
-      {[0.08, 2.8, 5.6, 8.4].map((mz) => (
-        <mesh key={mz} position={[5.28, 1.86, mz]}>
-          <boxGeometry args={[0.06, 3.72, 0.065]} />
-          <meshStandardMaterial color="#1E211F" metalness={0.6} roughness={0.35} />
+      {[0.25, 1.65, 3.05, 4.45, 5.85, 7.25].map((mz) => (
+        <mesh key={mz} position={[4.22, 1.86, mz]}>
+          <boxGeometry args={[0.075, 3.72, 0.065]} />
+          <meshStandardMaterial color="#1D201E" metalness={0.65} roughness={0.32} />
         </mesh>
       ))}
-      {/* Clear Architectural Window Glass */}
-      <mesh position={[5.28, 1.86, 4.5]} rotation={[0, -Math.PI / 2, 0]}>
-        <planeGeometry args={[9.2, 3.68]} />
+
+      {/* Reflective Architectural Window Glass */}
+      <mesh position={[4.22, 1.86, 3.9]} rotation={[0, -Math.PI / 2, 0]}>
+        <planeGeometry args={[7.4, 3.68]} />
         <meshPhysicalMaterial
           color="#FFFFFF"
           transparent
           opacity={0.14}
-          roughness={0.08}
-          reflectivity={0.65}
+          roughness={0.05}
+          metalness={0.08}
+          reflectivity={0.9}
+          envMapIntensity={1.65}
           depthWrite={false}
         />
       </mesh>
 
-      {/* Sun-Washed Exterior Patio Deck & Sunny Foliage Trees Backdrop */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[8.2, -0.02, 4.5]}>
-        <planeGeometry args={[6.0, 12.0]} />
-        <meshStandardMaterial color="#C8BCAA" roughness={0.75} />
+      {/* Sunlit Exterior Terrace & Garden Foliage Outside the Right Windows */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[6.5, -0.02, 3.9]}>
+        <planeGeometry args={[4.6, 9.6]} />
+        <meshStandardMaterial color="#CFC3AF" roughness={0.78} />
       </mesh>
-      <mesh position={[9.4, 2.2, 4.5]} rotation={[0, -Math.PI / 2, 0]}>
-        <planeGeometry args={[12.5, 5.6]} />
-        <meshBasicMaterial map={outdoorTexture} />
+      <mesh position={[7.4, 2.1, 3.9]} rotation={[0, -Math.PI / 2, 0]}>
+        <planeGeometry args={[10.5, 5.4]} />
+        <meshBasicMaterial map={outdoorTex} />
       </mesh>
 
-      {/* Outer Heavy Warm Taupe Linen Pleated Curtain Stack Along Right Back Wall */}
-      <group position={[4.95, 1.86, 0.72]}>
-        {CURTAIN_PLEATS.map((idx) => (
-          <mesh
-            key={idx}
-            position={[Math.sin(idx * 0.9) * 0.035, 0, (idx - 8.5) * 0.062]}
-            castShadow={!lowPower}
-          >
-            <cylinderGeometry args={[0.036, 0.038, 3.72, 8]} />
-            <meshStandardMaterial color="#C7B69E" roughness={0.94} />
-          </mesh>
-        ))}
+      {/* FLOOR-TO-CEILING TRANSPARENT SHEER CURTAINS (Visible Wave Folds Filtering Daylight) */}
+      <mesh
+        geometry={sheerCurtainGeo}
+        position={[4.01, 1.85, 3.65]}
+        rotation={[0, -Math.PI / 2, 0]}
+      >
+        <meshStandardMaterial
+          map={sheerTex}
+          color="#F7F1E6"
+          emissive="#FFF2D6"
+          emissiveIntensity={0.14}
+          transparent
+          opacity={0.58}
+          roughness={0.92}
+          side={THREE.DoubleSide}
+          depthWrite={false}
+        />
+      </mesh>
+
+      {/* HEAVY BEIGE LINEN SIDE DRAPES FLANKING WINDOW */}
+      <mesh
+        geometry={drapeStackGeo}
+        position={[3.86, 1.85, 0.7]}
+        rotation={[0, -Math.PI / 2, 0]}
+        receiveShadow={!lowPower}
+      >
+        <meshStandardMaterial color="#C8B7A0" roughness={0.94} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh
+        geometry={drapeStackGeo}
+        position={[3.86, 1.85, 5.75]}
+        rotation={[0, -Math.PI / 2, 0]}
+        receiveShadow={!lowPower}
+      >
+        <meshStandardMaterial color="#C8B7A0" roughness={0.94} side={THREE.DoubleSide} />
+      </mesh>
+
+      {/* NATURAL DAYLIGHT ENTERING FROM THE RIGHT + SOFT INTERIOR BOUNCE */}
+      <directionalLight
+        position={[9.6, 4.1, 4.8]}
+        intensity={2.15}
+        color="#FFF0D2"
+        castShadow={!lowPower}
+        shadow-mapSize={[lowPower ? 1024 : 2048, lowPower ? 1024 : 2048]}
+        shadow-bias={-0.0003}
+        shadow-normalBias={0.015}
+        shadow-radius={6}
+        shadow-camera-near={1}
+        shadow-camera-far={18}
+        shadow-camera-left={-5.2}
+        shadow-camera-right={5.2}
+        shadow-camera-top={4.0}
+        shadow-camera-bottom={-1.8}
+      />
+      <directionalLight position={[5.6, 2.2, 3.0]} intensity={0.78} color="#FFFBF2" />
+
+      {/* Soft Feathered Sunlight Glow Pool on Oak Floor & Right Rug Edge */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[2.65, 0.025, 3.15]}>
+        <planeGeometry args={[3.8, 4.8]} />
+        <meshBasicMaterial map={sunPoolTex} transparent opacity={0.48} depthWrite={false} />
+      </mesh>
+      {/* Subtle Feathered Daylight Bounce on Right Side of Central Wall */}
+      <mesh position={[2.75, 1.55, 0.014]}>
+        <planeGeometry args={[3.5, 2.8]} />
+        <meshBasicMaterial map={sunPoolTex} transparent opacity={0.34} depthWrite={false} />
+      </mesh>
+
+      {/* FLOOR LAMP ON LEFT SIDE BEHIND L-SECTIONAL */}
+      <group position={[-2.62, 0, 0.9]}>
+        <mesh position={[0, 0.02, 0]} castShadow={!lowPower} receiveShadow={!lowPower}>
+          <cylinderGeometry args={[0.16, 0.175, 0.036, 28]} />
+          <meshStandardMaterial color="#A3885A" metalness={0.78} roughness={0.28} envMapIntensity={1.3} />
+        </mesh>
+        <mesh position={[0, 0.92, 0]} castShadow={!lowPower}>
+          <cylinderGeometry args={[0.015, 0.016, 1.82, 16]} />
+          <meshStandardMaterial color="#BA9D6A" metalness={0.82} roughness={0.26} envMapIntensity={1.4} />
+        </mesh>
+        <mesh position={[0, 1.8, 0]} castShadow={!lowPower}>
+          <cylinderGeometry args={[0.24, 0.27, 0.31, 32]} />
+          <meshStandardMaterial
+            color="#F5EBD7"
+            emissive="#FFE1B0"
+            emissiveIntensity={0.68}
+            roughness={0.88}
+          />
+        </mesh>
+        <pointLight
+          position={[0, 1.76, 0.12]}
+          color="#FFDCA6"
+          intensity={1.35}
+          distance={4.8}
+          decay={2}
+        />
       </group>
 
-      {/* Full-Height Semi-Transparent White Sheer Curtains Spanning Right Sliding Glass Doors */}
-      <group position={[5.12, 1.86, 4.85]}>
-        {SHEER_PANELS.map((idx) => (
+      {/* DECORATIVE BRANCHES IN SCULPTED CERAMIC VASE NEAR RIGHT WINDOW */}
+      <group position={[3.32, 0, 0.88]}>
+        <mesh geometry={rightVaseGeo} castShadow={!lowPower} receiveShadow={!lowPower}>
+          <meshStandardMaterial color="#83705C" roughness={0.58} metalness={0.08} envMapIntensity={0.75} />
+        </mesh>
+        {rightBranchGeos.map((geo, idx) => (
+          <mesh key={idx} geometry={geo} castShadow={!lowPower}>
+            <meshStandardMaterial color="#4D3D30" roughness={0.88} />
+          </mesh>
+        ))}
+        {RIGHT_BRANCH_LEAVES.map((leaf, idx) => (
           <mesh
             key={idx}
-            position={[Math.sin(idx * 0.75) * 0.024, 0, (idx - 11.5) * 0.3]}
-            rotation={[0, -Math.PI / 2, 0]}
+            position={leaf.pos}
+            rotation={leaf.rot}
+            scale={[leaf.scale, leaf.scale * 1.65, leaf.scale]}
+            castShadow={!lowPower}
           >
-            <planeGeometry args={[0.34, 3.72]} />
+            <planeGeometry args={[1, 1]} />
             <meshStandardMaterial
-              color="#FFFDF8"
-              emissive="#FFF8E8"
-              emissiveIntensity={0.22}
+              map={leafTextures.map}
+              alphaMap={leafTextures.alphaMap}
               transparent
-              opacity={0.46}
-              roughness={0.96}
-              side={2}
-              depthWrite={false}
+              alphaTest={0.35}
+              roughness={0.72}
+              side={THREE.DoubleSide}
             />
           </mesh>
         ))}
       </group>
 
-      {/* RIGHT-SIDE SUNLIGHT CAST INTO THE LIVING ROOM */}
-      <directionalLight
-        position={[11.2, 4.6, 3.8]}
-        intensity={1.95}
-        color="#FFF0D2"
-        castShadow={!lowPower}
-        shadow-mapSize={[lowPower ? 512 : 1024, lowPower ? 512 : 1024]}
-        shadow-bias={-0.0005}
-        shadow-camera-near={1}
-        shadow-camera-far={22}
-        shadow-camera-left={-7}
-        shadow-camera-right={7}
-        shadow-camera-top={5}
-        shadow-camera-bottom={-3}
-      />
-
-      {/* Warm Sunlight Beam Falling on the Right Floor Plank Edge */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[3.6, 0.023, 3.4]}>
-        <planeGeometry args={[3.4, 5.4]} />
-        <meshBasicMaterial color="#FFF4DC" transparent opacity={0.14} depthWrite={false} />
-      </mesh>
-
-      {/* FLOOR LAMP ON LEFT SIDE BEHIND L-SECTIONAL CORNER (Slim Brass Pole + Cream Linen Drum Shade) */}
-      <group position={[-2.18, 0, 0.78]}>
-        <mesh position={[0, 0.02, 0]}>
-          <cylinderGeometry args={[0.16, 0.16, 0.036, 20]} />
-          <meshStandardMaterial color="#8F7750" metalness={0.65} roughness={0.35} />
+      {/* FOREGROUND LEFT INDOOR PLANT IN SCULPTED STONEWARE PLANTER */}
+      <group position={[-2.78, 0, 2.15]}>
+        <mesh geometry={planterGeo} castShadow={!lowPower} receiveShadow={!lowPower}>
+          <meshStandardMaterial color="#DDD2C2" roughness={0.74} />
         </mesh>
-        <mesh position={[0, 0.92, 0]}>
-          <cylinderGeometry args={[0.014, 0.014, 1.82, 12]} />
-          <meshStandardMaterial color="#B59867" metalness={0.76} roughness={0.3} />
+        <mesh position={[0, 0.43, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.19, 20]} />
+          <meshStandardMaterial color="#3B2F25" roughness={0.95} />
         </mesh>
-        <mesh position={[0, 1.8, 0]}>
-          <cylinderGeometry args={[0.25, 0.27, 0.3, 24]} />
-          <meshStandardMaterial
-            color="#F5EBD7"
-            emissive="#FFE1B2"
-            emissiveIntensity={0.62}
-            roughness={0.86}
-          />
-        </mesh>
-        <pointLight
-          position={[0, 1.78, 0.1]}
-          color="#FFDCA8"
-          intensity={1.15}
-          distance={4.5}
-          decay={2}
-        />
-      </group>
-
-      {/* BACK RIGHT CORNER: Sculptural Natural Twigs & Foliage in Tall Ceramic Floor Vase */}
-      <group position={[4.05, 0, 0.74]}>
-        <mesh position={[0, 0.32, 0]} castShadow={!lowPower}>
-          <cylinderGeometry args={[0.09, 0.14, 0.64, 18]} />
-          <meshStandardMaterial color="#6F5B48" roughness={0.55} metalness={0.15} />
-        </mesh>
-        {[
-          [0, 1.05, 0, 0.18, 0.14, 1.1],
-          [-0.14, 1.24, 0.06, -0.34, 0.26, 0.98],
-          [0.18, 1.28, -0.05, 0.28, -0.32, 0.94],
-          [-0.08, 1.48, -0.08, 0.2, 0.42, 0.76],
-          [0.24, 1.46, 0.1, -0.22, -0.4, 0.74],
-        ].map(([bx, by, bz, rx, rz, len], idx) => (
-          <group key={idx} position={[bx, by, bz]} rotation={[rx, 0, rz]}>
-            <mesh>
-              <cylinderGeometry args={[0.008, 0.015, len, 7]} />
-              <meshStandardMaterial color="#4D3D30" roughness={0.85} />
-            </mesh>
-            <mesh position={[0, len * 0.4, 0]}>
-              <sphereGeometry args={[0.07, 8, 8]} />
-              <meshStandardMaterial color="#4E6248" roughness={0.9} />
-            </mesh>
-          </group>
+        {leftStemGeos.map((geo, idx) => (
+          <mesh key={idx} geometry={geo} castShadow={!lowPower}>
+            <meshStandardMaterial color="#594738" roughness={0.9} />
+          </mesh>
         ))}
-      </group>
-
-      {/* FOREGROUND LEFT EDGE: Indoor Potted Leaf Plant by Wardrobe Corridor */}
-      <group position={[-4.55, 0, 4.55]}>
-        <mesh position={[0, 0.26, 0]} castShadow={!lowPower}>
-          <cylinderGeometry args={[0.24, 0.19, 0.52, 18]} />
-          <meshStandardMaterial color="#DDD2C2" roughness={0.78} />
-        </mesh>
-        <mesh position={[0, 0.72, 0]}>
-          <cylinderGeometry args={[0.025, 0.032, 0.72, 8]} />
-          <meshStandardMaterial color="#594738" roughness={0.9} />
-        </mesh>
-        {[
-          [0, 1.18, 0, 0.34],
-          [-0.22, 1.36, 0.12, 0.26],
-          [0.2, 1.45, -0.08, 0.28],
-          [0.06, 1.66, 0.06, 0.24],
-        ].map(([fx, fy, fz, rad], idx) => (
-          <mesh key={idx} position={[fx, fy, fz]} castShadow={!lowPower}>
-            <sphereGeometry args={[rad, 12, 10]} />
+        {LEFT_PLANT_LEAVES.map((leaf, idx) => (
+          <mesh
+            key={idx}
+            position={leaf.pos}
+            rotation={leaf.rot}
+            scale={[leaf.scale, leaf.scale * 1.45, leaf.scale]}
+            castShadow={!lowPower}
+          >
+            <planeGeometry args={[1, 1]} />
             <meshStandardMaterial
-              color={idx % 2 === 0 ? '#3E5B42' : '#4C6C4D'}
-              roughness={0.86}
+              map={leafTextures.map}
+              alphaMap={leafTextures.alphaMap}
+              transparent
+              alphaTest={0.35}
+              roughness={0.68}
+              side={THREE.DoubleSide}
             />
           </mesh>
         ))}
