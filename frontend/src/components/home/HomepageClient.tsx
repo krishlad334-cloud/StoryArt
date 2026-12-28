@@ -3,7 +3,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { apiFetch } from '@/lib/api';
-import { resolveFeaturedCanvasProduct } from '@/components/gallery3d/showcaseCatalog';
+import {
+  DEFAULT_SHOWCASE_LIMIT,
+  resolveShowcaseCanvasProducts,
+} from '@/components/gallery3d/showcaseCatalog';
 import type { Auction, Category, HomepageSection, Product } from '@/types';
 
 export interface HomepagePayload {
@@ -36,8 +39,11 @@ const RETRY_DELAYS_MS = [1800, 3200, 5000];
 export function HomepageClient({ initialData }: { initialData: HomepagePayload }) {
   const [data, setData] = useState<HomepagePayload>(initialData);
 
-  const initialProduct = useMemo(() => resolveFeaturedCanvasProduct(initialData), [initialData]);
-  const [loading, setLoading] = useState(!initialProduct);
+  const initialProducts = useMemo(
+    () => resolveShowcaseCanvasProducts(initialData, DEFAULT_SHOWCASE_LIMIT),
+    [initialData]
+  );
+  const [loading, setLoading] = useState(initialProducts.length === 0);
   const [error, setError] = useState<string | null>(null);
   const [fetchNonce, setFetchNonce] = useState(0);
 
@@ -48,7 +54,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   }, []);
 
   useEffect(() => {
-    if (initialProduct && fetchNonce === 0) {
+    if (initialProducts.length > 0 && fetchNonce === 0) {
       setLoading(false);
       return undefined;
     }
@@ -91,13 +97,16 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
       active = false;
       if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [initialProduct, fetchNonce]);
+  }, [initialProducts.length, fetchNonce]);
 
-  const featuredProduct = useMemo(() => resolveFeaturedCanvasProduct(data), [data]);
+  const showcaseProducts = useMemo(
+    () => resolveShowcaseCanvasProducts(data, DEFAULT_SHOWCASE_LIMIT),
+    [data]
+  );
 
   return (
     <LivingRoomShowcase
-      product={featuredProduct}
+      products={showcaseProducts}
       loading={loading}
       error={error}
       onRetry={retryFetch}

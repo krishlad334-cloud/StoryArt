@@ -127,14 +127,17 @@ export function mapProductToFeaturedCanvas(product: Product): FeaturedCanvasProd
   };
 }
 
+export const DEFAULT_SHOWCASE_LIMIT = 8;
+
 /**
- * Selects the primary real published physical canvas artwork from the database homepage payload.
- * Returns null if no real published canvas products are present.
+ * Selects an ordered curated collection of published physical canvas artworks
+ * from the database homepage payload for sequential showcase scrolling.
  */
-export function resolveFeaturedCanvasProduct(
-  data?: HomepagePayload | null
-): FeaturedCanvasProduct | null {
-  if (!data) return null;
+export function resolveShowcaseCanvasProducts(
+  data?: HomepagePayload | null,
+  maxItems = DEFAULT_SHOWCASE_LIMIT
+): FeaturedCanvasProduct[] {
+  if (!data || maxItems <= 0) return [];
 
   const candidates = [
     ...(data.bestsellers || []),
@@ -155,20 +158,30 @@ export function resolveFeaturedCanvasProduct(
     validProducts.push(product);
   }
 
-  if (validProducts.length === 0) return null;
+  if (validProducts.length === 0) return [];
 
-  // Prefer an in-stock canvas with a valid image and valid price
   const mappedList = validProducts
     .map(mapProductToFeaturedCanvas)
     .filter((item): item is FeaturedCanvasProduct => Boolean(item));
 
-  const preferred =
-    mappedList.find((p) => p.inStock && p.hasProductImage && p.sellingPrice !== null) ||
-    mappedList.find((p) => p.hasProductImage && p.sellingPrice !== null) ||
-    mappedList[0] ||
-    null;
+  // Prioritize complete, in-stock canvas artworks with valid images and pricing first
+  const tier1 = mappedList.filter((p) => p.inStock && p.hasProductImage && p.sellingPrice !== null);
+  const tier2 = mappedList.filter(
+    (p) => !(p.inStock && p.hasProductImage && p.sellingPrice !== null) && p.hasProductImage && p.sellingPrice !== null
+  );
+  const tier3 = mappedList.filter((p) => !p.hasProductImage || p.sellingPrice === null);
 
-  return preferred;
+  return [...tier1, ...tier2, ...tier3].slice(0, maxItems);
+}
+
+/**
+ * Selects the primary real published physical canvas artwork from the database homepage payload.
+ * Returns null if no real published canvas products are present.
+ */
+export function resolveFeaturedCanvasProduct(
+  data?: HomepagePayload | null
+): FeaturedCanvasProduct | null {
+  return resolveShowcaseCanvasProducts(data, DEFAULT_SHOWCASE_LIMIT)[0] || null;
 }
 
 export const DEFAULT_SHOWCASE_ARTWORKS: ShowcaseArtwork[] = [

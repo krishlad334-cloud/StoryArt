@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -41,6 +41,8 @@ export function ProductInfoPanel({
   error = null,
   onRetry,
   artwork,
+  activeIndex = 0,
+  totalCount = 1,
   visible = true,
 }: ProductInfoPanelProps) {
   const router = useRouter();
@@ -52,7 +54,7 @@ export function ProductInfoPanel({
   const addToCart = useStoryArtStore((s) => s.addToCart);
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
-  // Normalize either Phase 3 FeaturedCanvasProduct or legacy ShowcaseArtwork prop
+  // Normalize either Phase 3/4 FeaturedCanvasProduct or legacy ShowcaseArtwork prop
   const resolvedProduct: FeaturedCanvasProduct | null =
     product !== undefined
       ? product
@@ -80,8 +82,14 @@ export function ProductInfoPanel({
           }
         : null;
 
+  useEffect(() => {
+    setThumbFailed(false);
+    setJustAdded(false);
+    setAdding(false);
+  }, [resolvedProduct?.id, resolvedProduct?.imageUrl]);
+
   const panelPositionClass =
-    'pointer-events-none fixed inset-x-3 bottom-[152px] z-30 transition-all duration-500 ease-out md:absolute md:inset-x-auto md:bottom-auto md:right-5 md:top-1/2 md:-translate-y-1/2 lg:right-8 xl:right-12';
+    'pointer-events-none absolute inset-x-3 bottom-[152px] z-30 transition-all duration-300 ease-out md:inset-x-auto md:bottom-auto md:right-5 md:top-1/2 md:-translate-y-1/2 lg:right-8 xl:right-12';
 
   if (!visible) {
     return null;
@@ -255,10 +263,16 @@ export function ProductInfoPanel({
               {resolvedProduct.categoryLabel ? (
                 <span className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-[#28594B]">
                   {resolvedProduct.categoryLabel}
+                  {totalCount > 1
+                    ? ` · ${String(activeIndex + 1).padStart(2, '0')}/${String(totalCount).padStart(2, '0')}`
+                    : ''}
                 </span>
               ) : (
                 <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#28594B]">
                   Featured Canvas
+                  {totalCount > 1
+                    ? ` · ${String(activeIndex + 1).padStart(2, '0')}/${String(totalCount).padStart(2, '0')}`
+                    : ''}
                 </span>
               )}
 

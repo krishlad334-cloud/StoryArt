@@ -9,17 +9,21 @@ import type { FeaturedCanvasProduct } from './types';
 
 interface LivingRoomSceneProps {
   product?: FeaturedCanvasProduct | null;
+  scrollStateRef?: React.MutableRefObject<{ u: number }>;
+  totalProducts?: number;
   lowPower?: boolean;
   reducedMotion?: boolean;
   showPhase2Canvas?: boolean;
 }
 
 /**
- * Phase 1 + 2 + 3: Sunlit Modern Luxury Living Room 3D Environment with
- * the connected real-database featured canvas mounted cleanly above the sofa.
+ * Phase 1 + 2 + 3 + 4: Sunlit Modern Luxury Living Room 3D Environment with
+ * scroll-controlled single canvas showcase mounted cleanly above the sofa.
  */
 export function LivingRoomScene({
   product = null,
+  scrollStateRef,
+  totalProducts = 1,
   lowPower = false,
   reducedMotion = false,
   showPhase2Canvas = true,
@@ -67,6 +71,8 @@ export function LivingRoomScene({
       {showPhase2Canvas && (
         <LivingRoomCanvasMount
           product={product}
+          scrollStateRef={scrollStateRef}
+          totalProducts={totalProducts}
           lowPower={lowPower}
           reducedMotion={reducedMotion}
         />

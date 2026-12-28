@@ -29,6 +29,11 @@ export interface CanvasFrame3DProps {
   shadowOpacity?: number;
   shadowScale?: number;
   shadowStateRef?: React.MutableRefObject<{ opacity: number; scale: number }>;
+  motionStateRef?: React.MutableRefObject<{
+    opacity: number;
+    shadowOpacity: number;
+    shadowScale: number;
+  }>;
   castShadow?: boolean;
 }
 
@@ -120,6 +125,7 @@ export function CanvasFrame3D({
   shadowOpacity = 0.58,
   shadowScale = 1,
   shadowStateRef,
+  motionStateRef,
   castShadow = true,
 }: CanvasFrame3DProps) {
   const artworkTexture = useArtworkTexture(artworkUrl, fallbackUrl);
@@ -128,22 +134,60 @@ export function CanvasFrame3D({
   const dropShadowTex = useMemo(() => getCanvasDropShadowTexture(), []);
 
   const frontMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const backMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
   const shadowMeshRef = useRef<THREE.Mesh | null>(null);
   const shadowMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
   const finish = FRAME_FINISHES[frameTone] || FRAME_FINISHES.walnut;
 
+  const stretcherMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        map: woodTextures.map,
+        color: '#9E7D5A',
+        roughness: 0.78,
+        transparent: false,
+        opacity: 1,
+      }),
+    [woodTextures.map]
+  );
+
+  useEffect(() => {
+    return () => {
+      stretcherMat.dispose();
+    };
+  }, [stretcherMat]);
+
   useFrame(() => {
-    if (!shadowStateRef) return;
+    const activeOpacity = motionStateRef ? motionStateRef.current.opacity * opacity : opacity;
+    const activeShadowOp = motionStateRef
+      ? motionStateRef.current.shadowOpacity
+      : shadowStateRef
+        ? shadowStateRef.current.opacity * opacity
+        : shadowOpacity * opacity;
+    const activeShadowScale = motionStateRef
+      ? motionStateRef.current.shadowScale
+      : shadowStateRef
+        ? shadowStateRef.current.scale
+        : shadowScale;
+
     if (shadowMeshRef.current) {
-      shadowMeshRef.current.scale.set(
-        shadowStateRef.current.scale,
-        shadowStateRef.current.scale,
-        1
-      );
+      shadowMeshRef.current.scale.set(activeShadowScale, activeShadowScale, 1);
     }
     if (shadowMatRef.current) {
-      shadowMatRef.current.opacity = shadowStateRef.current.opacity * opacity;
+      shadowMatRef.current.opacity = activeShadowOp;
     }
+
+    const transparentNow = activeOpacity < 0.996;
+    if (frontMatRef.current) {
+      frontMatRef.current.opacity = activeOpacity;
+      frontMatRef.current.transparent = transparentNow;
+    }
+    if (backMatRef.current) {
+      backMatRef.current.opacity = activeOpacity;
+      backMatRef.current.transparent = transparentNow;
+    }
+    stretcherMat.opacity = activeOpacity;
+    stretcherMat.transparent = transparentNow;
   });
 
   const [finalWidth, finalHeight] = useMemo(() => {
@@ -151,7 +195,7 @@ export function CanvasFrame3D({
     const aspect = getTextureAspect(artworkTexture);
     if (!aspect) return [widthMeters, heightMeters];
     const computedH = Number((widthMeters / aspect).toFixed(3));
-    if (computedH > heightMeters * 1.35) {
+    if (computedH > heightMeters * 1.25) {
       return [Number((heightMeters * aspect).toFixed(3)), heightMeters];
     }
     return [widthMeters, computedH];
@@ -170,6 +214,8 @@ export function CanvasFrame3D({
 
   useEffect(() => {
     if (frontMatRef.current) {
+      frontMatRef.current.map = artworkTexture;
+      frontMatRef.current.color.set(artworkTexture ? '#FFFFFF' : '#E7DEC9');
       frontMatRef.current.needsUpdate = true;
     }
   }, [artworkTexture]);
@@ -211,7 +257,6 @@ export function CanvasFrame3D({
         receiveShadow
       >
         <meshStandardMaterial
-          key={artworkTexture ? artworkTexture.uuid : 'loading-canvas'}
           ref={frontMatRef}
           attach="material-0"
           map={artworkTexture}
@@ -225,6 +270,7 @@ export function CanvasFrame3D({
           opacity={opacity}
         />
         <meshStandardMaterial
+          ref={backMatRef}
           attach="material-1"
           map={woodTextures.map}
           color="#6A513B"
@@ -236,26 +282,21 @@ export function CanvasFrame3D({
 
       {/* Physical Kiln-Dried Wooden Stretcher Frame Bars on Back Surface (-Z) */}
       <group position={[0, 0, 0.005]}>
-        <mesh position={[0, stretcherH / 2 - 0.018, 0]}>
+        <mesh position={[0, stretcherH / 2 - 0.018, 0]} material={stretcherMat}>
           <boxGeometry args={[stretcherW, 0.036, 0.012]} />
-          <meshStandardMaterial map={woodTextures.map} color="#9E7D5A" roughness={0.78} />
         </mesh>
-        <mesh position={[0, -(stretcherH / 2 - 0.018), 0]}>
+        <mesh position={[0, -(stretcherH / 2 - 0.018), 0]} material={stretcherMat}>
           <boxGeometry args={[stretcherW, 0.036, 0.012]} />
-          <meshStandardMaterial map={woodTextures.map} color="#9E7D5A" roughness={0.78} />
         </mesh>
-        <mesh position={[-(stretcherW / 2 - 0.018), 0, 0]}>
+        <mesh position={[-(stretcherW / 2 - 0.018), 0, 0]} material={stretcherMat}>
           <boxGeometry args={[0.036, stretcherH - 0.072, 0.012]} />
-          <meshStandardMaterial map={woodTextures.map} color="#9E7D5A" roughness={0.78} />
         </mesh>
-        <mesh position={[stretcherW / 2 - 0.018, 0, 0]}>
+        <mesh position={[stretcherW / 2 - 0.018, 0, 0]} material={stretcherMat}>
           <boxGeometry args={[0.036, stretcherH - 0.072, 0.012]} />
-          <meshStandardMaterial map={woodTextures.map} color="#9E7D5A" roughness={0.78} />
         </mesh>
         {finalWidth > 1.2 && (
-          <mesh position={[0, 0, 0]}>
+          <mesh position={[0, 0, 0]} material={stretcherMat}>
             <boxGeometry args={[0.036, stretcherH - 0.072, 0.012]} />
-            <meshStandardMaterial map={woodTextures.map} color="#9E7D5A" roughness={0.78} />
           </mesh>
         )}
       </group>

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeActiveIndexFromScrollUnits,
+  computeShowcaseScrollPose,
+  getScrollUnitsForIndex,
+} from '@/components/gallery3d/scrollProgressMath';
+import {
   mapProductToFeaturedCanvas,
   resolveFeaturedCanvasProduct,
+  resolveShowcaseCanvasProducts,
 } from '@/components/gallery3d/showcaseCatalog';
 import type { HomepagePayload } from '@/components/home/HomepageClient';
 import type { Product } from '@/types';
@@ -152,5 +158,85 @@ describe('Phase 3 real product mapping & validation', () => {
         featured: [onlyBlind],
       })
     ).toBeNull();
+  });
+});
+
+describe('Phase 4 multi-artwork scroll showcase resolution & pose math', () => {
+  it('resolves curated non-blind physical canvas collection across sections up to maxItems', () => {
+    const blind = makeBaseProduct({
+      _id: 'blind-1',
+      slug: 'leaf-roller-blind',
+      tags: ['roller-blinds'],
+    });
+    const artworks = Array.from({ length: 7 }, (_, i) =>
+      makeBaseProduct({
+        _id: `art-${i + 1}`,
+        title: `Canvas Artwork ${i + 1}`,
+        slug: `canvas-artwork-${i + 1}`,
+      })
+    );
+    const payload: HomepagePayload = {
+      sections: [],
+      categories: [],
+      bestsellers: [artworks[0], blind, artworks[1], artworks[0]], // duplicate & roller blind should be skipped
+      featured: [artworks[2], artworks[3]],
+      limitedEdition: [artworks[4]],
+      newArrivals: [artworks[5], artworks[6]],
+      liveAuctions: [],
+    };
+
+    const list = resolveShowcaseCanvasProducts(payload, 6);
+    expect(list).toHaveLength(6);
+    expect(list.map((p) => p.id)).toEqual([
+      'art-1',
+      'art-2',
+      'art-3',
+      'art-4',
+      'art-5',
+      'art-6',
+    ]);
+  });
+
+  it('transitions one artwork at a time forward and backward with opacity 0 at swap boundary', () => {
+    const total = 6;
+    expect(computeActiveIndexFromScrollUnits(0, total)).toBe(0);
+    expect(computeActiveIndexFromScrollUnits(0.62, total)).toBe(0);
+    expect(computeActiveIndexFromScrollUnits(0.779, total)).toBe(0);
+    expect(computeActiveIndexFromScrollUnits(0.78, total)).toBe(1);
+    expect(computeActiveIndexFromScrollUnits(1.78, total)).toBe(2);
+    expect(computeActiveIndexFromScrollUnits(5.0, total)).toBe(5);
+    expect(computeActiveIndexFromScrollUnits(6.0, total)).toBe(5);
+
+    const settled0 = computeShowcaseScrollPose(0, total);
+    expect(settled0.phase).toBe('settled');
+    expect(settled0.opacity).toBe(1);
+    expect(settled0.rotY).toBe(0);
+
+    const exiting0End = computeShowcaseScrollPose(0.7799, total);
+    expect(exiting0End.activeIndex).toBe(0);
+    expect(exiting0End.phase).toBe('exiting');
+    expect(exiting0End.opacity).toBeLessThan(0.01);
+
+    const entering1Start = computeShowcaseScrollPose(0.78, total);
+    expect(entering1Start.activeIndex).toBe(1);
+    expect(entering1Start.phase).toBe('entering');
+    expect(entering1Start.opacity).toBe(0);
+
+    const settled1 = computeShowcaseScrollPose(getScrollUnitsForIndex(1, total), total);
+    expect(settled1.activeIndex).toBe(1);
+    expect(settled1.phase).toBe('settled');
+    expect(settled1.opacity).toBe(1);
+
+    // Reverse scroll back to 0 restores exact product & pose
+    const reverseTo0 = computeShowcaseScrollPose(getScrollUnitsForIndex(0, total), total);
+    expect(reverseTo0.activeIndex).toBe(0);
+    expect(reverseTo0.phase).toBe('settled');
+    expect(reverseTo0.opacity).toBe(1);
+
+    // Final product stays settled cleanly across its final plateau
+    const lastSettled = computeShowcaseScrollPose(total - 0.1, total);
+    expect(lastSettled.activeIndex).toBe(total - 1);
+    expect(lastSettled.phase).toBe('settled');
+    expect(lastSettled.opacity).toBe(1);
   });
 });
