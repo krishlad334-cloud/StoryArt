@@ -4,10 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight } from 'lucide-react';
-import {
-  AnimatedHeroExhibition,
-  ScrollProgressHairline,
-} from '@/components/home/AnimatedHeroExhibition';
+import { ScrollProgressHairline } from '@/components/home/AnimatedHeroExhibition';
+import { ScrollAnimationController } from '@/components/gallery3d/ScrollAnimationController';
 import {
   AuctionHighlightSection,
   CustomFramePromoSection,
@@ -352,9 +350,6 @@ function FallbackArtworkCard({ artwork }: { artwork: FallbackArtwork }) {
 
 export function HomepageClient({ initialData }: { initialData: HomepagePayload }) {
   const [data, setData] = useState<HomepagePayload>(initialData);
-  const [syncingExhibition, setSyncingExhibition] = useState(
-    initialData.categories.length === 0 && initialData.bestsellers.length === 0
-  );
   const [freshFilter, setFreshFilter] = useState<'all' | 'canvas' | 'blinds'>('all');
 
   const orderedFreshNewArrivals = useMemo(() => {
@@ -393,7 +388,6 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   }, [orderedFreshNewArrivals, freshBlindReleases, freshCanvasReleases, freshFilter]);
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const heroParallaxRef = useRef<HTMLDivElement>(null);
 
   // Hydrate dynamic homepage data when initial SSR payload was empty
   useEffect(() => {
@@ -408,13 +402,10 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
         const res = await apiFetch<HomepagePayload>('/homepage');
         if (active && res.data) {
           setData(res.data);
-          setSyncingExhibition(false);
         }
       } catch {
         if (active && attempt < RETRY_DELAYS_MS.length) {
           timerId = setTimeout(() => void loadHomepage(attempt + 1), RETRY_DELAYS_MS[attempt]);
-        } else if (active) {
-          setSyncingExhibition(false);
         }
       }
     };
@@ -523,10 +514,9 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
 
       case 'hero':
         return (
-          <AnimatedHeroExhibition
+          <ScrollAnimationController
             key={section.sectionKey}
-            section={section}
-            heroParallaxRef={heroParallaxRef}
+            homepageData={data}
           />
         );
 
@@ -544,7 +534,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
             id="featured-collections"
             key={section.sectionKey}
             data-reveal
-            className="pt-8 pb-14 sm:py-20"
+            className="scroll-mt-20 pt-8 pb-14 sm:scroll-mt-24 sm:py-20"
           >
             <div
               aria-label="Gallery highlights"
@@ -1004,11 +994,6 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   return (
     <div ref={rootRef}>
       <ScrollProgressHairline />
-      {syncingExhibition && (
-        <div className="border-b border-border bg-champagne/50 py-2 text-center text-xs text-brown">
-          Waking gallery catalog server — curated works will appear momentarily...
-        </div>
-      )}
       {sectionsOrdered.map(renderSection)}
 
       {/* Story Art Studio Brand Authority & Collector FAQ Section for Organic Search */}
