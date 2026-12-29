@@ -642,3 +642,131 @@ export function getCanvasDropShadowTexture(): THREE.CanvasTexture {
   singleTextureCache.set('canvas-drop-shadow', tex);
   return tex;
 }
+
+/** Warm cream Calacatta-style polished gallery marble floor PBR set with mineral veining. */
+export function getGalleryMarbleTextures(repeatX = 6, repeatY = 9): ProceduralPbrSet {
+  const key = `gallery-marble-${repeatX}-${repeatY}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+
+  const size = 512;
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const ctx = colorCanvas.getContext('2d')!;
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bCtx = bumpCanvas.getContext('2d')!;
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const rCtx = roughCanvas.getContext('2d')!;
+
+  ctx.fillStyle = '#F3EFE6';
+  ctx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = 'rgb(138, 138, 138)';
+  bCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = 'rgb(64, 64, 64)'; // smooth polished stone finish (~0.25 roughness)
+  rCtx.fillRect(0, 0, size, size);
+
+  const rand = mulberry32(7331);
+  // Large-format 2x2 architectural slab grid
+  const slabs = 2;
+  const slabSize = size / slabs;
+
+  for (let row = 0; row < slabs; row += 1) {
+    for (let col = 0; col < slabs; col += 1) {
+      const x0 = col * slabSize;
+      const y0 = row * slabSize;
+      const shade = 238 + Math.round((rand() - 0.5) * 8);
+      ctx.fillStyle = `rgb(${shade}, ${shade - 4}, ${shade - 12})`;
+      ctx.fillRect(x0, y0, slabSize, slabSize);
+    }
+  }
+
+  // Organic champagne & slate mineral veining across slabs
+  for (let v = 0; v < 26; v += 1) {
+    let px = rand() * size;
+    let py = rand() * size;
+    ctx.strokeStyle =
+      v % 3 === 0 ? 'rgba(182, 166, 140, 0.24)' : 'rgba(155, 148, 136, 0.16)';
+    ctx.lineWidth = 0.8 + rand() * 2.2;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    for (let step = 0; step < 7; step += 1) {
+      px += (rand() - 0.35) * 75;
+      py += (rand() - 0.35) * 75;
+      ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  // Fine architectural hairline slab joints
+  ctx.strokeStyle = 'rgba(176, 166, 148, 0.42)';
+  ctx.lineWidth = 1.6;
+  bCtx.strokeStyle = 'rgb(88, 88, 88)';
+  bCtx.lineWidth = 2.0;
+  rCtx.strokeStyle = 'rgb(165, 165, 165)';
+  rCtx.lineWidth = 2.0;
+  for (let k = 0; k < slabs; k += 1) {
+    const pos = k * slabSize;
+    ctx.beginPath();
+    ctx.moveTo(pos, 0);
+    ctx.lineTo(pos, size);
+    ctx.moveTo(0, pos);
+    ctx.lineTo(size, pos);
+    ctx.stroke();
+
+    bCtx.beginPath();
+    bCtx.moveTo(pos, 0);
+    bCtx.lineTo(pos, size);
+    bCtx.moveTo(0, pos);
+    bCtx.lineTo(size, pos);
+    bCtx.stroke();
+
+    rCtx.beginPath();
+    rCtx.moveTo(pos, 0);
+    rCtx.lineTo(pos, size);
+    rCtx.moveTo(0, pos);
+    rCtx.lineTo(size, pos);
+    rCtx.stroke();
+  }
+
+  const result: ProceduralPbrSet = {
+    map: configureTexture(colorCanvas, repeatX, repeatY, true),
+    bumpMap: configureTexture(bumpCanvas, repeatX, repeatY, false),
+    roughnessMap: configureTexture(roughCanvas, repeatX, repeatY, false),
+  };
+  textureCache.set(key, result);
+  return result;
+}
+
+/** Soft downward ceiling spotlight scallop halo along gallery exhibition walls. */
+export function getGallerySpotlightBeamTexture(): THREE.CanvasTexture {
+  const cached = singleTextureCache.get('gallery-spotlight-beam');
+  if (cached) return cached;
+
+  const w = 256;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  const grad = ctx.createRadialGradient(w * 0.5, h * 0.16, 6, w * 0.5, h * 0.48, w * 0.62);
+  grad.addColorStop(0, 'rgba(255, 246, 224, 0.58)');
+  grad.addColorStop(0.42, 'rgba(255, 243, 214, 0.24)');
+  grad.addColorStop(0.8, 'rgba(255, 238, 206, 0.05)');
+  grad.addColorStop(1, 'rgba(255, 238, 206, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  singleTextureCache.set('gallery-spotlight-beam', tex);
+  return tex;
+}

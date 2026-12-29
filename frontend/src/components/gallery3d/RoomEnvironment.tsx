@@ -233,13 +233,13 @@ export function RoomEnvironment({ lowPower = false }: RoomEnvironmentProps) {
 
   return (
     <group name="room-environment">
-      {/* WIDE-PLANK NATURAL HONEY OAK FLOORING */}
+      {/* WIDE-PLANK NATURAL HONEY OAK FLOORING (Terminates cleanly at x=-4.00 beside gallery portal) */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0.2, 0, 4.9]}
+        position={[0.3, 0, 4.9]}
         receiveShadow={!lowPower}
       >
-        <planeGeometry args={[12.5, 13.5]} />
+        <planeGeometry args={[8.6, 13.5]} />
         <meshStandardMaterial
           map={oakFloor.map}
           bumpMap={oakFloor.bumpMap}
@@ -314,10 +314,33 @@ export function RoomEnvironment({ lowPower = false }: RoomEnvironmentProps) {
         </mesh>
       ))}
 
-      {/* LEFT ARCHITECTURAL WALL & MINIMALIST FLUSH TAUPE CABINETRY */}
-      <mesh position={[-3.95, 1.89, 3.8]} receiveShadow={!lowPower}>
-        <boxGeometry args={[0.2, 3.78, 8.2]} />
+      {/* LEFT ARCHITECTURAL WALL, CABINETRY & GALLERY ARCHWAY PORTAL (z=6.15..9.65 opens into Luxury Gallery) */}
+      <mesh position={[-3.95, 1.89, 2.925]} receiveShadow={!lowPower}>
+        <boxGeometry args={[0.2, 3.78, 6.45]} />
         <meshStandardMaterial color="#DDD0BE" roughness={0.82} />
+      </mesh>
+      {/* Archway Top Header Beam (z=6.15..9.65) */}
+      <mesh position={[-3.95, 3.59, 7.9]} receiveShadow={!lowPower}>
+        <boxGeometry args={[0.22, 0.38, 3.5]} />
+        <meshStandardMaterial color="#E6DCCA" roughness={0.8} />
+      </mesh>
+      {/* Rear Corner Wall Closure After Portal (z=9.65..10.45) */}
+      <mesh position={[-3.95, 1.89, 10.05]} receiveShadow={!lowPower}>
+        <boxGeometry args={[0.22, 3.78, 0.8]} />
+        <meshStandardMaterial color="#DDD0BE" roughness={0.82} />
+      </mesh>
+      {/* Travertine Portal Jamb Trim & Brushed Brass Threshold */}
+      <mesh position={[-3.95, 1.7, 6.16]}>
+        <boxGeometry args={[0.26, 3.42, 0.08]} />
+        <meshStandardMaterial color="#EDE4D5" roughness={0.68} />
+      </mesh>
+      <mesh position={[-3.95, 1.7, 9.64]}>
+        <boxGeometry args={[0.26, 3.42, 0.08]} />
+        <meshStandardMaterial color="#EDE4D5" roughness={0.68} />
+      </mesh>
+      <mesh position={[-4.0, 0.005, 7.9]}>
+        <boxGeometry args={[0.09, 0.01, 3.48]} />
+        <meshStandardMaterial color="#B99C6B" metalness={0.78} roughness={0.28} />
       </mesh>
       {[1.0, 2.45, 3.9, 5.35].map((pz, idx) => (
         <group key={idx} position={[-3.82, 1.72, pz]}>

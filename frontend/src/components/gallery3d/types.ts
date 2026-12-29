@@ -51,4 +51,35 @@ export interface GalleryCollectionSpot {
   frameTone: 'walnut' | 'brass' | 'charcoal';
 }
 
-export type GallerySceneId = 'living-room' | 'product-showcase' | 'art-gallery' | 'final-showcase';
+export type GalleryVignetteStyle = 'mattress' | 'daybed' | 'bench';
+
+export interface GalleryBayArtwork {
+  key: string;
+  slug: string;
+  title: string;
+  imageUrl: string;
+  fallbackUrl: string;
+  dimensionsLabel: string | null;
+  sellingPrice: number | null;
+  position: [number, number, number];
+  rotationY: number;
+  sizeMeters: [number, number];
+}
+
+export interface GalleryCollectionSection {
+  key: string;
+  name: string;
+  subtitle: string;
+  categorySlug: string;
+  href: string;
+  vignetteStyle?: GalleryVignetteStyle;
+  accentTone?: string;
+  artworks: GalleryBayArtwork[];
+}
+
+export type GallerySceneId =
+  | 'living-room'
+  | 'product-showcase'
+  | 'transition'
+  | 'art-gallery'
+  | 'final-showcase';

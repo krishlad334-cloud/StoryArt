@@ -1,3 +1,10 @@
+import {
+  GALLERY_AXIS_X,
+  GALLERY_CHAMBER_STEP_Z,
+  GALLERY_FIRST_CHAMBER_Z,
+  GALLERY_WALL_EAST_X,
+  GALLERY_WALL_WEST_X,
+} from './scrollProgressMath';
 import type { HomepagePayload } from '@/components/home/HomepageClient';
 import {
   getFallbackCanvasImage,
@@ -7,6 +14,8 @@ import {
 import type { Product } from '@/types';
 import type {
   FeaturedCanvasProduct,
+  GalleryBayArtwork,
+  GalleryCollectionSection,
   GalleryCollectionSpot,
   ShowcaseArtwork,
 } from './types';
@@ -184,6 +193,26 @@ export function resolveFeaturedCanvasProduct(
   return resolveShowcaseCanvasProducts(data, DEFAULT_SHOWCASE_LIMIT)[0] || null;
 }
 
+/**
+ * Selects the single centerpiece artwork kept on the Living Room front wall above the sectional sofa:
+ * prioritizes the 5-piece panoramic sunset canvas (6th showcase artwork), returning at most 1 product
+ * so all remaining artworks are showcased one-by-one inside the Luxury Showroom Gallery.
+ */
+export function resolveLivingRoomShowcaseProducts(
+  data?: HomepagePayload | null
+): FeaturedCanvasProduct[] {
+  const candidates = resolveShowcaseCanvasProducts(data, 16);
+  if (candidates.length === 0) return [];
+
+  const fivePanel = candidates.find(
+    (p) =>
+      p.slug.includes('majestic-mountain-sunset') ||
+      /5-piece|five-panel|five\s*piece/i.test(p.title)
+  );
+  const chosen = fivePanel || candidates[Math.min(5, candidates.length - 1)] || candidates[0];
+  return chosen ? [chosen] : [];
+}
+
 export const DEFAULT_SHOWCASE_ARTWORKS: ShowcaseArtwork[] = [
   {
     key: 'showcase-abstract-golden-horizon',
@@ -243,3 +272,267 @@ export const GALLERY_COLLECTION_SPOTS: GalleryCollectionSpot[] = [
     frameTone: 'charcoal',
   },
 ];
+
+interface ShowroomStationBlueprint {
+  key: string;
+  name: string;
+  artTitle: string;
+  subtitle: string;
+  dimensionsLabel: string;
+  categorySlug: string;
+  matchSlugs: string[];
+  imageUrl: string;
+  sizeMeters: [number, number];
+  vignetteStyle: 'mattress' | 'daybed' | 'bench';
+  accentTone: string;
+}
+
+const SHOWROOM_BAY_BLUEPRINTS: ShowroomStationBlueprint[] = [
+  {
+    key: 'showroom-rose-quartz',
+    name: 'Abstract Impasto',
+    artTitle: 'Blush Quartz & Crimson Impasto',
+    subtitle: 'Sculpted rose and ochre palette-knife texture framed over a warm quilted floor daybed.',
+    dimensionsLabel: '36 × 36 Inches',
+    categorySlug: 'abstract-art',
+    matchSlugs: ['abstract-art'],
+    imageUrl: '/images/showroom/01-rose-crimson-impasto.jpg',
+    sizeMeters: [2.15, 2.15],
+    vignetteStyle: 'mattress',
+    accentTone: '#C88D8D',
+  },
+  {
+    key: 'showroom-baroque-floral',
+    name: 'Heritage Still Life',
+    artTitle: 'Dutch Florals in Antique Brass',
+    subtitle: 'Chiaroscuro oil botanical composition anchored above an heirloom walnut gallery console.',
+    dimensionsLabel: '24 × 36 Inches',
+    categorySlug: 'vintage-art',
+    matchSlugs: ['vintage-art'],
+    imageUrl: '/images/showroom/02-baroque-floral-brass-vase.jpg',
+    sizeMeters: [1.56, 2.34],
+    vignetteStyle: 'bench',
+    accentTone: '#9C7B52',
+  },
+  {
+    key: 'showroom-dusk-kites',
+    name: 'Modern Narrative',
+    artTitle: 'Jaipur Terrace Kite Flyers',
+    subtitle: 'Sunlit coral twilight brushwork paired with warm timber gallery seating.',
+    dimensionsLabel: '32 × 32 Inches',
+    categorySlug: 'modern-art',
+    matchSlugs: ['modern-art'],
+    imageUrl: '/images/showroom/03-dusk-rooftop-kites.jpg',
+    sizeMeters: [2.05, 2.05],
+    vignetteStyle: 'daybed',
+    accentTone: '#D48A6C',
+  },
+  {
+    key: 'showroom-kyoto-sumi',
+    name: 'Minimalist Zen',
+    artTitle: 'Kyoto Dawn Sumi Ink Horizon',
+    subtitle: 'Raw linen atmospheric sumi wash resting above a serene low floor mattress platform.',
+    dimensionsLabel: '36 × 36 Inches',
+    categorySlug: 'limited-edition',
+    matchSlugs: ['limited-edition', 'canvas-art'],
+    imageUrl: '/images/showroom/04-kyoto-sumi-red-sun.jpg',
+    sizeMeters: [2.20, 2.20],
+    vignetteStyle: 'mattress',
+    accentTone: '#B55B45',
+  },
+  {
+    key: 'showroom-sandstone-relief',
+    name: 'Mineral Texture',
+    artTitle: 'Limestone Strata Sculpted Relief',
+    subtitle: 'Organic chalk and raw sand plaster curves presented above a curved bouclé gallery lounge.',
+    dimensionsLabel: '36 × 36 Inches',
+    categorySlug: 'abstract-art',
+    matchSlugs: ['abstract-art'],
+    imageUrl: '/images/showroom/05-sandstone-relief-minimal.jpg',
+    sizeMeters: [2.20, 2.20],
+    vignetteStyle: 'daybed',
+    accentTone: '#CBB8A0',
+  },
+  {
+    key: 'showroom-vermilion-ember',
+    name: 'Collector Relief',
+    artTitle: 'Vermilion Ember & Sienna Crest',
+    subtitle: 'High-relief crimson leaf strokes suspended over carved travertine stonework.',
+    dimensionsLabel: '32 × 32 Inches',
+    categorySlug: 'abstract-art',
+    matchSlugs: ['abstract-art'],
+    imageUrl: '/images/showroom/06-vermilion-ember-impasto.jpg',
+    sizeMeters: [2.10, 2.10],
+    vignetteStyle: 'bench',
+    accentTone: '#BA563E',
+  },
+  {
+    key: 'showroom-golden-wisteria',
+    name: 'Botanical Impression',
+    artTitle: 'Saffron Canopy in Silver Mist',
+    subtitle: 'Cadmium golden foliage drifting down a silvery haze above an ochre velvet daybed.',
+    dimensionsLabel: '36 × 36 Inches',
+    categorySlug: 'nature-art',
+    matchSlugs: ['nature-art'],
+    imageUrl: '/images/showroom/07-golden-wisteria-mist.jpg',
+    sizeMeters: [2.18, 2.18],
+    vignetteStyle: 'daybed',
+    accentTone: '#CFA234',
+  },
+  {
+    key: 'showroom-sindoor-peacock',
+    name: 'Contemporary Folk',
+    artTitle: 'Vermilion Veil & Azure Mayur',
+    subtitle: 'Hand-finished figurative canvas in deep sindoor and indigo over a luxury floor bed.',
+    dimensionsLabel: '24 × 30 Inches',
+    categorySlug: 'vintage-art',
+    matchSlugs: ['vintage-art', 'wall-art'],
+    imageUrl: '/images/showroom/08-sindoor-peacock-folk.jpg',
+    sizeMeters: [1.74, 2.18],
+    vignetteStyle: 'mattress',
+    accentTone: '#2E585B',
+  },
+  {
+    key: 'showroom-ink-bonsai',
+    name: 'Calligraphic Minimalism',
+    artTitle: 'Windswept Ink Bonsai Study',
+    subtitle: 'Expressive charcoal ink movement balanced beside a sculptural oak gallery bench.',
+    dimensionsLabel: '24 × 36 Inches',
+    categorySlug: 'limited-edition',
+    matchSlugs: ['limited-edition'],
+    imageUrl: '/images/showroom/09-windswept-ink-bonsai.jpg',
+    sizeMeters: [1.56, 2.34],
+    vignetteStyle: 'bench',
+    accentTone: '#595046',
+  },
+  {
+    key: 'showroom-lunar-koi',
+    name: 'Modern Symbolism',
+    artTitle: 'Midnight Indigo Twin Koi Moon',
+    subtitle: 'Vermilion and saffron textured folk koi circling an ivory harvest moon.',
+    dimensionsLabel: '24 × 30 Inches',
+    categorySlug: 'modern-art',
+    matchSlugs: ['modern-art'],
+    imageUrl: '/images/showroom/10-indigo-lunar-koi.jpg',
+    sizeMeters: [1.76, 2.20],
+    vignetteStyle: 'bench',
+    accentTone: '#253D61',
+  },
+  {
+    key: 'showroom-white-stallions',
+    name: 'Statement Panoramic',
+    artTitle: 'Seven White Stallions at Dawn',
+    subtitle: 'Bold palette-knife horsepower framed above a cognac leather collector sofa.',
+    dimensionsLabel: '48 × 32 Inches',
+    categorySlug: 'premium-collection',
+    matchSlugs: ['premium-collection', 'wall-art'],
+    imageUrl: '/images/showroom/11-seven-white-stallions.jpg',
+    sizeMeters: [2.76, 1.84],
+    vignetteStyle: 'daybed',
+    accentTone: '#9C5C38',
+  },
+  {
+    key: 'showroom-regatta-scull',
+    name: 'Grand Coastal',
+    artTitle: 'Regatta Scull at Deep Blue Dusk',
+    subtitle: 'Dynamic aerial oar strokes in Prussian blue and copper leaf above a curved lounge.',
+    dimensionsLabel: '48 × 32 Inches',
+    categorySlug: 'premium-collection',
+    matchSlugs: ['premium-collection', 'modern-art'],
+    imageUrl: '/images/showroom/12-ocean-scull-rowing-crew.jpg',
+    sizeMeters: [2.76, 1.84],
+    vignetteStyle: 'daybed',
+    accentTone: '#273E5C',
+  },
+  {
+    key: 'showroom-chakki-spinners',
+    name: 'Indian Narrative',
+    artTitle: 'Saffron Courtyard Grain Spinners',
+    subtitle: 'Warm architectural impasto celebration grounded by a low woven floor daybed.',
+    dimensionsLabel: '36 × 36 Inches',
+    categorySlug: 'vintage-art',
+    matchSlugs: ['vintage-art', 'canvas-art'],
+    imageUrl: '/images/showroom/13-heritage-chakki-spinners.jpg',
+    sizeMeters: [2.12, 2.12],
+    vignetteStyle: 'mattress',
+    accentTone: '#A65432',
+  },
+  {
+    key: 'showroom-glacial-mist',
+    name: 'Alpine Landscape',
+    artTitle: 'Alpine Glacier Ridge & Cloud Mist',
+    subtitle: 'Broad slate-blue mountain ridges drifting through soft warm daylight mist.',
+    dimensionsLabel: '48 × 32 Inches',
+    categorySlug: 'nature-art',
+    matchSlugs: ['nature-art'],
+    imageUrl: '/images/showroom/14-glacial-mountain-mist.jpg',
+    sizeMeters: [2.80, 1.86],
+    vignetteStyle: 'daybed',
+    accentTone: '#526A78',
+  },
+  {
+    key: 'showroom-mewar-jharokha',
+    name: 'Luxury Heritage Finale',
+    artTitle: 'Mewar Jharokha Lotus & Peacock',
+    subtitle: 'Grand royal palace pavilion miniature crowned in the apse sanctuary hall.',
+    dimensionsLabel: '30 × 45 Inches',
+    categorySlug: 'premium-collection',
+    matchSlugs: ['premium-collection', 'limited-edition'],
+    imageUrl: '/images/showroom/15-mewar-jharokha-peacock.jpg',
+    sizeMeters: [1.74, 2.60],
+    vignetteStyle: 'mattress',
+    accentTone: '#416358',
+  },
+];
+
+/**
+ * Resolves all 15 Luxury Showroom Gallery exhibition bays with exact architectural positions
+ * (each chamber shows strictly one isolated canvas work per scroll stop), mapped cleanly to store categories.
+ */
+export function resolveGalleryCollections(
+  data?: HomepagePayload | null
+): GalleryCollectionSection[] {
+  const categories = data?.categories || [];
+  const totalCount = SHOWROOM_BAY_BLUEPRINTS.length;
+
+  return SHOWROOM_BAY_BLUEPRINTS.map((bp, index) => {
+    const matchedCat = categories.find(
+      (c) => bp.matchSlugs.includes(c.slug) || c.slug === bp.categorySlug
+    );
+    const resolvedCategorySlug = matchedCat?.slug || bp.categorySlug;
+    const href = `/shop?category=${encodeURIComponent(resolvedCategorySlug)}`;
+
+    const chamberZ = GALLERY_FIRST_CHAMBER_Z - index * GALLERY_CHAMBER_STEP_Z;
+    const isFinalNorthBay = index === totalCount - 1;
+    const isWestWall = index % 2 === 0;
+
+    const position: [number, number, number] = isFinalNorthBay
+      ? [GALLERY_AXIS_X, 2.18, chamberZ - 4.72]
+      : [isWestWall ? GALLERY_WALL_WEST_X : GALLERY_WALL_EAST_X, 2.08, chamberZ];
+    const rotationY = isFinalNorthBay ? 0 : isWestWall ? Math.PI / 2 : -Math.PI / 2;
+
+    const artwork: GalleryBayArtwork = {
+      key: `${bp.key}-canvas`,
+      slug: `shop?category=${encodeURIComponent(resolvedCategorySlug)}`,
+      title: bp.artTitle,
+      imageUrl: bp.imageUrl,
+      fallbackUrl: bp.imageUrl,
+      dimensionsLabel: bp.dimensionsLabel,
+      sellingPrice: null,
+      position,
+      rotationY,
+      sizeMeters: bp.sizeMeters,
+    };
+
+    return {
+      key: bp.key,
+      name: bp.name,
+      subtitle: bp.subtitle,
+      categorySlug: resolvedCategorySlug,
+      href,
+      vignetteStyle: bp.vignetteStyle,
+      accentTone: bp.accentTone,
+      artworks: [artwork],
+    };
+  });
+}

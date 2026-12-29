@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getMultiPanelSpecs,
+  getSingleArtworkCropRect,
+} from '@/components/gallery3d/artworkCrops';
+import {
   computeActiveIndexFromScrollUnits,
+  computeGalleryExperienceState,
+  computePhase5CameraPose,
   computeShowcaseScrollPose,
+  getScrollUnitsForGalleryCollection,
   getScrollUnitsForIndex,
+  getTotalExperienceUnits,
 } from '@/components/gallery3d/scrollProgressMath';
 import {
   mapProductToFeaturedCanvas,
   resolveFeaturedCanvasProduct,
+  resolveGalleryCollections,
+  resolveLivingRoomShowcaseProducts,
   resolveShowcaseCanvasProducts,
 } from '@/components/gallery3d/showcaseCatalog';
 import type { HomepagePayload } from '@/components/home/HomepageClient';
@@ -238,5 +248,112 @@ describe('Phase 4 multi-artwork scroll showcase resolution & pose math', () => {
     expect(lastSettled.activeIndex).toBe(total - 1);
     expect(lastSettled.phase).toBe('settled');
     expect(lastSettled.opacity).toBe(1);
+  });
+});
+
+describe('Phase 5 artwork crop isolation, gallery collections & camera spline', () => {
+  it('isolates single canvas crops and splits multi-panel mockups cleanly without sofa backgrounds', () => {
+    const impastoCrop = getSingleArtworkCropRect('/images/impasto-terracotta-oak.jpg');
+    expect(impastoCrop).not.toBeNull();
+    expect(impastoCrop![0]).toBeGreaterThan(0.2);
+
+    const fivePiecePanels = getMultiPanelSpecs(
+      'http://localhost:5000/uploads/story-art/gallery/1797572909458-38558f08fdae.webp'
+    );
+    expect(fivePiecePanels).toHaveLength(5);
+    // All 5 panels must stay above y=0.58 so no sofa/coffee table appears
+    for (const p of fivePiecePanels!) {
+      expect(p.crop[3]).toBeLessThan(0.58);
+    }
+
+    const triptychPanels = getMultiPanelSpecs('/images/canvas-art/tuscan-triptych-canvas.jpg');
+    expect(triptychPanels).toHaveLength(3);
+  });
+
+  it('keeps only the 5-piece canvas centerpiece on the front living room wall', () => {
+    const artworks = Array.from({ length: 7 }, (_, i) =>
+      makeBaseProduct({
+        _id: `art-${i + 1}`,
+        title:
+          i === 5
+            ? 'Majestic Mountain Sunset – 5-Piece Canvas Wall Art'
+            : `Canvas Artwork ${i + 1}`,
+        slug:
+          i === 5
+            ? 'majestic-mountain-sunset-5-piece-canvas-wall-art'
+            : `canvas-artwork-${i + 1}`,
+      })
+    );
+    const payload: HomepagePayload = {
+      sections: [],
+      categories: [],
+      bestsellers: artworks.slice(0, 4),
+      featured: artworks.slice(4),
+      limitedEdition: [],
+      newArrivals: [],
+      liveAuctions: [],
+    };
+
+    const livingList = resolveLivingRoomShowcaseProducts(payload);
+    expect(livingList).toHaveLength(1);
+    expect(livingList[0].slug).toBe('majestic-mountain-sunset-5-piece-canvas-wall-art');
+  });
+
+  it('resolves all 15 luxury showroom bays with crops & computes reversible single-canvas states', () => {
+    const payload: HomepagePayload = {
+      sections: [],
+      categories: [
+        { _id: 'c1', name: 'Abstract Canvas', slug: 'abstract-art', displayOrder: 1, isActive: true },
+        { _id: 'c2', name: 'Nature Art', slug: 'nature-art', displayOrder: 2, isActive: true },
+        { _id: 'c3', name: 'Modern Art', slug: 'modern-art', displayOrder: 3, isActive: true },
+        { _id: 'c4', name: 'Limited Edition', slug: 'limited-edition', displayOrder: 4, isActive: true },
+        { _id: 'c5', name: 'Vintage Art', slug: 'vintage-art', displayOrder: 5, isActive: true },
+        { _id: 'c6', name: 'Premium Collection', slug: 'premium-collection', displayOrder: 6, isActive: true },
+      ],
+      bestsellers: [makeBaseProduct()],
+      featured: [],
+      newArrivals: [],
+      limitedEdition: [],
+      liveAuctions: [],
+    };
+
+    const collections = resolveGalleryCollections(payload);
+    expect(collections).toHaveLength(15);
+    expect(collections[0].artworks[0].imageUrl).toBe('/images/showroom/01-rose-crimson-impasto.jpg');
+    expect(collections[14].artworks[0].imageUrl).toBe('/images/showroom/15-mewar-jharokha-peacock.jpg');
+
+    for (const col of collections) {
+      expect(col.artworks).toHaveLength(1);
+      expect(getSingleArtworkCropRect(col.artworks[0].imageUrl)).not.toBeNull();
+    }
+
+    const livingCount = 1;
+    const galleryCount = collections.length;
+    const totalUnits = getTotalExperienceUnits(livingCount, galleryCount);
+    expect(totalUnits).toBeCloseTo(18.2, 2);
+
+    expect(computeGalleryExperienceState(0, livingCount, galleryCount).sceneId).toBe('living-room');
+    expect(computeGalleryExperienceState(1.4, livingCount, galleryCount).sceneId).toBe('transition');
+    expect(
+      computeGalleryExperienceState(
+        getScrollUnitsForGalleryCollection(7, livingCount, galleryCount),
+        livingCount,
+        galleryCount
+      )
+    ).toMatchObject({ sceneId: 'art-gallery', activeCollectionIndex: 7, showProductPanel: false });
+    expect(computeGalleryExperienceState(totalUnits - 0.25, livingCount, galleryCount).sceneId).toBe(
+      'final-showcase'
+    );
+
+    // Every sampled camera pose across all 15 chambers must be finite and have non-zero look vector
+    for (let u = 0; u <= totalUnits; u += 0.35) {
+      const cam = computePhase5CameraPose(u, livingCount, false, false, galleryCount);
+      const dx = cam.target[0] - cam.position[0];
+      const dy = cam.target[1] - cam.position[1];
+      const dz = cam.target[2] - cam.position[2];
+      const dist = Math.hypot(dx, dy, dz);
+      expect(Number.isFinite(dist)).toBe(true);
+      expect(dist).toBeGreaterThan(1.0);
+    }
   });
 });

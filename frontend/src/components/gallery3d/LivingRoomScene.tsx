@@ -2,35 +2,43 @@
 
 import React from 'react';
 import { ContactShadows, Environment, Lightformer } from '@react-three/drei';
+import { ArtGalleryScene } from './ArtGalleryScene';
 import { LivingRoomCanvasMount } from './LivingRoomCanvasMount';
 import { RoomEnvironment } from './RoomEnvironment';
 import { SofaModel } from './SofaModel';
-import type { FeaturedCanvasProduct } from './types';
+import type { FeaturedCanvasProduct, GalleryCollectionSection } from './types';
 
 interface LivingRoomSceneProps {
   product?: FeaturedCanvasProduct | null;
-  scrollStateRef?: React.MutableRefObject<{ u: number }>;
+  collections?: GalleryCollectionSection[];
+  scrollStateRef?: React.MutableRefObject<{ u: number; targetU?: number }>;
   totalProducts?: number;
+  activeCollectionIndex?: number;
+  inGalleryStage?: boolean;
   lowPower?: boolean;
   reducedMotion?: boolean;
   showPhase2Canvas?: boolean;
 }
 
 /**
- * Phase 1 + 2 + 3 + 4: Sunlit Modern Luxury Living Room 3D Environment with
- * scroll-controlled single canvas showcase mounted cleanly above the sofa.
+ * Unified Architectural 3D Showroom combining:
+ * 1) Sunlit Modern Luxury Living Room (Phases 1-4)
+ * 2) Connected Skylit Luxury Art Gallery Hall via the travertine archway portal (Phase 5)
  */
 export function LivingRoomScene({
   product = null,
+  collections = [],
   scrollStateRef,
   totalProducts = 1,
+  activeCollectionIndex = -1,
+  inGalleryStage = false,
   lowPower = false,
   reducedMotion = false,
   showPhase2Canvas = true,
 }: LivingRoomSceneProps) {
   return (
-    <group name="luxury-living-room">
-      {/* Procedural Interior IBL Environment for Natural Glass, Wood & Brass Reflections */}
+    <group name="unified-storyart-showroom">
+      {/* Procedural Interior & Gallery IBL Environment */}
       <Environment resolution={lowPower ? 128 : 256} frames={1} environmentIntensity={0.62}>
         <Lightformer
           form="rect"
@@ -50,22 +58,23 @@ export function LivingRoomScene({
         />
         <Lightformer
           form="rect"
+          intensity={1.25}
+          color="#FFFBF4"
+          position={[-13.5, 5.8, -6]}
+          rotation={[Math.PI / 2, 0, 0]}
+          scale={[14, 24, 1]}
+        />
+        <Lightformer
+          form="rect"
           intensity={0.55}
           color="#DFC9A8"
           position={[0.4, -2.5, 2.8]}
           rotation={[-Math.PI / 2, 0, 0]}
           scale={[10, 8, 1]}
         />
-        <Lightformer
-          form="rect"
-          intensity={0.75}
-          color="#F2E9DB"
-          position={[-6, 2.0, 2.8]}
-          rotation={[0, Math.PI / 2, 0]}
-          scale={[7, 4, 1]}
-        />
       </Environment>
 
+      {/* Living Room Zone */}
       <RoomEnvironment lowPower={lowPower} />
       <SofaModel lowPower={lowPower} />
       {showPhase2Canvas && (
@@ -89,6 +98,16 @@ export function LivingRoomScene({
           resolution={512}
           frames={1}
           color="#2B2118"
+        />
+      )}
+
+      {/* Phase 5 Luxury 3D Art Gallery Wing */}
+      {collections.length > 0 && (
+        <ArtGalleryScene
+          collections={collections}
+          activeCollectionIndex={activeCollectionIndex}
+          inGalleryStage={inGalleryStage}
+          lowPower={lowPower}
         />
       )}
     </group>

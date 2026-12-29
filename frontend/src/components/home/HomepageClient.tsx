@@ -4,8 +4,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { apiFetch } from '@/lib/api';
 import {
-  DEFAULT_SHOWCASE_LIMIT,
-  resolveShowcaseCanvasProducts,
+  resolveGalleryCollections,
+  resolveLivingRoomShowcaseProducts,
 } from '@/components/gallery3d/showcaseCatalog';
 import type { Auction, Category, HomepageSection, Product } from '@/types';
 
@@ -40,7 +40,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   const [data, setData] = useState<HomepagePayload>(initialData);
 
   const initialProducts = useMemo(
-    () => resolveShowcaseCanvasProducts(initialData, DEFAULT_SHOWCASE_LIMIT),
+    () => resolveLivingRoomShowcaseProducts(initialData),
     [initialData]
   );
   const [loading, setLoading] = useState(initialProducts.length === 0);
@@ -100,13 +100,16 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   }, [initialProducts.length, fetchNonce]);
 
   const showcaseProducts = useMemo(
-    () => resolveShowcaseCanvasProducts(data, DEFAULT_SHOWCASE_LIMIT),
+    () => resolveLivingRoomShowcaseProducts(data),
     [data]
   );
+
+  const galleryCollections = useMemo(() => resolveGalleryCollections(data), [data]);
 
   return (
     <LivingRoomShowcase
       products={showcaseProducts}
+      collections={galleryCollections}
       loading={loading}
       error={error}
       onRetry={retryFetch}

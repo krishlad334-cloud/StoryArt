@@ -1,11 +1,23 @@
+import type { GallerySceneId } from './types';
+
 export const CANVAS_TARGET_POS = {
-  x: 0.35,
-  y: 2.04,
+  x: 0.25,
+  y: 2.08,
   z: 0.012,
 } as const;
 
 export const SCROLL_SWAP_OFFSET = 0.78;
 export const SCROLL_TRANSITION_HALF = 0.16;
+
+export const GALLERY_TRANSITION_UNITS = 1.1;
+export const GALLERY_COLLECTION_UNIT = 1.0;
+export const GALLERY_FINAL_UNITS = 1.1;
+
+export const GALLERY_CHAMBER_STEP_Z = 6.2;
+export const GALLERY_FIRST_CHAMBER_Z = 2.0;
+export const GALLERY_WALL_WEST_X = -20.38;
+export const GALLERY_WALL_EAST_X = -6.62;
+export const GALLERY_AXIS_X = -13.5;
 
 export interface CanvasScrollPose {
   activeIndex: number;
@@ -22,6 +34,19 @@ export interface CanvasScrollPose {
   lightIntensity: number;
 }
 
+export interface GalleryExperienceState {
+  sceneId: GallerySceneId;
+  activeLivingIndex: number;
+  activeCollectionIndex: number;
+  showProductPanel: boolean;
+  inGalleryStage: boolean;
+}
+
+export interface ExperienceCameraPose {
+  position: [number, number, number];
+  target: [number, number, number];
+}
+
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
@@ -35,9 +60,52 @@ function smoothstep01(t: number): number {
   return c * c * (3 - 2 * c);
 }
 
+function lerpVec3(
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  t: number
+): [number, number, number] {
+  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+}
+
 /**
- * Resolves the exact active product index for a continuous scroll progress u in [0, itemCount].
- * Transitions swap between index k and k + 1 at u = k + 0.78 while canvas opacity reaches 0.
+ * Total normalized scroll units spanning all Living Room artworks + Transition +
+ * 5 Gallery Collections + Final Vista Section.
+ */
+export function getTotalExperienceUnits(livingCount: number, galleryCount: number): number {
+  const safeLiving = Math.max(0, livingCount);
+  if (galleryCount <= 0) return safeLiving;
+  return Number(
+    (safeLiving + GALLERY_TRANSITION_UNITS + galleryCount * GALLERY_COLLECTION_UNIT + GALLERY_FINAL_UNITS).toFixed(3)
+  );
+}
+
+/**
+ * Returns the continuous resting scroll unit coordinate for a specific living room artwork index.
+ */
+export function getScrollUnitsForIndex(index: number, itemCount: number): number {
+  if (itemCount <= 1 || index <= 0) return 0;
+  const clampedIdx = Math.min(itemCount - 1, index);
+  return clampedIdx === itemCount - 1 ? clampedIdx + 0.35 : clampedIdx + 0.28;
+}
+
+/**
+ * Returns the resting scroll unit coordinate centered cleanly inside a given Gallery Collection bay.
+ */
+export function getScrollUnitsForGalleryCollection(
+  collectionIndex: number,
+  livingCount: number,
+  galleryCount: number
+): number {
+  const safeLiving = Math.max(0, livingCount);
+  if (galleryCount <= 0) return safeLiving;
+  const clamped = Math.max(0, Math.min(galleryCount - 1, collectionIndex));
+  return Number((safeLiving + GALLERY_TRANSITION_UNITS + clamped + 0.56).toFixed(3));
+}
+
+/**
+ * Resolves the active Living Room product index for continuous scroll progress u.
+ * Transitions swap between index k and k + 1 at u = k + 0.78 when opacity reaches 0.
  */
 export function computeActiveIndexFromScrollUnits(
   scrollUnits: number,
@@ -49,17 +117,7 @@ export function computeActiveIndexFromScrollUnits(
 }
 
 /**
- * Returns a clean resting scroll progress coordinate centered on the given artwork index.
- */
-export function getScrollUnitsForIndex(index: number, itemCount: number): number {
-  if (itemCount <= 1 || index <= 0) return 0;
-  const clampedIdx = Math.min(itemCount - 1, index);
-  return clampedIdx === itemCount - 1 ? clampedIdx + 0.35 : clampedIdx + 0.28;
-}
-
-/**
- * Computes deterministic, fully reversible 3D canvas position, rotation, opacity,
- * spotlight intensity, and wall drop shadow for any continuous scroll progress u in [0, itemCount].
+ * Computes deterministic, reversible Living Room wall canvas pose.
  */
 export function computeShowcaseScrollPose(
   scrollUnits: number,
@@ -102,12 +160,11 @@ export function computeShowcaseScrollPose(
   }
 
   const u = Math.max(0, Math.min(itemCount, scrollUnits));
-  const enterStart = activeIndex - (1 - SCROLL_SWAP_OFFSET); // k - 0.22
-  const enterEnd = enterStart + SCROLL_TRANSITION_HALF; // k - 0.06
-  const exitStart = activeIndex + (SCROLL_SWAP_OFFSET - SCROLL_TRANSITION_HALF); // k + 0.62
-  const exitEnd = activeIndex + SCROLL_SWAP_OFFSET; // k + 0.78
+  const enterStart = activeIndex - (1 - SCROLL_SWAP_OFFSET);
+  const enterEnd = enterStart + SCROLL_TRANSITION_HALF;
+  const exitStart = activeIndex + (SCROLL_SWAP_OFFSET - SCROLL_TRANSITION_HALF);
+  const exitEnd = activeIndex + SCROLL_SWAP_OFFSET;
 
-  // Entering phase (for artworks 1..N-1 right after previous fades out)
   if (activeIndex > 0 && u >= enterStart && u < enterEnd) {
     const raw = (u - enterStart) / SCROLL_TRANSITION_HALF;
     const t = smoothstep01(raw);
@@ -146,7 +203,6 @@ export function computeShowcaseScrollPose(
     };
   }
 
-  // Exiting phase (for artworks 0..N-2 just before activeIndex switches to k+1)
   if (activeIndex < itemCount - 1 && u > exitStart && u < exitEnd) {
     const raw = (u - exitStart) / SCROLL_TRANSITION_HALF;
     const t = smoothstep01(raw);
@@ -185,7 +241,6 @@ export function computeShowcaseScrollPose(
     };
   }
 
-  // Settled flat against the living room central wall
   return {
     activeIndex,
     phase: 'settled',
@@ -200,4 +255,194 @@ export function computeShowcaseScrollPose(
     shadowScale: 1,
     lightIntensity: 0.85,
   };
+}
+
+/**
+ * Classifies active experience scene & UI overlay visibility across Living Room -> Portal Transition ->
+ * 5 Gallery Collections -> Final Gallery Section.
+ */
+export function computeGalleryExperienceState(
+  scrollUnits: number,
+  livingCount: number,
+  galleryCount: number
+): GalleryExperienceState {
+  const safeLiving = Math.max(0, livingCount);
+  const activeLivingIndex = computeActiveIndexFromScrollUnits(scrollUnits, safeLiving);
+
+  if (galleryCount <= 0 || scrollUnits <= safeLiving + 0.02) {
+    return {
+      sceneId: 'living-room',
+      activeLivingIndex,
+      activeCollectionIndex: -1,
+      showProductPanel: safeLiving > 0,
+      inGalleryStage: scrollUnits >= safeLiving - 0.5,
+    };
+  }
+
+  const galleryStart = safeLiving + GALLERY_TRANSITION_UNITS;
+  const finalStart = galleryStart + galleryCount * GALLERY_COLLECTION_UNIT;
+
+  if (scrollUnits < galleryStart - 0.1) {
+    return {
+      sceneId: 'transition',
+      activeLivingIndex: Math.max(0, safeLiving - 1),
+      activeCollectionIndex: 0,
+      showProductPanel: false,
+      inGalleryStage: true,
+    };
+  }
+
+  if (scrollUnits < finalStart - 0.15) {
+    const g = Math.max(0, scrollUnits - galleryStart);
+    const activeCollectionIndex = Math.min(galleryCount - 1, Math.max(0, Math.floor(g)));
+    return {
+      sceneId: 'art-gallery',
+      activeLivingIndex: Math.max(0, safeLiving - 1),
+      activeCollectionIndex,
+      showProductPanel: false,
+      inGalleryStage: true,
+    };
+  }
+
+  return {
+    sceneId: 'final-showcase',
+    activeLivingIndex: Math.max(0, safeLiving - 1),
+    activeCollectionIndex: Math.max(0, galleryCount - 1),
+    showProductPanel: false,
+    inGalleryStage: true,
+  };
+}
+
+interface CameraKeyframe {
+  uOffset: number; // relative to livingCount
+  pos: [number, number, number];
+  look: [number, number, number];
+}
+
+/**
+ * Computes continuous, reversible 3D camera position & lookAt target across:
+ * Living Room (single widened panoramic focal piece) -> Travertine Portal ->
+ * 1..N Baffled Luxury Showroom Chambers (guaranteed one artwork in frame per stop) -> Final Apse Vista.
+ */
+export function computePhase5CameraPose(
+  scrollUnits: number,
+  livingCount: number,
+  isMobile: boolean,
+  reducedMotion = false,
+  galleryCount = 15
+): ExperienceCameraPose {
+  const safeLiving = Math.max(0, livingCount);
+  const safeGalleryCount = Math.max(1, galleryCount);
+  const baseLivingPos: [number, number, number] = [0.35, isMobile ? 1.44 : 1.48, isMobile ? 9.85 : 7.42];
+  const baseLivingLook: [number, number, number] = [0.25, isMobile ? 0.88 : 1.38, 0.35];
+
+  if (scrollUnits <= safeLiving) {
+    const swayX = !reducedMotion && safeLiving > 1 ? Math.sin(scrollUnits * 1.1) * 0.095 : 0;
+    const breatheZ = !reducedMotion && safeLiving > 1 ? Math.sin(scrollUnits * Math.PI) * -0.12 : 0;
+    return {
+      position: [baseLivingPos[0] + swayX, baseLivingPos[1], baseLivingPos[2] + breatheZ],
+      target: baseLivingLook,
+    };
+  }
+
+  const mobStep = isMobile ? 0.62 : 0;
+  const keyframes: CameraKeyframe[] = [
+    { uOffset: 0.0, pos: baseLivingPos, look: baseLivingLook },
+    // Glide gracefully through the left travertine archway portal (x=-3.95, z=6.15..9.65)
+    { uOffset: 0.36, pos: [-0.45, 1.60, 8.05], look: [-4.9, 1.76, 7.82] },
+    { uOffset: 0.72, pos: [-5.4, 1.70, 7.65], look: [-13.5, 1.80, 5.2] },
+    { uOffset: 0.96, pos: [GALLERY_AXIS_X, 1.72, 5.6], look: [GALLERY_AXIS_X, 1.86, 1.2] },
+  ];
+
+  for (let k = 0; k < safeGalleryCount; k += 1) {
+    const baseU = GALLERY_TRANSITION_UNITS + k;
+    const chamberZ = GALLERY_FIRST_CHAMBER_Z - k * GALLERY_CHAMBER_STEP_Z;
+    const isFinalNorthBay = k === safeGalleryCount - 1;
+    const isWestWall = k % 2 === 0;
+
+    if (isFinalNorthBay) {
+      // Chamber N-1 looks straight North at the Grand End Feature Wall (z = chamberZ - 4.72)
+      const camZ = chamberZ + 1.05 + (isMobile ? 0.95 : 0);
+      const artZ = chamberZ - 4.72;
+      keyframes.push(
+        {
+          uOffset: baseU + 0.32,
+          pos: [GALLERY_AXIS_X, isMobile ? 1.68 : 1.72, camZ],
+          look: [GALLERY_AXIS_X, 1.98, artZ],
+        },
+        {
+          uOffset: baseU + 0.80,
+          pos: [GALLERY_AXIS_X, isMobile ? 1.68 : 1.72, camZ],
+          look: [GALLERY_AXIS_X, 1.98, artZ],
+        }
+      );
+    } else {
+      const camX = isWestWall ? -14.75 + mobStep : -12.25 - mobStep;
+      const artX = isWestWall ? GALLERY_WALL_WEST_X : GALLERY_WALL_EAST_X;
+      const camY = isMobile ? 1.64 : 1.68;
+
+      if (k > 0) {
+        // Step squarely past the baffle portal looking straight North before panning onto wall k
+        keyframes.push({
+          uOffset: baseU + 0.14,
+          pos: [GALLERY_AXIS_X, 1.70, chamberZ + 1.55],
+          look: [GALLERY_AXIS_X, 1.86, chamberZ - 11.5],
+        });
+      }
+
+      // Square-on settled hold inside chamber k facing ONLY artwork k
+      keyframes.push(
+        {
+          uOffset: baseU + 0.38,
+          pos: [camX, camY, chamberZ],
+          look: [artX, 1.86, chamberZ],
+        },
+        {
+          uOffset: baseU + 0.78,
+          pos: [camX, camY, chamberZ],
+          look: [artX, 1.86, chamberZ],
+        },
+        // Pivot smoothly out onto central spine facing North toward the next portal
+        {
+          uOffset: baseU + 0.96,
+          pos: [GALLERY_AXIS_X, 1.70, chamberZ - 1.25],
+          look: [GALLERY_AXIS_X, 1.86, chamberZ - 13.5],
+        }
+      );
+    }
+  }
+
+  // Final serene sanctuary pullback inside last chamber (strictly inside last portal baffle)
+  const finalChamberZ = GALLERY_FIRST_CHAMBER_Z - (safeGalleryCount - 1) * GALLERY_CHAMBER_STEP_Z;
+  const finalArtZ = finalChamberZ - 4.72;
+  const finalStartU = GALLERY_TRANSITION_UNITS + safeGalleryCount;
+  keyframes.push(
+    {
+      uOffset: finalStartU + 0.55,
+      pos: [GALLERY_AXIS_X, 1.78, finalChamberZ + 2.25 + (isMobile ? 0.55 : 0)],
+      look: [GALLERY_AXIS_X, 1.94, finalArtZ],
+    },
+    {
+      uOffset: finalStartU + GALLERY_FINAL_UNITS + 0.25,
+      pos: [GALLERY_AXIS_X, 1.78, finalChamberZ + 2.25 + (isMobile ? 0.55 : 0)],
+      look: [GALLERY_AXIS_X, 1.94, finalArtZ],
+    }
+  );
+
+  const offset = Math.max(0, scrollUnits - safeLiving);
+  for (let i = 0; i < keyframes.length - 1; i += 1) {
+    const a = keyframes[i];
+    const b = keyframes[i + 1];
+    if (offset >= a.uOffset && offset <= b.uOffset) {
+      const span = Math.max(1e-4, b.uOffset - a.uOffset);
+      const t = smoothstep01((offset - a.uOffset) / span);
+      return {
+        position: lerpVec3(a.pos, b.pos, t),
+        target: lerpVec3(a.look, b.look, t),
+      };
+    }
+  }
+
+  const last = keyframes[keyframes.length - 1];
+  return { position: [...last.pos], target: [...last.look] };
 }

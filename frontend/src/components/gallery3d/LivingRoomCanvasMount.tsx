@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import gsap from 'gsap';
 import * as THREE from 'three';
+import { getMultiPanelSpecs } from './artworkCrops';
 import { CanvasFrame3D } from './CanvasFrame3D';
 import { CANVAS_TARGET_POS, computeShowcaseScrollPose } from './scrollProgressMath';
 import type { FeaturedCanvasProduct } from './types';
@@ -75,29 +76,10 @@ export function LivingRoomCanvasMount({
     };
   }, [productId, reducedMotion, scrollStateRef]);
 
-  useFrame((_, delta) => {
+  useFrame(() => {
     if (!product) return;
 
-    const dt = Math.min(delta, 0.2);
-    let u = 0;
-
-    if (totalProducts > 1 && scrollStateRef) {
-      const targetU = scrollStateRef.current.targetU ?? scrollStateRef.current.u;
-      if (reducedMotion) {
-        scrollStateRef.current.u = targetU;
-      } else if (Math.abs(targetU - scrollStateRef.current.u) > 1.25) {
-        // Large programmatic jump (dot click): arrive smoothly on the target artwork instead of skipping mid-air
-        scrollStateRef.current.u = Math.max(0, targetU - 0.14);
-      } else {
-        scrollStateRef.current.u = THREE.MathUtils.damp(
-          scrollStateRef.current.u,
-          targetU,
-          14,
-          dt
-        );
-      }
-      u = scrollStateRef.current.u;
-    }
+    const u = scrollStateRef ? scrollStateRef.current.u : 0;
 
     if (u >= 0.03 && introRef.current.mix > 0) {
       introRef.current.mix = 0;
@@ -136,15 +118,21 @@ export function LivingRoomCanvasMount({
     return null;
   }
 
+  const isMultiPanel = Boolean(
+    getMultiPanelSpecs(product.imageUrl || product.fallbackImageUrl)
+  );
+  const resolvedWidthMeters = isMultiPanel ? 3.88 : 2.32;
+  const resolvedHeightMeters = isMultiPanel ? 1.88 : 1.48;
+
   return (
     <group name="phase4-living-room-canvas">
       <pointLight
         ref={accentLightRef}
-        position={[CANVAS_TARGET_POS.x, 3.15, 0.88]}
+        position={[CANVAS_TARGET_POS.x, 3.24, 1.05]}
         color="#FFF3DC"
-        intensity={reducedMotion ? 0.85 : 0.25}
-        distance={4.8}
-        decay={2}
+        intensity={reducedMotion ? 0.92 : 0.25}
+        distance={6.2}
+        decay={1.8}
       />
 
       <group
@@ -154,9 +142,9 @@ export function LivingRoomCanvasMount({
         <CanvasFrame3D
           artworkUrl={product.imageUrl || ''}
           fallbackUrl={product.imageUrl ? product.fallbackImageUrl : ''}
-          widthMeters={2.28}
-          heightMeters={1.48}
-          depthMeters={0.046}
+          widthMeters={resolvedWidthMeters}
+          heightMeters={resolvedHeightMeters}
+          depthMeters={0.048}
           preserveAspect
           framed={false}
           motionStateRef={motionStateRef}

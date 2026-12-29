@@ -89,7 +89,7 @@ export function ProductInfoPanel({
   }, [resolvedProduct?.id, resolvedProduct?.imageUrl]);
 
   const panelPositionClass =
-    'pointer-events-none absolute inset-x-3 bottom-[152px] z-30 transition-all duration-300 ease-out md:inset-x-auto md:bottom-auto md:right-5 md:top-1/2 md:-translate-y-1/2 lg:right-8 xl:right-12';
+    'pointer-events-none absolute inset-x-3 bottom-[152px] z-30 transition-all duration-300 ease-out md:inset-x-auto md:bottom-[76px] md:right-[88px] lg:bottom-6 lg:right-24 xl:right-28';
 
   if (!visible) {
     return null;
@@ -237,7 +237,7 @@ export function ProductInfoPanel({
       aria-label={`Featured canvas artwork: ${resolvedProduct.title}`}
       className={panelPositionClass}
     >
-      <div className="pointer-events-auto w-full rounded-[4px] border border-[#D8CEBC]/90 bg-[#FBF8F1]/95 p-3.5 shadow-[0_24px_60px_-15px_rgba(16,44,37,0.22)] backdrop-blur-md md:w-[304px] lg:w-[336px] md:p-5">
+      <div className="pointer-events-auto w-full rounded-[4px] border border-[#D8CEBC]/90 bg-[#FBF8F1]/95 p-3 shadow-[0_24px_60px_-15px_rgba(16,44,37,0.22)] backdrop-blur-md md:w-[300px] md:p-4 lg:w-[336px] lg:p-5">
         {/* Top Row: Thumbnail Preview + Category + Availability */}
         <div className="flex items-start gap-3">
           <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-[2px] bg-[#EFE8DC] ring-1 ring-inset ring-[#DFD6C5] sm:h-16 sm:w-16">
