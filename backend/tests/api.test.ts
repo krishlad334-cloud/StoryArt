@@ -602,6 +602,7 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     const { Cart } = await import('../src/models/Cart');
     const digitalProd = await Product.findOne({ productType: 'digital' }).lean();
     expect(digitalProd).toBeTruthy();
+    if (!digitalProd) throw new Error('Expected a digital product for this test');
 
     const guestId = 'guest-session-test-12345';
     const addGuestDenied = await request(app)
