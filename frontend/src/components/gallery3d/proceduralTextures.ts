@@ -744,30 +744,113 @@ export function getGalleryMarbleTextures(repeatX = 6, repeatY = 9): ProceduralPb
   return result;
 }
 
-/** Soft downward ceiling spotlight scallop halo along gallery exhibition walls. */
+/** Soft 3-head downward ceiling spotlight scallop halo along gallery exhibition walls. */
 export function getGallerySpotlightBeamTexture(): THREE.CanvasTexture {
-  const cached = singleTextureCache.get('gallery-spotlight-beam');
+  const cached = singleTextureCache.get('gallery-spotlight-beam-v3');
   if (cached) return cached;
 
-  const w = 256;
+  const w = 512;
   const h = 512;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  const grad = ctx.createRadialGradient(w * 0.5, h * 0.16, 6, w * 0.5, h * 0.48, w * 0.62);
-  grad.addColorStop(0, 'rgba(255, 246, 224, 0.58)');
-  grad.addColorStop(0.42, 'rgba(255, 243, 214, 0.24)');
-  grad.addColorStop(0.8, 'rgba(255, 238, 206, 0.05)');
-  grad.addColorStop(1, 'rgba(255, 238, 206, 0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
+  const drawScallop = (cx: number, cy: number, rx: number, ry: number, peakAlpha: number) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, ry / rx);
+    const g = ctx.createRadialGradient(0, 0, 4, 0, 0, rx);
+    g.addColorStop(0, `rgba(255, 250, 234, ${peakAlpha})`);
+    g.addColorStop(0.36, `rgba(255, 245, 218, ${(peakAlpha * 0.56).toFixed(3)})`);
+    g.addColorStop(0.72, `rgba(255, 239, 206, ${(peakAlpha * 0.16).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(255, 239, 206, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  drawScallop(w * 0.27, h * 0.22, w * 0.16, h * 0.24, 0.78);
+  drawScallop(w * 0.50, h * 0.20, w * 0.18, h * 0.26, 0.86);
+  drawScallop(w * 0.73, h * 0.22, w * 0.16, h * 0.24, 0.78);
+  drawScallop(w * 0.50, h * 0.48, w * 0.41, h * 0.40, 0.46);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
-  singleTextureCache.set('gallery-spotlight-beam', tex);
+  singleTextureCache.set('gallery-spotlight-beam-v3', tex);
+  return tex;
+}
+
+/** Soft circular warm bulb halo corona rendered directly across live spotlight lenses. */
+export function getSpotlightLensHaloTexture(): THREE.CanvasTexture {
+  const cached = singleTextureCache.get('spotlight-lens-halo');
+  if (cached) return cached;
+
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  const g = ctx.createRadialGradient(size * 0.5, size * 0.5, 2, size * 0.5, size * 0.5, size * 0.48);
+  g.addColorStop(0, 'rgba(255, 252, 235, 0.96)');
+  g.addColorStop(0.28, 'rgba(255, 240, 196, 0.58)');
+  g.addColorStop(0.62, 'rgba(255, 228, 165, 0.16)');
+  g.addColorStop(1, 'rgba(255, 228, 165, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  singleTextureCache.set('spotlight-lens-halo', tex);
+  return tex;
+}
+
+/** Feathered volumetric downward light ray texture for switched-on track spotlight heads. */
+export function getSpotlightAirShaftTexture(): THREE.CanvasTexture {
+  const cached = singleTextureCache.get('spotlight-air-shaft');
+  if (cached) return cached;
+
+  const w = 256;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(w, h);
+  const data = img.data;
+
+  for (let y = 0; y < h; y += 1) {
+    const v = y / (h - 1); // 0 at spotlight lens, 1 at bottom tip
+    const vFade =
+      v < 0.06
+        ? v / 0.06
+        : v > 0.92
+          ? 0
+          : Math.pow(1 - (v - 0.06) / 0.86, 1.85);
+    const halfWidth = 0.075 + v * 0.36;
+
+    for (let x = 0; x < w; x += 1) {
+      const u = Math.abs(x / (w - 1) - 0.5);
+      const radial = u >= halfWidth ? 0 : Math.pow(Math.cos((u / halfWidth) * (Math.PI * 0.5)), 2.2);
+      const alpha = Math.max(0, Math.min(255, Math.round(vFade * radial * 210)));
+      const idx = (y * w + x) * 4;
+      data[idx] = 255;
+      data[idx + 1] = 247;
+      data[idx + 2] = 224;
+      data[idx + 3] = alpha;
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  singleTextureCache.set('spotlight-air-shaft', tex);
   return tex;
 }
 
@@ -825,6 +908,70 @@ export function getPolishedConcreteTextures(repeatX = 4, repeatY = 22): Procedur
   ctx.moveTo(size * 0.5, 0);
   ctx.lineTo(size * 0.5, size);
   ctx.stroke();
+
+  const result: ProceduralPbrSet = {
+    map: configureTexture(colorCanvas, repeatX, repeatY, true),
+    bumpMap: configureTexture(bumpCanvas, repeatX, repeatY, false),
+  };
+  textureCache.set(key, result);
+  return result;
+}
+
+/** Rich woven crimson gallery wool pile carpet texture set for showroom floor runners. */
+export function getRedGalleryCarpetTextures(repeatX = 10, repeatY = 88): ProceduralPbrSet {
+  const key = `red-gallery-carpet-${repeatX}-${repeatY}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+
+  const size = 256;
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const ctx = colorCanvas.getContext('2d')!;
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bCtx = bumpCanvas.getContext('2d')!;
+
+  ctx.fillStyle = '#8F1922';
+  ctx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = 'rgb(128, 128, 128)';
+  bCtx.fillRect(0, 0, size, size);
+
+  const rand = mulberry32(4923);
+  for (let y = 0; y < size; y += 3) {
+    for (let x = 0; x < size; x += 3) {
+      const shade = Math.round((rand() - 0.5) * 26);
+      const r = Math.min(255, Math.max(95, 146 + shade));
+      const g = Math.min(90, Math.max(12, 24 + Math.round(shade * 0.25)));
+      const b = Math.min(95, Math.max(16, 33 + Math.round(shade * 0.3)));
+      ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+      ctx.fillRect(x + ((y / 3) % 2), y, 2.4, 2.2);
+
+      const bumpVal = 128 + shade * 2;
+      bCtx.fillStyle = `rgb(${bumpVal}, ${bumpVal}, ${bumpVal})`;
+      bCtx.fillRect(x + ((y / 3) % 2), y, 2.4, 2.2);
+    }
+  }
+
+  // Subtle dark velvet sheen striations
+  for (let i = 0; i < 160; i += 1) {
+    const px = rand() * size;
+    const py = rand() * size;
+    const rad = 10 + rand() * 24;
+    const light = rand() > 0.48;
+    const grad = ctx.createRadialGradient(px, py, 1, px, py, rad);
+    grad.addColorStop(
+      0,
+      light ? 'rgba(176, 40, 50, 0.14)' : 'rgba(92, 12, 18, 0.16)'
+    );
+    grad.addColorStop(1, 'rgba(143, 25, 34, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(px, py, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   const result: ProceduralPbrSet = {
     map: configureTexture(colorCanvas, repeatX, repeatY, true),

@@ -380,6 +380,19 @@ const SHOWROOM_BAY_BLUEPRINTS: ShowroomStationBlueprint[] = [
     accentTone: '#CFA234',
   },
   {
+    key: 'showroom-mewar-jharokha',
+    name: 'Luxury Heritage Finale',
+    artTitle: 'Mewar Jharokha Lotus & Peacock',
+    subtitle: 'Grand royal palace pavilion miniature crowned in the apse sanctuary hall.',
+    dimensionsLabel: '30 × 45 Inches',
+    categorySlug: 'premium-collection',
+    matchSlugs: ['premium-collection', 'limited-edition'],
+    imageUrl: '/images/showroom/15-mewar-jharokha-peacock.jpg',
+    sizeMeters: [1.74, 2.60],
+    vignetteStyle: 'mattress',
+    accentTone: '#416358',
+  },
+  {
     key: 'showroom-sindoor-peacock',
     name: 'Contemporary Folk',
     artTitle: 'Vermilion Veil & Azure Mayur',
@@ -470,30 +483,19 @@ const SHOWROOM_BAY_BLUEPRINTS: ShowroomStationBlueprint[] = [
     vignetteStyle: 'daybed',
     accentTone: '#526A78',
   },
-  {
-    key: 'showroom-mewar-jharokha',
-    name: 'Luxury Heritage Finale',
-    artTitle: 'Mewar Jharokha Lotus & Peacock',
-    subtitle: 'Grand royal palace pavilion miniature crowned in the apse sanctuary hall.',
-    dimensionsLabel: '30 × 45 Inches',
-    categorySlug: 'premium-collection',
-    matchSlugs: ['premium-collection', 'limited-edition'],
-    imageUrl: '/images/showroom/15-mewar-jharokha-peacock.jpg',
-    sizeMeters: [1.74, 2.60],
-    vignetteStyle: 'mattress',
-    accentTone: '#416358',
-  },
 ];
 
 /**
- * Resolves all 15 Luxury Showroom Gallery exhibition bays with exact architectural positions
- * (each chamber shows strictly one isolated canvas work per scroll stop), mapped cleanly to store categories.
+ * Resolves all 15 Luxury Showroom Gallery exhibition bays along a continuous U-shaped walk
+ * (West wall going North -> North Centerpiece -> East wall returning back South to Living Room Hall).
  */
 export function resolveGalleryCollections(
   data?: HomepagePayload | null
 ): GalleryCollectionSection[] {
   const categories = data?.categories || [];
   const totalCount = SHOWROOM_BAY_BLUEPRINTS.length;
+  const pairCount = Math.max(1, Math.floor((totalCount - 1) / 2));
+  const northIndex = pairCount;
 
   return SHOWROOM_BAY_BLUEPRINTS.map((bp, index) => {
     const matchedCat = categories.find(
@@ -502,13 +504,17 @@ export function resolveGalleryCollections(
     const resolvedCategorySlug = matchedCat?.slug || bp.categorySlug;
     const href = `/shop?category=${encodeURIComponent(resolvedCategorySlug)}`;
 
-    const chamberZ = GALLERY_FIRST_CHAMBER_Z - index * GALLERY_CHAMBER_STEP_Z;
-    const isFinalNorthBay = index === totalCount - 1;
-    const isWestWall = index % 2 === 0;
+    const isFinalNorthBay = index === northIndex;
+    const isWestWall = index < northIndex;
+    const chamberZ = isFinalNorthBay
+      ? -(pairCount - 1) * GALLERY_CHAMBER_STEP_Z - 5.2
+      : isWestWall
+        ? GALLERY_FIRST_CHAMBER_Z - index * GALLERY_CHAMBER_STEP_Z
+        : GALLERY_FIRST_CHAMBER_Z - (totalCount - 1 - index) * GALLERY_CHAMBER_STEP_Z;
 
     const position: [number, number, number] = isFinalNorthBay
-      ? [GALLERY_AXIS_X, 2.22, chamberZ - 4.4]
-      : [isWestWall ? GALLERY_WALL_WEST_X : GALLERY_WALL_EAST_X, 2.08, chamberZ];
+      ? [GALLERY_AXIS_X, 2.38, chamberZ + 0.14]
+      : [isWestWall ? GALLERY_WALL_WEST_X : GALLERY_WALL_EAST_X, 2.16, chamberZ];
     const rotationY = isFinalNorthBay ? 0 : isWestWall ? Math.PI / 2 : -Math.PI / 2;
 
     const artwork: GalleryBayArtwork = {

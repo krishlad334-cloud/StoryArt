@@ -9,6 +9,7 @@ import {
   computePhase5CameraPose,
   computeShowcaseScrollPose,
   getScrollUnitsForGalleryCollection,
+  getScrollUnitsForGalleryOverview,
   getScrollUnitsForIndex,
   getTotalExperienceUnits,
 } from '@/components/gallery3d/scrollProgressMath';
@@ -320,7 +321,14 @@ describe('Phase 5 artwork crop isolation, gallery collections & camera spline', 
     const collections = resolveGalleryCollections(payload);
     expect(collections).toHaveLength(15);
     expect(collections[0].artworks[0].imageUrl).toBe('/images/showroom/01-rose-crimson-impasto.jpg');
-    expect(collections[14].artworks[0].imageUrl).toBe('/images/showroom/15-mewar-jharokha-peacock.jpg');
+    expect(collections[7].artworks[0].imageUrl).toBe('/images/showroom/15-mewar-jharokha-peacock.jpg');
+    expect(collections[14].artworks[0].imageUrl).toBe('/images/showroom/14-glacial-mountain-mist.jpg');
+    // Verify U-shaped continuous perimeter walk: West wall 0..6, North center 7, East wall back 8..14
+    expect(collections[0].artworks[0].rotationY).toBeGreaterThan(0);
+    expect(collections[6].artworks[0].rotationY).toBeGreaterThan(0);
+    expect(collections[7].artworks[0].rotationY).toBe(0);
+    expect(collections[8].artworks[0].rotationY).toBeLessThan(0);
+    expect(collections[14].artworks[0].rotationY).toBeLessThan(0);
 
     for (const col of collections) {
       expect(col.artworks).toHaveLength(1);
@@ -330,10 +338,17 @@ describe('Phase 5 artwork crop isolation, gallery collections & camera spline', 
     const livingCount = 1;
     const galleryCount = collections.length;
     const totalUnits = getTotalExperienceUnits(livingCount, galleryCount);
-    expect(totalUnits).toBeCloseTo(18.2, 2);
+    expect(totalUnits).toBeCloseTo(18.8, 2);
 
     expect(computeGalleryExperienceState(0, livingCount, galleryCount).sceneId).toBe('living-room');
     expect(computeGalleryExperienceState(1.4, livingCount, galleryCount).sceneId).toBe('transition');
+    expect(
+      computeGalleryExperienceState(
+        getScrollUnitsForGalleryOverview(livingCount, galleryCount),
+        livingCount,
+        galleryCount
+      )
+    ).toMatchObject({ sceneId: 'art-gallery', activeCollectionIndex: -1, showProductPanel: false });
     expect(
       computeGalleryExperienceState(
         getScrollUnitsForGalleryCollection(7, livingCount, galleryCount),

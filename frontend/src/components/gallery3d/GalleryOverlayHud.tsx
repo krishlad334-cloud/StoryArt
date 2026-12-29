@@ -29,41 +29,41 @@ export function GalleryOverlayHud({
     <section
       data-testid="final-gallery-section"
       aria-label="Final Gallery Collection Showcase"
-      className="pointer-events-none absolute inset-0 z-30 flex items-end justify-center px-4 pb-[154px] sm:items-center sm:pb-0"
+      className="pointer-events-none absolute inset-x-3 bottom-[152px] z-30 md:inset-x-auto md:bottom-[76px] md:right-[88px] lg:bottom-6 lg:right-24 xl:right-28"
     >
-      <div className="pointer-events-auto w-full max-w-xl rounded-[6px] border border-[#D8CEBC]/90 bg-[#FBF8F1]/92 p-6 text-center shadow-[0_28px_70px_-15px_rgba(16,44,37,0.32)] backdrop-blur-md sm:p-9">
-        <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#28594B]">
-          <Sparkles className="h-3 w-3" />
+      <div className="pointer-events-auto w-full rounded-[4px] border border-[#D8CEBC]/90 bg-[#FBF8F1]/95 p-4 text-left shadow-[0_24px_60px_-15px_rgba(16,44,37,0.24)] backdrop-blur-md md:w-[344px] md:p-5 lg:w-[376px]">
+        <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#28594B]">
+          <Sparkles className="h-3 w-3 shrink-0" />
           <span>Story Art Studio Gallery</span>
         </p>
-        <h1 className="mt-2 font-serif text-3xl font-medium leading-[1.12] text-[#183D34] sm:text-[42px]">
+        <h1 className="mt-1.5 font-serif text-2xl font-medium leading-[1.14] text-[#183D34] lg:text-[28px]">
           Art That Defines Your Space
         </h1>
-        <p className="mx-auto mt-2.5 max-w-md text-sm leading-relaxed text-[#4D5A52]">
+        <p className="mt-1.5 text-xs leading-relaxed text-[#4D5A52]">
           Find the perfect canvas to bring your walls to life.
         </p>
 
-        <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
           <Link
             href="/collections"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-[3px] bg-[#183D34] px-6 text-xs font-semibold uppercase tracking-[0.12em] text-[#F7F2E7] transition-colors hover:bg-[#102C25]"
+            className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] bg-[#183D34] px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#F7F2E7] transition-colors hover:bg-[#102C25]"
           >
-            <span>Explore Collection</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
+            <span>Explore</span>
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
           </Link>
           <Link
             href="/shop"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-[3px] border border-[#183D34]/35 bg-white px-6 text-xs font-semibold uppercase tracking-[0.12em] text-[#183D34] transition-colors hover:border-[#183D34] hover:bg-[#F7F2E7]"
+            className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] border border-[#183D34]/35 bg-white px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#183D34] transition-colors hover:border-[#183D34] hover:bg-[#F7F2E7]"
           >
-            <span>Shop All Artwork</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
+            <span>Shop All</span>
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
           </Link>
         </div>
 
         <button
           type="button"
           onClick={onBackToLivingRoom}
-          className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-[#4D5A52] transition-colors hover:text-[#183D34]"
+          className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-[#4D5A52] transition-colors hover:text-[#183D34]"
         >
           <ArrowLeft className="h-3 w-3" />
           <span>Return to Living Room Showcase</span>

@@ -15,7 +15,9 @@ import { ProductInfoPanel } from './ProductInfoPanel';
 import {
   computeGalleryExperienceState,
   computePhase5CameraPose,
+  GALLERY_TRANSITION_UNITS,
   getScrollUnitsForGalleryCollection,
+  getScrollUnitsForGalleryOverview,
   getScrollUnitsForIndex,
   getTotalExperienceUnits,
 } from './scrollProgressMath';
@@ -154,7 +156,9 @@ function ShowroomCameraRig({
 
     if (camera instanceof THREE.PerspectiveCamera) {
       const aspect = size.width / Math.max(1, size.height);
-      const baseDesktopFov = u > totalLivingProducts + 0.5 ? 52 : 46;
+      const galleryEndU = totalLivingProducts + GALLERY_TRANSITION_UNITS + totalGalleryCollections - 0.15;
+      const inGalleryFov = u > totalLivingProducts + 0.5 && u < galleryEndU;
+      const baseDesktopFov = inGalleryFov ? 52 : 46;
       const desiredFov = aspect < 0.7 ? 70 : aspect < 0.95 ? 56 : size.width < 1024 ? 54 : baseDesktopFov;
       if (Math.abs(camera.fov - desiredFov) > 0.2) {
         camera.fov = desiredFov;
@@ -343,7 +347,22 @@ export function LivingRoomShowcase({
     galleryCount,
   ]);
 
-  // Synchronize ScrollTrigger across Living Room -> Portal -> 5 Collections -> Final Section
+  // Hide top navbar cleanly while exploring inside the Gallery; restore it in the Living Room Hall & finale
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const insideGalleryOnly =
+      expState.sceneId === 'transition' || expState.sceneId === 'art-gallery';
+    if (insideGalleryOnly) {
+      document.documentElement.dataset.galleryImmersive = 'true';
+    } else {
+      delete document.documentElement.dataset.galleryImmersive;
+    }
+    return () => {
+      delete document.documentElement.dataset.galleryImmersive;
+    };
+  }, [expState.sceneId]);
+
+  // Synchronize ScrollTrigger across Living Room -> Portal -> Gallery -> Final Hall
   useEffect(() => {
     if (typeof window === 'undefined' || renderMode === 'pending') return undefined;
     gsap.registerPlugin(ScrollTrigger);
@@ -424,6 +443,9 @@ export function LivingRoomShowcase({
     const stepUnits: number[] = [];
     for (let i = 0; i < livingCount; i += 1) {
       stepUnits.push(getScrollUnitsForIndex(i, livingCount));
+    }
+    if (galleryCount > 0) {
+      stepUnits.push(getScrollUnitsForGalleryOverview(livingCount, galleryCount));
     }
     for (let k = 0; k < galleryCount; k += 1) {
       stepUnits.push(getScrollUnitsForGalleryCollection(k, livingCount, galleryCount));

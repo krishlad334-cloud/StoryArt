@@ -9,11 +9,11 @@ export const CANVAS_TARGET_POS = {
 export const SCROLL_SWAP_OFFSET = 0.78;
 export const SCROLL_TRANSITION_HALF = 0.16;
 
-export const GALLERY_TRANSITION_UNITS = 1.1;
+export const GALLERY_TRANSITION_UNITS = 1.7;
 export const GALLERY_COLLECTION_UNIT = 1.0;
 export const GALLERY_FINAL_UNITS = 1.1;
 
-export const GALLERY_CHAMBER_STEP_Z = 6.4;
+export const GALLERY_CHAMBER_STEP_Z = 7.4;
 export const GALLERY_FIRST_CHAMBER_Z = 0.0;
 export const GALLERY_WALL_WEST_X = -18.14;
 export const GALLERY_WALL_EAST_X = -8.86;
@@ -87,6 +87,19 @@ export function getScrollUnitsForIndex(index: number, itemCount: number): number
   if (itemCount <= 1 || index <= 0) return 0;
   const clampedIdx = Math.min(itemCount - 1, index);
   return clampedIdx === itemCount - 1 ? clampedIdx + 0.35 : clampedIdx + 0.28;
+}
+
+/**
+ * Returns the scroll unit coordinate for the front-facing Gallery Entrance Overview stop
+ * (facing down the full gallery hall, red carpet, and golden ceiling lights before Bay 0).
+ */
+export function getScrollUnitsForGalleryOverview(
+  livingCount: number,
+  galleryCount: number
+): number {
+  const safeLiving = Math.max(0, livingCount);
+  if (galleryCount <= 0) return safeLiving;
+  return Number((safeLiving + 1.28).toFixed(3));
 }
 
 /**
@@ -282,11 +295,21 @@ export function computeGalleryExperienceState(
   const galleryStart = safeLiving + GALLERY_TRANSITION_UNITS;
   const finalStart = galleryStart + galleryCount * GALLERY_COLLECTION_UNIT;
 
-  if (scrollUnits < galleryStart - 0.1) {
+  if (scrollUnits < safeLiving + 1.02) {
     return {
       sceneId: 'transition',
       activeLivingIndex: Math.max(0, safeLiving - 1),
-      activeCollectionIndex: 0,
+      activeCollectionIndex: -1,
+      showProductPanel: false,
+      inGalleryStage: true,
+    };
+  }
+
+  if (scrollUnits < galleryStart - 0.08) {
+    return {
+      sceneId: 'art-gallery',
+      activeLivingIndex: Math.max(0, safeLiving - 1),
+      activeCollectionIndex: -1,
       showProductPanel: false,
       inGalleryStage: true,
     };
@@ -349,85 +372,119 @@ export function computePhase5CameraPose(
   const keyframes: CameraKeyframe[] = [
     { uOffset: 0.0, pos: baseLivingPos, look: baseLivingLook },
     // Glide gracefully through the left travertine archway portal (x=-3.95, z=6.15..9.65)
-    { uOffset: 0.34, pos: [-0.45, 1.60, 8.05], look: [-4.9, 1.76, 7.82] },
-    { uOffset: 0.68, pos: [-5.6, 1.68, 7.55], look: [GALLERY_AXIS_X, 1.80, 4.0] },
-    // Grand sweeping perspective down the high-gloss mirrored museum gallery corridor
-    { uOffset: 0.96, pos: [GALLERY_AXIS_X, 1.62, 6.2], look: [GALLERY_AXIS_X, 1.82, -36.0] },
+    { uOffset: 0.36, pos: [-0.45, 1.60, 8.05], look: [-4.9, 1.76, 7.82] },
+    { uOffset: 0.72, pos: [-6.4, 1.72, 7.6], look: [GALLERY_AXIS_X, 1.92, -16.0] },
+    // Dedicated Scroll #1 Gallery Entrance Overview: full hall, central red carpet & golden ceiling lights
+    {
+      uOffset: 1.08,
+      pos: [GALLERY_AXIS_X, isMobile ? 1.82 : 1.76, isMobile ? 8.3 : 7.6],
+      look: [GALLERY_AXIS_X, 2.02, -38.0],
+    },
+    {
+      uOffset: 1.48,
+      pos: [GALLERY_AXIS_X, isMobile ? 1.82 : 1.76, isMobile ? 8.3 : 7.6],
+      look: [GALLERY_AXIS_X, 2.02, -38.0],
+    },
   ];
+
+  // U-shaped Perimeter Museum Walk:
+  // Overview -> Left (West) wall 0..6 moving North -> Center North endpiece 7 -> Right (East) wall 8..14 walking back South
+  const pairCount = Math.max(1, Math.floor((safeGalleryCount - 1) / 2));
+  const northIdx = pairCount;
+  const wideLookY = isMobile ? 2.08 : 2.25;
+  const camY = isMobile ? 1.62 : 1.66;
+  const wideWestCamX = -11.15 + mobStep * 0.6;
+  const wideEastCamX = -15.85 - mobStep * 0.6;
 
   for (let k = 0; k < safeGalleryCount; k += 1) {
     const baseU = GALLERY_TRANSITION_UNITS + k;
-    const chamberZ = GALLERY_FIRST_CHAMBER_Z - k * GALLERY_CHAMBER_STEP_Z;
-    const isFinalNorthBay = k === safeGalleryCount - 1;
-    const isWestWall = k % 2 === 0;
+    const isFinalNorthBay = k === northIdx;
+    const isWestWall = k < northIdx;
 
     if (isFinalNorthBay) {
-      // End wall centerpiece centered down the mirrored museum runway
-      const artZ = chamberZ - 4.4;
-      const camZ = chamberZ + 1.85 + (isMobile ? 0.95 : 0);
+      const northArtZ = -(pairCount - 1) * GALLERY_CHAMBER_STEP_Z - 5.2;
+      const camZ = northArtZ + 6.45 + (isMobile ? 0.95 : 0);
+      // Turn gracefully from the last West bay onto the North sanctuary centerpiece
       keyframes.push(
         {
-          uOffset: baseU + 0.32,
-          pos: [GALLERY_AXIS_X, isMobile ? 1.64 : 1.68, camZ],
-          look: [GALLERY_AXIS_X, 2.16, artZ],
+          uOffset: baseU + 0.14,
+          pos: [-12.2, 1.68, northArtZ + 5.8],
+          look: [-15.2, 2.24, northArtZ + 0.8],
         },
         {
-          uOffset: baseU + 0.80,
-          pos: [GALLERY_AXIS_X, isMobile ? 1.64 : 1.68, camZ],
-          look: [GALLERY_AXIS_X, 2.16, artZ],
-        }
-      );
-    } else {
-      const artX = isWestWall ? GALLERY_WALL_WEST_X : GALLERY_WALL_EAST_X;
-      const camY = isMobile ? 1.62 : 1.66;
-
-      if (k > 0) {
-        // Advance straight along central mirrored runway before turning cleanly onto artwork k
-        keyframes.push({
-          uOffset: baseU + 0.14,
-          pos: [GALLERY_AXIS_X, 1.66, chamberZ + 1.9],
-          look: [GALLERY_AXIS_X, 1.84, chamberZ - 18.0],
-        });
-      }
-
-      // Square-on architectural museum framing across corridor (7.1m away, capturing floor mirror, sculpted sofa/mattress, single canvas, AND working overhead ceiling spotlights)
-      const wideCamX = isWestWall ? -11.15 + mobStep * 0.6 : -15.85 - mobStep * 0.6;
-      const wideLookY = isMobile ? 2.08 : 2.25;
-      keyframes.push(
-        {
           uOffset: baseU + 0.36,
-          pos: [wideCamX, camY, chamberZ],
-          look: [artX, wideLookY, chamberZ],
+          pos: [GALLERY_AXIS_X, isMobile ? 1.74 : 1.68, camZ],
+          look: [GALLERY_AXIS_X, 2.24, northArtZ],
         },
         {
           uOffset: baseU + 0.78,
-          pos: [wideCamX, camY, chamberZ],
-          look: [artX, wideLookY, chamberZ],
-        },
-        // Pivot smoothly out along central runway looking forward toward next artworks
+          pos: [GALLERY_AXIS_X, isMobile ? 1.74 : 1.68, camZ],
+          look: [GALLERY_AXIS_X, 2.24, northArtZ],
+        }
+      );
+    } else if (isWestWall) {
+      const chamberZ = -k * GALLERY_CHAMBER_STEP_Z;
+      if (k === 0) {
+        keyframes.push({
+          uOffset: baseU + 0.12,
+          pos: [-12.2, 1.68, 2.4],
+          look: [-16.0, 2.1, -0.6],
+        });
+      }
+      keyframes.push(
         {
-          uOffset: baseU + 0.96,
-          pos: [GALLERY_AXIS_X, 1.66, chamberZ - 1.3],
-          look: [GALLERY_AXIS_X, 1.96, chamberZ - 22.0],
+          uOffset: baseU + 0.34,
+          pos: [wideWestCamX, camY, chamberZ],
+          look: [GALLERY_WALL_WEST_X, wideLookY, chamberZ],
+        },
+        {
+          uOffset: baseU + 0.78,
+          pos: [wideWestCamX, camY, chamberZ],
+          look: [GALLERY_WALL_WEST_X, wideLookY, chamberZ],
+        }
+      );
+    } else {
+      const eastChamberZ = -(safeGalleryCount - 1 - k) * GALLERY_CHAMBER_STEP_Z;
+      if (k === northIdx + 1) {
+        // Turn cleanly 90° from the North centerpiece onto the back East wall bay
+        keyframes.push({
+          uOffset: baseU + 0.14,
+          pos: [-14.7, 1.68, eastChamberZ + 0.6],
+          look: [-10.8, 2.22, eastChamberZ - 1.8],
+        });
+      }
+      keyframes.push(
+        {
+          uOffset: baseU + 0.34,
+          pos: [wideEastCamX, camY, eastChamberZ],
+          look: [GALLERY_WALL_EAST_X, wideLookY, eastChamberZ],
+        },
+        {
+          uOffset: baseU + 0.78,
+          pos: [wideEastCamX, camY, eastChamberZ],
+          look: [GALLERY_WALL_EAST_X, wideLookY, eastChamberZ],
         }
       );
     }
   }
 
-  // Final serene museum vista looking down toward end wall masterpiece
-  const finalChamberZ = GALLERY_FIRST_CHAMBER_Z - (safeGalleryCount - 1) * GALLERY_CHAMBER_STEP_Z;
-  const finalArtZ = finalChamberZ - 4.4;
+  // Smooth circular exit from front East bay back out through the portal into the Living Room Hall
   const finalStartU = GALLERY_TRANSITION_UNITS + safeGalleryCount;
   keyframes.push(
     {
-      uOffset: finalStartU + 0.55,
-      pos: [GALLERY_AXIS_X, 1.76, finalChamberZ + 3.2 + (isMobile ? 0.8 : 0)],
-      look: [GALLERY_AXIS_X, 1.92, finalArtZ],
+      uOffset: finalStartU + 0.22,
+      pos: [-9.8, 1.66, 5.6],
+      look: [-3.2, 1.62, 7.2],
+    },
+    {
+      uOffset: finalStartU + 0.56,
+      pos: [-1.2, 1.54, 7.95],
+      look: [0.35, 1.48, 0.35],
     },
     {
       uOffset: finalStartU + GALLERY_FINAL_UNITS + 0.25,
-      pos: [GALLERY_AXIS_X, 1.76, finalChamberZ + 3.2 + (isMobile ? 0.8 : 0)],
-      look: [GALLERY_AXIS_X, 1.92, finalArtZ],
+      pos: baseLivingPos,
+      look: baseLivingLook,
     }
   );
 

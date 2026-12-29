@@ -73,6 +73,17 @@ html[data-perf-tier='lite'] header.sticky {
   background-color: #f7f2e7 !important;
 }
 
+/* Hide top store navbar while exploring inside the immersive 3D Art Gallery; shown in Living Room Hall */
+html[data-gallery-immersive='true'] header {
+  opacity: 0 !important;
+  transform: translateY(-105%);
+  pointer-events: none !important;
+}
+
+header {
+  transition: transform 280ms ease, opacity 240ms ease, background-color 300ms ease, border-color 300ms ease;
+}
+
 /* During full-screen reload/redirect, keep surrounding header, footer, and nav chrome hidden */
 html[data-storyart-loading='true'] header,
 html[data-storyart-loading='true'] footer,
