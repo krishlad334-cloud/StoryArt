@@ -268,9 +268,9 @@ export function RoomEnvironment({ lowPower = false }: RoomEnvironmentProps) {
         />
       </RoundedBox>
 
-      {/* LARGE CREAM / OFF-WHITE CENTRAL WALL (Empty Showcase Stage Above Sofa) */}
-      <mesh position={[0.45, 1.89, -0.08]} receiveShadow={!lowPower}>
-        <boxGeometry args={[7.85, 3.78, 0.18]} />
+      {/* LARGE CREAM / OFF-WHITE CENTRAL WALL (Flush Seal from Left Wall -4.06 to Right Window +4.38) */}
+      <mesh position={[0.16, 1.89, -0.08]} receiveShadow={!lowPower}>
+        <boxGeometry args={[8.44, 3.78, 0.18]} />
         <meshStandardMaterial
           map={wallPlaster.map}
           bumpMap={wallPlaster.bumpMap}
@@ -281,14 +281,14 @@ export function RoomEnvironment({ lowPower = false }: RoomEnvironmentProps) {
       </mesh>
 
       {/* Subtle Architectural Baseboard Skirting Along Central Wall */}
-      <mesh position={[0.45, 0.045, 0.015]} receiveShadow={!lowPower}>
-        <boxGeometry args={[7.85, 0.09, 0.018]} />
+      <mesh position={[0.16, 0.045, 0.015]} receiveShadow={!lowPower}>
+        <boxGeometry args={[8.44, 0.09, 0.018]} />
         <meshStandardMaterial color="#E4DACB" roughness={0.72} />
       </mesh>
 
       {/* Soft Recessed Ceiling Cove LED Wash Down Top Edge of Central Wall */}
-      <mesh position={[0.45, 3.24, 0.014]}>
-        <planeGeometry args={[7.4, 0.92]} />
+      <mesh position={[0.25, 3.24, 0.014]}>
+        <planeGeometry args={[8.1, 0.92]} />
         <meshBasicMaterial map={coveGlowTex} transparent opacity={0.82} depthWrite={false} />
       </mesh>
 

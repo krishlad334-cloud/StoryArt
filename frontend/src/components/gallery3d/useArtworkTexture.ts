@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { getSingleArtworkCropRect, type NormalizedCropRect } from './artworkCrops';
 
-const MAX_GPU_TEXTURE_CACHE = 12;
+const MAX_GPU_TEXTURE_CACHE = 20;
 
 const loadedArtworkCache = new Map<string, THREE.Texture>();
 const inflightLoads = new Map<string, Promise<THREE.Texture | null>>();

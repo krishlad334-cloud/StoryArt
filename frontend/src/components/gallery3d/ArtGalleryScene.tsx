@@ -1,25 +1,23 @@
 'use client';
 
-import React, { useEffect, useMemo } from 'react';
-import { RoundedBox } from '@react-three/drei';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { MeshReflectorMaterial, RoundedBox } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CanvasFrame3D } from './CanvasFrame3D';
 import {
-  getBotanicalLeafTextures,
-  getCoveGlowTexture,
-  getGalleryMarbleTextures,
+  getCanvasWeaveTextures,
   getGallerySpotlightBeamTexture,
-  getOutdoorFoliageTexture,
   getPlasterWallTextures,
-  getRugWeaveTextures,
-  getSheerCurtainTexture,
-  getSoftSunPoolTexture,
+  getPolishedConcreteTextures,
   getWoodPlankTextures,
 } from './proceduralTextures';
 import {
   GALLERY_AXIS_X,
   GALLERY_CHAMBER_STEP_Z,
   GALLERY_FIRST_CHAMBER_Z,
+  GALLERY_WALL_EAST_X,
+  GALLERY_WALL_WEST_X,
 } from './scrollProgressMath';
 import type { GalleryCollectionSection, GalleryVignetteStyle } from './types';
 
@@ -31,642 +29,358 @@ interface ArtGallerySceneProps {
   lowPower?: boolean;
 }
 
-const GALLERY_TREE_STEMS = [
-  [new THREE.Vector3(0, 0.45, 0), new THREE.Vector3(-0.08, 1.1, 0.04), new THREE.Vector3(-0.22, 1.75, 0.06)],
-  [new THREE.Vector3(0, 0.45, 0), new THREE.Vector3(0.08, 1.15, -0.04), new THREE.Vector3(0.24, 1.85, -0.07)],
-  [new THREE.Vector3(0, 0.45, 0), new THREE.Vector3(0.02, 1.25, 0.02), new THREE.Vector3(-0.04, 2.08, 0.05)],
-];
+/** Tailored crowned throw pillow geometry matching living-room craftsmanship. */
+function createGalleryPillowGeometry(w = 0.48, h = 0.44, d = 0.17): THREE.BufferGeometry {
+  const geo = new THREE.BoxGeometry(w, h, d, 12, 12, 5);
+  const pos = geo.attributes.position;
+  const hw = w * 0.5;
+  const hh = h * 0.5;
+  const hd = d * 0.5;
 
-const GALLERY_TREE_LEAVES: Array<{ pos: [number, number, number]; rot: [number, number, number]; s: number }> = [
-  { pos: [-0.2, 1.55, 0.08], rot: [0.6, 0.3, 0.5], s: 0.24 },
-  { pos: [-0.28, 1.78, 0.05], rot: [0.3, -0.5, 0.6], s: 0.25 },
-  { pos: [0.22, 1.62, -0.06], rot: [-0.5, 0.4, -0.5], s: 0.24 },
-  { pos: [0.28, 1.86, -0.08], rot: [0.4, -0.3, -0.4], s: 0.23 },
-  { pos: [0.02, 1.85, 0.12], rot: [0.8, 0.2, 0.1], s: 0.25 },
-  { pos: [-0.04, 2.08, 0.05], rot: [0.4, 0.5, -0.1], s: 0.24 },
-  { pos: [0.06, 1.72, -0.12], rot: [-0.6, -0.4, 0.2], s: 0.22 },
-  { pos: [-0.14, 1.92, -0.04], rot: [-0.3, 0.8, 0.3], s: 0.22 },
-];
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const nx = x / hw;
+    const ny = y / hh;
+    const nz = z / hd;
+    const dome = Math.max(0, Math.cos(nx * Math.PI * 0.48) * Math.cos(ny * Math.PI * 0.48));
+    const edgePinch = 1 - 0.12 * (nx * nx * 0.5 + ny * ny * 0.5);
+    const cornerPull = 1 - 0.06 * (nx * nx * ny * ny);
+    pos.setXYZ(
+      i,
+      x * cornerPull,
+      y * (1 - 0.045 * (nx * nx * ny * ny)),
+      nz * hd * (0.28 + 0.94 * dome) * edgePinch
+    );
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
 
-function GalleryPedestalSculpture({
-  position,
-  lowPower,
-  withLamp = false,
+/**
+ * Real dynamic gallery museum SpotLight mounted cleanly inside the ceiling track rail,
+ * tracking smoothly to illuminate the currently focused canvas bay & wall-wash relief.
+ */
+function ActiveMuseumSpotlight({
+  collections,
+  activeIdx,
+  endWallZ,
+  enabled,
 }: {
-  position: [number, number, number];
-  lowPower: boolean;
-  withLamp?: boolean;
+  collections: GalleryCollectionSection[];
+  activeIdx: number;
+  endWallZ: number;
+  enabled: boolean;
 }) {
-  const vesselGeo = useMemo(() => {
-    const pts = [
-      new THREE.Vector2(0.0, 0.0),
-      new THREE.Vector2(0.11, 0.0),
-      new THREE.Vector2(0.18, 0.16),
-      new THREE.Vector2(0.2, 0.34),
-      new THREE.Vector2(0.13, 0.48),
-      new THREE.Vector2(0.075, 0.56),
-      new THREE.Vector2(0.1, 0.62),
-      new THREE.Vector2(0.08, 0.62),
-    ];
-    const geo = new THREE.LatheGeometry(pts, 24);
-    geo.computeVertexNormals();
-    return geo;
-  }, []);
+  const spotRef = useRef<THREE.SpotLight | null>(null);
+  const targetObj = useMemo(() => new THREE.Object3D(), []);
+  const totalCount = Math.max(1, collections.length);
+  const safeIdx = Math.max(0, Math.min(totalCount - 1, activeIdx));
+  const chamberZ = GALLERY_FIRST_CHAMBER_Z - safeIdx * GALLERY_CHAMBER_STEP_Z;
+  const isFinal = safeIdx === totalCount - 1;
+  const isWest = safeIdx % 2 === 0;
 
-  useEffect(() => () => vesselGeo.dispose(), [vesselGeo]);
+  const trackPos: [number, number, number] = isFinal
+    ? [GALLERY_AXIS_X, 3.68, endWallZ + 2.4]
+    : [isWest ? -15.65 : -11.35, 3.68, chamberZ];
+  const artTarget: [number, number, number] = isFinal
+    ? [GALLERY_AXIS_X, 2.08, endWallZ + 0.2]
+    : [isWest ? GALLERY_WALL_WEST_X : GALLERY_WALL_EAST_X, 2.08, chamberZ];
+
+  useFrame(() => {
+    if (!spotRef.current) return;
+    targetObj.position.set(artTarget[0], artTarget[1], artTarget[2]);
+    targetObj.updateMatrixWorld();
+    if (spotRef.current.target !== targetObj) {
+      spotRef.current.target = targetObj;
+    }
+  });
 
   return (
-    <group position={position}>
-      <mesh position={[0, 0.5, 0]} receiveShadow={!lowPower} castShadow={!lowPower}>
-        <boxGeometry args={[0.52, 1.0, 0.52]} />
-        <meshStandardMaterial color="#E6DDD0" roughness={0.62} />
-      </mesh>
-      <mesh position={[0, 0.03, 0]}>
-        <boxGeometry args={[0.58, 0.06, 0.58]} />
-        <meshStandardMaterial color="#C8BCAA" roughness={0.7} />
-      </mesh>
-      <mesh position={[0, 1.015, 0]}>
-        <boxGeometry args={[0.55, 0.03, 0.55]} />
-        <meshStandardMaterial color="#B59862" metalness={0.78} roughness={0.28} />
-      </mesh>
+    <>
+      <primitive object={targetObj} />
+      <spotLight
+        ref={spotRef}
+        position={trackPos}
+        color="#FFF6E5"
+        intensity={enabled ? 11 : 0}
+        distance={14}
+        angle={0.56}
+        penumbra={0.92}
+        decay={1.45}
+      />
+    </>
+  );
+}
 
-      {withLamp ? (
-        <group position={[0, 1.03, 0]}>
-          <mesh position={[0, 0.07, 0]}>
-            <cylinderGeometry args={[0.085, 0.105, 0.14, 18]} />
-            <meshStandardMaterial color="#B59862" metalness={0.8} roughness={0.26} />
-          </mesh>
-          <mesh position={[0, 0.26, 0]}>
-            <sphereGeometry args={[0.16, 20, 20]} />
-            <meshStandardMaterial
-              color="#FFF5E1"
-              emissive="#FFDFA8"
-              emissiveIntensity={0.9}
-              roughness={0.5}
-            />
-          </mesh>
-        </group>
-      ) : (
-        <mesh geometry={vesselGeo} position={[0, 1.03, 0]} castShadow={!lowPower}>
-          <meshStandardMaterial color="#A89680" roughness={0.5} metalness={0.12} />
+/**
+ * Exposed dark-steel structural ceiling truss bay enclosed cleanly inside West/East gallery walls.
+ */
+function SteelCeilingTrussBay({ zPos }: { zPos: number }) {
+  return (
+    <group position={[GALLERY_AXIS_X, 4.24, zPos]}>
+      <mesh position={[0, 0.22, 0]}>
+        <boxGeometry args={[9.24, 0.11, 0.15]} />
+        <meshStandardMaterial color="#555A62" metalness={0.55} roughness={0.44} />
+      </mesh>
+      <mesh position={[0, -0.12, 0]}>
+        <boxGeometry args={[9.24, 0.08, 0.11]} />
+        <meshStandardMaterial color="#555A62" metalness={0.55} roughness={0.44} />
+      </mesh>
+      {[-3.6, -1.8, 0, 1.8, 3.6].map((sx) => (
+        <mesh key={sx} position={[sx, 0.05, 0]}>
+          <boxGeometry args={[0.065, 0.34, 0.065]} />
+          <meshStandardMaterial color="#484C54" metalness={0.52} roughness={0.46} />
         </mesh>
-      )}
+      ))}
     </group>
   );
 }
 
-function GalleryOlivePlanter({
-  position,
+/**
+ * Overhead Suspended Track Spotlights (suspended at y = 3.72m so fixtures + glowing optics
+ * illuminate paintings cleanly from the exposed truss ceiling).
+ */
+function GalleryTrackSpotPair({ zPos }: { zPos: number }) {
+  return (
+    <group position={[GALLERY_AXIS_X, 3.72, zPos]}>
+      {/* West Wall Aimed Track Gimbal Spotlights (x = -15.65 => local -2.15) */}
+      {[-1.05, 0, 1.05].map((dz, idx) => (
+        <group key={`w-${idx}`} position={[-2.15, 0, dz]}>
+          <mesh position={[0, 0.26, 0]}>
+            <cylinderGeometry args={[0.015, 0.015, 0.52, 8]} />
+            <meshStandardMaterial color="#AEB4BC" metalness={0.62} roughness={0.34} />
+          </mesh>
+          <group rotation={[0, 0, 0.62]}>
+            <mesh>
+              <cylinderGeometry args={[0.062, 0.072, 0.2, 14]} />
+              <meshStandardMaterial color="#E6E9ED" metalness={0.32} roughness={0.28} />
+            </mesh>
+            <mesh position={[0, -0.102, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[0.056, 14]} />
+              <meshBasicMaterial color="#FFF7E0" />
+            </mesh>
+          </group>
+        </group>
+      ))}
+
+      {/* East Wall Aimed Track Gimbal Spotlights (x = -11.35 => local +2.15) */}
+      {[-1.05, 0, 1.05].map((dz, idx) => (
+        <group key={`e-${idx}`} position={[2.15, 0, dz]}>
+          <mesh position={[0, 0.26, 0]}>
+            <cylinderGeometry args={[0.015, 0.015, 0.52, 8]} />
+            <meshStandardMaterial color="#AEB4BC" metalness={0.62} roughness={0.34} />
+          </mesh>
+          <group rotation={[0, 0, -0.62]}>
+            <mesh>
+              <cylinderGeometry args={[0.062, 0.072, 0.2, 14]} />
+              <meshStandardMaterial color="#E6E9ED" metalness={0.32} roughness={0.28} />
+            </mesh>
+            <mesh position={[0, -0.102, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[0.056, 14]} />
+              <meshBasicMaterial color="#FFF7E0" />
+            </mesh>
+          </group>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/**
+ * Tailored Luxury Showroom Wall-Side Furniture (Sculpted Multi-Cushion Boucle Museum Sofa
+ * & Quilted Floor Mattress Daybeds with Diamond-Pinched Pillows & Draped Throws).
+ */
+function GalleryWallSideFurnishing({
+  style,
+  accentTone = '#D8CEBC',
+  woodMap,
+  fabricWeave,
+  pillowGeo,
   lowPower,
 }: {
-  position: [number, number, number];
+  style: GalleryVignetteStyle;
+  accentTone?: string;
+  woodMap: THREE.CanvasTexture;
+  fabricWeave: { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture };
+  pillowGeo: THREE.BufferGeometry;
   lowPower: boolean;
 }) {
-  const leafTextures = useMemo(() => getBotanicalLeafTextures(), []);
-  const planterGeo = useMemo(() => {
-    const pts = [
-      new THREE.Vector2(0, 0),
-      new THREE.Vector2(0.17, 0),
-      new THREE.Vector2(0.22, 0.22),
-      new THREE.Vector2(0.23, 0.45),
-      new THREE.Vector2(0.19, 0.45),
-    ];
-    const g = new THREE.LatheGeometry(pts, 20);
-    g.computeVertexNormals();
-    return g;
-  }, []);
-  const stemGeos = useMemo(
-    () =>
-      GALLERY_TREE_STEMS.map((pts) => {
-        const c = new THREE.CatmullRomCurve3(pts);
-        return new THREE.TubeGeometry(c, 10, 0.015, 6, false);
-      }),
-    []
-  );
-
-  useEffect(
-    () => () => {
-      planterGeo.dispose();
-      stemGeos.forEach((g) => g.dispose());
-    },
-    [planterGeo, stemGeos]
-  );
-
-  return (
-    <group position={position}>
-      <mesh geometry={planterGeo} castShadow={!lowPower} receiveShadow={!lowPower}>
-        <meshStandardMaterial color="#DED3C2" roughness={0.72} />
-      </mesh>
-      <mesh position={[0, 0.42, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.19, 16]} />
-        <meshStandardMaterial color="#3A2E24" roughness={0.95} />
-      </mesh>
-      {stemGeos.map((g, i) => (
-        <mesh key={i} geometry={g} castShadow={!lowPower}>
-          <meshStandardMaterial color="#554233" roughness={0.88} />
-        </mesh>
-      ))}
-      {GALLERY_TREE_LEAVES.map((l, i) => (
-        <mesh
-          key={i}
-          position={l.pos}
-          rotation={l.rot}
-          scale={[l.s, l.s * 1.45, l.s]}
+  if (style === 'mattress') {
+    return (
+      <group position={[0, 0, 0.58]}>
+        {/* Kiln-Dried Timber Platform Base */}
+        <RoundedBox args={[2.16, 0.07, 1.06]} radius={0.015} smoothness={2} position={[0, 0.035, 0]}>
+          <meshStandardMaterial map={woodMap} color="#58402C" roughness={0.58} />
+        </RoundedBox>
+        {/* Plush Double-Layer Quilted Linen Floor Mattress */}
+        <RoundedBox
+          args={[2.02, 0.19, 0.98]}
+          radius={0.045}
+          smoothness={3}
+          position={[0, 0.165, 0]}
           castShadow={!lowPower}
         >
-          <planeGeometry args={[1, 1]} />
           <meshStandardMaterial
-            map={leafTextures.map}
-            alphaMap={leafTextures.alphaMap}
-            transparent
-            alphaTest={0.35}
-            roughness={0.68}
-            side={THREE.DoubleSide}
+            map={fabricWeave.map}
+            bumpMap={fabricWeave.bumpMap}
+            bumpScale={0.004}
+            color="#F2ECE0"
+            roughness={0.92}
           />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-/**
- * Quilted floor mattress platform vignette inspired directly by architectural luxury showrooms:
- * low kiln-dried oak base, thick quilted upholstery floor mattress, upholstered lower headboard,
- * stacked euros & lumbar pillows, draped waffle throw, and warm side-table dome lamp.
- */
-function GalleryFloorMattressVignette({
-  rugWeave,
-  woodMap,
-  accentTone = '#CBB8A0',
-  lowPower,
-}: {
-  rugWeave: { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture };
-  woodMap: THREE.CanvasTexture;
-  accentTone?: string;
-  lowPower: boolean;
-}) {
-  return (
-    <group position={[0, 0, 1.32]}>
-      <RoundedBox args={[3.4, 0.018, 2.5]} radius={0.008} smoothness={2} position={[0, 0.009, 0.1]}>
-        <meshStandardMaterial
-          map={rugWeave.map}
-          bumpMap={rugWeave.bumpMap}
-          bumpScale={0.015}
-          color="#E7DEC9"
-          roughness={0.96}
-        />
-      </RoundedBox>
-
-      <RoundedBox
-        args={[2.16, 0.075, 1.95]}
-        radius={0.018}
-        smoothness={2}
-        position={[0, 0.056, -0.02]}
-        castShadow={!lowPower}
-      >
-        <meshStandardMaterial map={woodMap} color="#6D4F37" roughness={0.62} />
-      </RoundedBox>
-
-      <RoundedBox
-        args={[2.02, 0.22, 1.84]}
-        radius={0.045}
-        smoothness={3}
-        position={[0, 0.205, -0.02]}
-        castShadow={!lowPower}
-      >
-        <meshStandardMaterial color="#F3ECE0" roughness={0.92} />
-      </RoundedBox>
-      <RoundedBox
-        args={[2.04, 0.055, 1.86]}
-        radius={0.025}
-        smoothness={2}
-        position={[0, 0.315, -0.02]}
-      >
-        <meshStandardMaterial color="#FBF7EE" roughness={0.94} />
-      </RoundedBox>
-
-      <RoundedBox
-        args={[2.06, 0.065, 1.08]}
-        radius={0.03}
-        smoothness={2}
-        position={[0, 0.34, 0.38]}
-      >
-        <meshStandardMaterial color={accentTone} roughness={0.93} />
-      </RoundedBox>
-
-      <RoundedBox
-        args={[2.18, 0.72, 0.11]}
-        radius={0.035}
-        smoothness={3}
-        position={[0, 0.5, -0.96]}
-      >
-        <meshStandardMaterial color="#DED3C1" roughness={0.9} />
-      </RoundedBox>
-
-      {[-0.5, 0.5].map((px, idx) => (
-        <group key={idx} position={[px, 0.49, -0.78]}>
-          <RoundedBox args={[0.72, 0.42, 0.14]} radius={0.045} smoothness={2} rotation={[-0.18, 0, 0]}>
-            <meshStandardMaterial color="#EAE0CF" roughness={0.92} />
-          </RoundedBox>
-          <RoundedBox
-            args={[0.56, 0.26, 0.11]}
-            radius={0.04}
-            smoothness={2}
-            position={[0, -0.05, 0.14]}
-            rotation={[-0.24, 0, 0]}
+        </RoundedBox>
+        <RoundedBox args={[2.0, 0.05, 0.62]} radius={0.025} smoothness={2} position={[0, 0.27, 0.15]}>
+          <meshStandardMaterial color={accentTone} roughness={0.92} />
+        </RoundedBox>
+        {/* Sculpted Diamond-Pinched Headboard Pillows */}
+        {[-0.5, 0.5].map((cx, idx) => (
+          <mesh
+            key={idx}
+            geometry={pillowGeo}
+            position={[cx, 0.39, -0.32]}
+            rotation={[-0.22, idx === 0 ? 0.08 : -0.08, 0]}
+            scale={[1.22, 0.9, 1.0]}
           >
-            <meshStandardMaterial color="#F6EFE4" roughness={0.9} />
-          </RoundedBox>
+            <meshStandardMaterial color="#EFE6D6" roughness={0.92} />
+          </mesh>
+        ))}
+        {/* Sculpted Brass & Alabaster Floor Globe Lamp */}
+        <group position={[1.32, 0, -0.18]}>
+          <mesh position={[0, 0.12, 0]}>
+            <cylinderGeometry args={[0.1, 0.12, 0.24, 16]} />
+            <meshStandardMaterial color="#B59862" metalness={0.8} roughness={0.26} />
+          </mesh>
+          <mesh position={[0, 0.34, 0]}>
+            <sphereGeometry args={[0.14, 18, 18]} />
+            <meshStandardMaterial color="#FFF6E2" emissive="#FFE3B3" emissiveIntensity={0.88} />
+          </mesh>
         </group>
-      ))}
-
-      <group position={[-1.42, 0, -0.62]}>
-        <mesh position={[0, 0.23, 0]} castShadow={!lowPower}>
-          <cylinderGeometry args={[0.25, 0.25, 0.46, 20]} />
-          <meshStandardMaterial map={woodMap} color="#7B5B40" roughness={0.58} />
-        </mesh>
-        <mesh position={[0, 0.55, 0]}>
-          <cylinderGeometry args={[0.075, 0.1, 0.18, 16]} />
-          <meshStandardMaterial color="#DFD6C7" roughness={0.48} />
-        </mesh>
-        <mesh position={[0, 0.71, 0]}>
-          <sphereGeometry args={[0.13, 12, 12]} />
-          <meshStandardMaterial color="#F1D9D5" roughness={0.86} />
-        </mesh>
       </group>
+    );
+  }
 
-      <group position={[1.42, 0, -0.62]}>
-        <mesh position={[0, 0.23, 0]} castShadow={!lowPower}>
-          <cylinderGeometry args={[0.25, 0.25, 0.46, 20]} />
-          <meshStandardMaterial map={woodMap} color="#7B5B40" roughness={0.58} />
-        </mesh>
-        <mesh position={[0, 0.56, 0]}>
-          <cylinderGeometry args={[0.055, 0.065, 0.2, 14]} />
-          <meshStandardMaterial color="#E8DFCF" roughness={0.55} />
-        </mesh>
-        <mesh position={[0, 0.69, 0]}>
-          <sphereGeometry args={[0.135, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-          <meshStandardMaterial color="#BA985E" metalness={0.82} roughness={0.24} />
-        </mesh>
-        <mesh position={[0, 0.65, 0]}>
-          <sphereGeometry args={[0.06, 12, 12]} />
-          <meshBasicMaterial color="#FFE7B8" />
-        </mesh>
-      </group>
-    </group>
-  );
-}
-
-/**
- * Low Boucle Showroom Lounge + Carved Travertine Coffee Plinth.
- */
-function GalleryBoucleDaybedVignette({
-  rugWeave,
-  woodMap,
-  accentTone = '#D8CEBC',
-  lowPower,
-}: {
-  rugWeave: { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture };
-  woodMap: THREE.CanvasTexture;
-  accentTone?: string;
-  lowPower: boolean;
-}) {
+  // Realistic Multi-Cushion Sculpted Boucle Showroom Sofa (replaces boxy bench completely)
   return (
-    <group position={[0, 0, 1.38]}>
-      <RoundedBox args={[3.45, 0.018, 2.35]} radius={0.008} smoothness={2} position={[0, 0.009, 0.1]}>
+    <group position={[0, 0, 0.56]}>
+      {/* Warm Mitered Timber & Brass Frame Plinth */}
+      <RoundedBox args={[2.32, 0.06, 0.88]} radius={0.015} smoothness={2} position={[0, 0.15, 0]}>
+        <meshStandardMaterial map={woodMap} color="#5B422E" roughness={0.58} />
+      </RoundedBox>
+      {/* Brushed Bronze Tapered Architectural Legs */}
+      {[-0.98, 0.98].map((lx) =>
+        [-0.32, 0.32].map((lz) => (
+          <mesh key={`${lx}-${lz}`} position={[lx, 0.06, lz]}>
+            <cylinderGeometry args={[0.024, 0.018, 0.12, 12]} />
+            <meshStandardMaterial color="#25272A" metalness={0.75} roughness={0.32} />
+          </mesh>
+        ))
+      )}
+      {/* Lower Deck Platform Rail */}
+      <RoundedBox args={[2.24, 0.11, 0.84]} radius={0.03} smoothness={3} position={[0, 0.22, 0]}>
         <meshStandardMaterial
-          map={rugWeave.map}
-          bumpMap={rugWeave.bumpMap}
-          bumpScale={0.014}
-          color="#E7DEC9"
-          roughness={0.96}
+          map={fabricWeave.map}
+          bumpMap={fabricWeave.bumpMap}
+          bumpScale={0.004}
+          color="#EAE1D1"
+          roughness={0.94}
         />
       </RoundedBox>
-
-      <RoundedBox
-        args={[2.45, 0.26, 0.92]}
-        radius={0.07}
-        smoothness={3}
-        position={[0, 0.21, -0.35]}
-        castShadow={!lowPower}
-      >
-        <meshStandardMaterial color="#EFE8DB" roughness={0.94} />
-      </RoundedBox>
-      <RoundedBox
-        args={[2.45, 0.44, 0.24]}
-        radius={0.07}
-        smoothness={3}
-        position={[0, 0.46, -0.7]}
-      >
-        <meshStandardMaterial color="#EAE1D1" roughness={0.94} />
-      </RoundedBox>
-      {[-1.12, 1.12].map((ax, i) => (
+      {/* Three Segmented Tailored Boucle Seat Cushions */}
+      {[-0.66, 0, 0.66].map((sx, idx) => (
         <RoundedBox
-          key={i}
-          args={[0.24, 0.38, 0.9]}
-          radius={0.07}
+          key={idx}
+          args={[0.64, 0.145, 0.72]}
+          radius={0.042}
           smoothness={3}
-          position={[ax, 0.38, -0.35]}
+          position={[sx, 0.34, 0.04]}
+          castShadow={!lowPower}
         >
-          <meshStandardMaterial color="#EAE1D1" roughness={0.94} />
+          <meshStandardMaterial
+            map={fabricWeave.map}
+            bumpMap={fabricWeave.bumpMap}
+            bumpScale={0.005}
+            color="#F3ECE0"
+            roughness={0.93}
+          />
         </RoundedBox>
       ))}
+      {/* Sculpted Curved Backrest & Tapered Side Armrests */}
       <RoundedBox
-        args={[0.42, 0.36, 0.14]}
-        radius={0.04}
-        smoothness={2}
-        position={[-0.78, 0.48, -0.46]}
-        rotation={[-0.22, 0.25, 0]}
+        args={[2.32, 0.48, 0.21]}
+        radius={0.075}
+        smoothness={3}
+        position={[0, 0.54, -0.34]}
+        castShadow={!lowPower}
+      >
+        <meshStandardMaterial
+          map={fabricWeave.map}
+          bumpMap={fabricWeave.bumpMap}
+          bumpScale={0.004}
+          color="#EAE1D1"
+          roughness={0.93}
+        />
+      </RoundedBox>
+      {[-1.08, 1.08].map((ax, idx) => (
+        <RoundedBox
+          key={idx}
+          args={[0.2, 0.38, 0.86]}
+          radius={0.075}
+          smoothness={3}
+          position={[ax, 0.45, -0.01]}
+          castShadow={!lowPower}
+        >
+          <meshStandardMaterial color="#EAE1D1" roughness={0.93} />
+        </RoundedBox>
+      ))}
+      {/* Layered Sculpted Pinched Throw Cushions (Natural Angles) */}
+      <mesh
+        geometry={pillowGeo}
+        position={[-0.78, 0.56, -0.14]}
+        rotation={[0.22, 0.36, 0.06]}
+        scale={[0.98, 0.96, 1.0]}
       >
         <meshStandardMaterial color={accentTone} roughness={0.9} />
-      </RoundedBox>
-      <RoundedBox args={[0.56, 0.08, 0.94]} radius={0.025} smoothness={2} position={[0.72, 0.35, -0.33]}>
-        <meshStandardMaterial color="#D5C8B5" roughness={0.94} />
-      </RoundedBox>
-
-      <RoundedBox
-        args={[1.15, 0.26, 0.62]}
-        radius={0.02}
-        smoothness={2}
-        position={[0, 0.14, 0.56]}
-        castShadow={!lowPower}
+      </mesh>
+      <mesh
+        geometry={pillowGeo}
+        position={[-0.46, 0.55, -0.18]}
+        rotation={[0.24, 0.14, -0.04]}
+        scale={[0.9, 0.88, 0.95]}
       >
-        <meshStandardMaterial color="#DFD3C0" roughness={0.72} />
-      </RoundedBox>
-      <mesh position={[-0.22, 0.33, 0.55]}>
-        <cylinderGeometry args={[0.14, 0.1, 0.11, 20]} />
-        <meshStandardMaterial color="#9E8B74" roughness={0.58} />
+        <meshStandardMaterial color="#F7F1E6" roughness={0.92} />
       </mesh>
-      <mesh position={[0.24, 0.295, 0.56]}>
-        <boxGeometry args={[0.28, 0.045, 0.22]} />
-        <meshStandardMaterial map={woodMap} color="#F2EBE0" roughness={0.7} />
-      </mesh>
-    </group>
-  );
-}
-
-/**
- * Carved Limestone / Solid Oak Showroom Bench flanked by Olive Planter & Alabaster Lamp Pedestal.
- */
-function GalleryStoneBenchVignette({
-  rugWeave,
-  woodMap,
-  lowPower,
-}: {
-  rugWeave: { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture };
-  woodMap: THREE.CanvasTexture;
-  lowPower: boolean;
-}) {
-  return (
-    <group position={[0, 0, 1.05]}>
-      <RoundedBox args={[3.1, 0.018, 1.85]} radius={0.008} smoothness={2} position={[0, 0.009, 0]}>
-        <meshStandardMaterial
-          map={rugWeave.map}
-          bumpMap={rugWeave.bumpMap}
-          bumpScale={0.014}
-          color="#E7DEC9"
-          roughness={0.96}
-        />
-      </RoundedBox>
-
-      <RoundedBox
-        args={[1.95, 0.11, 0.54]}
-        radius={0.02}
-        smoothness={2}
-        position={[0, 0.42, 0]}
-        castShadow={!lowPower}
+      <mesh
+        geometry={pillowGeo}
+        position={[0.78, 0.56, -0.14]}
+        rotation={[0.22, -0.34, -0.06]}
+        scale={[0.96, 0.94, 0.98]}
       >
-        <meshStandardMaterial map={woodMap} color="#DDD0BD" roughness={0.68} />
+        <meshStandardMaterial color="#DFD2BE" roughness={0.92} />
+      </mesh>
+      {/* Draped Woven Blanket Cascade on Right Cushion */}
+      <RoundedBox args={[0.42, 0.04, 0.72]} radius={0.018} smoothness={2} position={[0.42, 0.42, 0.06]}>
+        <meshStandardMaterial color="#D5C8B5" roughness={0.95} />
       </RoundedBox>
-      {[-0.68, 0.68].map((lx, idx) => (
-        <mesh key={idx} position={[lx, 0.19, 0]} castShadow={!lowPower}>
-          <boxGeometry args={[0.26, 0.36, 0.44]} />
-          <meshStandardMaterial color="#D4C7B3" roughness={0.72} />
-        </mesh>
-      ))}
-      <RoundedBox args={[0.42, 0.07, 0.56]} radius={0.02} smoothness={2} position={[0.56, 0.49, 0]}>
-        <meshStandardMaterial color="#EFE7DA" roughness={0.92} />
+      <RoundedBox
+        args={[0.42, 0.24, 0.045]}
+        radius={0.016}
+        smoothness={2}
+        position={[0.42, 0.3, 0.41]}
+        rotation={[0.06, 0, 0]}
+      >
+        <meshStandardMaterial color="#D5C8B5" roughness={0.95} />
       </RoundedBox>
-
-      <GalleryOlivePlanter position={[-1.42, 0, -0.25]} lowPower={lowPower} />
-      <GalleryPedestalSculpture position={[1.45, 0, -0.28]} lowPower={lowPower} withLamp />
     </group>
   );
 }
 
 /**
- * Architectural Gallery Exhibition Chamber:
- * Recessed Venetian plaster canvas bay framed by fluted walnut piers, champagne brass reveal,
- * backlit LED cove crown wash, track rail spotlights, brass sconces, and walnut floor uplights.
- */
-function LuxuryWallBay({
-  pos,
-  rotY,
-  width,
-  withSconces,
-  vignetteStyle,
-  accentTone,
-  coveGlowTex,
-  beamTex,
-  woodMap,
-  plasterBump,
-  rugWeave,
-  lowPower,
-}: {
-  pos: [number, number, number];
-  rotY: number;
-  width: number;
-  withSconces: boolean;
-  vignetteStyle: GalleryVignetteStyle;
-  accentTone?: string;
-  coveGlowTex: THREE.CanvasTexture;
-  beamTex: THREE.CanvasTexture;
-  woodMap: THREE.CanvasTexture;
-  plasterBump: THREE.CanvasTexture;
-  rugWeave: { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture };
-  lowPower: boolean;
-}) {
-  const bayHalfW = width * 0.5;
-  const slatCount = 7;
-
-  return (
-    <group position={pos} rotation={[0, rotY, 0]}>
-      <mesh position={[0, 2.25, 0.018]} receiveShadow={!lowPower}>
-        <boxGeometry args={[width - 0.56, 3.95, 0.036]} />
-        <meshStandardMaterial
-          bumpMap={plasterBump}
-          bumpScale={0.003}
-          color="#EFE7D8"
-          roughness={0.88}
-        />
-      </mesh>
-
-      <mesh position={[0, 0.72, 0.044]}>
-        <boxGeometry args={[width - 0.54, 0.042, 0.025]} />
-        <meshStandardMaterial color="#DCD0BE" roughness={0.64} />
-      </mesh>
-      <mesh position={[0, 0.36, 0.038]}>
-        <boxGeometry args={[width - 0.54, 0.72, 0.018]} />
-        <meshStandardMaterial color="#E6DDD0" roughness={0.78} />
-      </mesh>
-
-      <mesh position={[0, 3.74, 0.04]}>
-        <planeGeometry args={[width - 0.68, 0.92]} />
-        <meshBasicMaterial map={coveGlowTex} transparent opacity={0.88} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, 4.18, 0.045]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[width - 0.68, 0.08]} />
-        <meshBasicMaterial color="#FFF4DC" />
-      </mesh>
-
-      <mesh position={[0, 2.48, 0.042]}>
-        <planeGeometry args={[3.5, 3.15]} />
-        <meshBasicMaterial map={beamTex} transparent opacity={0.62} depthWrite={false} />
-      </mesh>
-
-      <group position={[0, 4.22, 1.05]}>
-        <mesh>
-          <boxGeometry args={[2.9, 0.03, 0.04]} />
-          <meshStandardMaterial color="#201E1D" metalness={0.55} roughness={0.35} />
-        </mesh>
-        {[-0.85, 0, 0.85].map((sx, idx) => (
-          <group key={idx} position={[sx, -0.07, 0]}>
-            <mesh rotation={[0.42, 0, 0]}>
-              <cylinderGeometry args={[0.04, 0.046, 0.14, 14]} />
-              <meshStandardMaterial color="#221E1B" metalness={0.55} roughness={0.32} />
-            </mesh>
-            <mesh position={[0, -0.06, -0.03]} rotation={[0.42, 0, 0]}>
-              <circleGeometry args={[0.034, 12]} />
-              <meshBasicMaterial color="#FFF3D2" />
-            </mesh>
-          </group>
-        ))}
-      </group>
-
-      {[-bayHalfW + 0.18, bayHalfW - 0.18].map((px, sideIdx) => (
-        <group key={sideIdx} position={[px, 2.15, 0.04]}>
-          <mesh>
-            <boxGeometry args={[0.46, 4.3, 0.065]} />
-            <meshStandardMaterial map={woodMap} color="#5C402B" roughness={0.58} />
-          </mesh>
-          {Array.from({ length: slatCount }, (_, i) => (
-            <mesh key={i} position={[-0.18 + i * 0.06, 0, 0.038]}>
-              <boxGeometry args={[0.025, 4.26, 0.022]} />
-              <meshStandardMaterial map={woodMap} color="#4A3220" roughness={0.52} />
-            </mesh>
-          ))}
-          <mesh position={[sideIdx === 0 ? 0.24 : -0.24, 0, 0.02]}>
-            <boxGeometry args={[0.016, 4.28, 0.04]} />
-            <meshStandardMaterial color="#B99C6B" metalness={0.82} roughness={0.26} />
-          </mesh>
-          <mesh position={[0, -2.14, 0.14]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[0.42, 0.11]} />
-            <meshBasicMaterial color="#FFF0D0" />
-          </mesh>
-        </group>
-      ))}
-
-      {withSconces &&
-        [-bayHalfW + 0.56, bayHalfW - 0.56].map((sx, sIdx) => (
-          <group key={sIdx} position={[sx, 2.12, 0.08]}>
-            <mesh>
-              <cylinderGeometry args={[0.045, 0.045, 0.025, 14]} />
-              <meshStandardMaterial color="#BA9D6A" metalness={0.84} roughness={0.24} />
-            </mesh>
-            <mesh position={[0, 0.14, 0.04]}>
-              <cylinderGeometry args={[0.036, 0.036, 0.36, 14]} />
-              <meshStandardMaterial
-                color="#FFF4DF"
-                emissive="#FFE1B2"
-                emissiveIntensity={0.88}
-                roughness={0.42}
-              />
-            </mesh>
-          </group>
-        ))}
-
-      {vignetteStyle === 'mattress' ? (
-        <GalleryFloorMattressVignette
-          rugWeave={rugWeave}
-          woodMap={woodMap}
-          accentTone={accentTone}
-          lowPower={lowPower}
-        />
-      ) : vignetteStyle === 'daybed' ? (
-        <GalleryBoucleDaybedVignette
-          rugWeave={rugWeave}
-          woodMap={woodMap}
-          accentTone={accentTone}
-          lowPower={lowPower}
-        />
-      ) : (
-        <GalleryStoneBenchVignette
-          rugWeave={rugWeave}
-          woodMap={woodMap}
-          lowPower={lowPower}
-        />
-      )}
-    </group>
-  );
-}
-
-/**
- * Architectural Cross-Hall Partition Baffle Wall with Central Travertine Walkthrough Portal (`3.4m` wide)
- * separating neighboring gallery chambers so every single scroll sees ONLY ONE isolated canvas artwork.
- */
-function ChamberPortalBaffle({
-  zPos,
-  plasterBump,
-  lowPower,
-}: {
-  zPos: number;
-  plasterBump: THREE.CanvasTexture;
-  lowPower: boolean;
-}) {
-  return (
-    <group position={[GALLERY_AXIS_X, 0, zPos]}>
-      <mesh position={[-4.35, 2.2, 0]} receiveShadow={!lowPower}>
-        <boxGeometry args={[5.3, 4.4, 0.24]} />
-        <meshStandardMaterial
-          bumpMap={plasterBump}
-          bumpScale={0.002}
-          color="#EAE1D2"
-          roughness={0.88}
-        />
-      </mesh>
-      <mesh position={[4.35, 2.2, 0]} receiveShadow={!lowPower}>
-        <boxGeometry args={[5.3, 4.4, 0.24]} />
-        <meshStandardMaterial
-          bumpMap={plasterBump}
-          bumpScale={0.002}
-          color="#EAE1D2"
-          roughness={0.88}
-        />
-      </mesh>
-      <mesh position={[0, 3.92, 0]}>
-        <boxGeometry args={[3.4, 0.96, 0.24]} />
-        <meshStandardMaterial color="#E6DDD0" roughness={0.86} />
-      </mesh>
-      <mesh position={[-1.7, 1.74, 0]}>
-        <boxGeometry args={[0.09, 3.48, 0.28]} />
-        <meshStandardMaterial color="#EDE4D5" roughness={0.68} />
-      </mesh>
-      <mesh position={[1.7, 1.74, 0]}>
-        <boxGeometry args={[0.09, 3.48, 0.28]} />
-        <meshStandardMaterial color="#EDE4D5" roughness={0.68} />
-      </mesh>
-      <mesh position={[0, 0.005, 0]}>
-        <boxGeometry args={[3.4, 0.01, 0.1]} />
-        <meshStandardMaterial color="#B99C6B" metalness={0.78} roughness={0.28} />
-      </mesh>
-    </group>
-  );
-}
-
-/**
- * 15-Chamber Architectural Luxury Art Showroom seamlessly entered through the Living Room Portal.
- * Baffle walls + alternating opposite windows guarantee only ONE canvas artwork appears per scroll stop,
- * enriched with overhead spotlights, coves, sconces, floor uplights, and quilted floor mattresses/benches.
+ * Architectural Contemporary Museum Art Gallery:
+ * - High-gloss mirrored polished concrete floor (real planar reflections when !lowPower, glare-free)
+ * - Crisp pure museum-white gallery walls with recessed dark shadow-gap skirting
+ * - Exposed steel ceiling trusses & suspended track lighting rails at y = 3.92m with real aimed SpotLight
+ * - Sculpted multi-cushion boucle sofas & quilted floor mattress beds tucked gracefully by walls
  */
 export function ArtGalleryScene({
   collections = [],
@@ -674,210 +388,222 @@ export function ArtGalleryScene({
   inGalleryStage = true,
   lowPower = false,
 }: ArtGallerySceneProps) {
-  const marbleFloor = useMemo(() => getGalleryMarbleTextures(8, 28), []);
-  const galleryPlaster = useMemo(() => getPlasterWallTextures(6, 2), []);
+  const concreteFloor = useMemo(() => getPolishedConcreteTextures(4, 24), []);
+  const museumPlaster = useMemo(() => getPlasterWallTextures(8, 2), []);
   const woodTextures = useMemo(() => getWoodPlankTextures(2, 2), []);
-  const rugWeave = useMemo(() => getRugWeaveTextures(10, 8), []);
-  const sheerTex = useMemo(() => getSheerCurtainTexture(), []);
-  const outdoorTex = useMemo(() => getOutdoorFoliageTexture(), []);
-  const sunPoolTex = useMemo(() => getSoftSunPoolTexture(), []);
-  const coveGlowTex = useMemo(() => getCoveGlowTexture(), []);
+  const fabricWeave = useMemo(() => getCanvasWeaveTextures('#EFE8DB', 8), []);
   const beamTex = useMemo(() => getGallerySpotlightBeamTexture(), []);
+  const pillowGeo = useMemo(() => createGalleryPillowGeometry(0.46, 0.42, 0.16), []);
+
+  useEffect(() => () => pillowGeo.dispose(), [pillowGeo]);
 
   const totalCount = Math.max(1, collections.length);
   const lastChamberZ = GALLERY_FIRST_CHAMBER_Z - (totalCount - 1) * GALLERY_CHAMBER_STEP_Z;
-  const endWallZ = lastChamberZ - 4.9;
+  const endWallZ = lastChamberZ - 4.55;
   const hallLengthZ = 10.2 - endWallZ;
   const hallCenterZ = (10.2 + endWallZ) * 0.5;
 
   const clampedActiveIdx = Math.max(0, Math.min(totalCount - 1, activeCollectionIndex));
-  const activeChamberZ = GALLERY_FIRST_CHAMBER_Z - clampedActiveIdx * GALLERY_CHAMBER_STEP_Z;
+
+  const trussZPositions = useMemo(() => {
+    const list: number[] = [];
+    for (let z = 6.4; z >= endWallZ + 1.5; z -= 6.4) {
+      list.push(z);
+    }
+    return list;
+  }, [endWallZ]);
 
   return (
     <group name="luxury-art-gallery">
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[-12.25, 0.002, hallCenterZ]}
-        receiveShadow={!lowPower}
-      >
-        <planeGeometry args={[16.5, hallLengthZ]} />
-        <meshStandardMaterial
-          map={marbleFloor.map}
-          bumpMap={marbleFloor.bumpMap}
-          bumpScale={0.003}
-          roughnessMap={marbleFloor.roughnessMap}
-          roughness={0.24}
-          metalness={0.06}
-          envMapIntensity={1.3}
-        />
-      </mesh>
-
-      <mesh position={[-20.5, 2.2, hallCenterZ]} receiveShadow={!lowPower}>
-        <boxGeometry args={[0.24, 4.4, hallLengthZ]} />
-        <meshStandardMaterial
-          map={galleryPlaster.map}
-          bumpMap={galleryPlaster.bumpMap}
-          bumpScale={0.002}
-          color="#EAE1D2"
-          roughness={0.9}
-        />
-      </mesh>
-      <mesh position={[-6.5, 2.2, (5.5 + endWallZ) * 0.5]} receiveShadow={!lowPower}>
-        <boxGeometry args={[0.24, 4.4, 5.5 - endWallZ]} />
-        <meshStandardMaterial
-          map={galleryPlaster.map}
-          bumpMap={galleryPlaster.bumpMap}
-          bumpScale={0.002}
-          color="#EAE1D2"
-          roughness={0.9}
-        />
-      </mesh>
-
-      <mesh position={[-5.22, 2.2, 6.15]} receiveShadow={!lowPower}>
-        <boxGeometry args={[2.56, 4.4, 0.24]} />
-        <meshStandardMaterial color="#EAE1D2" roughness={0.88} />
-      </mesh>
-      <mesh position={[-3.95, 4.08, 8.15]}>
-        <boxGeometry args={[0.24, 0.66, 4.25]} />
-        <meshStandardMaterial color="#EAE1D2" roughness={0.88} />
-      </mesh>
-      <mesh position={[-12.25, 2.2, 10.1]} receiveShadow={!lowPower}>
-        <boxGeometry args={[16.7, 4.4, 0.24]} />
-        <meshStandardMaterial color="#EAE1D2" roughness={0.88} />
-      </mesh>
-      <mesh position={[GALLERY_AXIS_X, 2.2, endWallZ]} receiveShadow={!lowPower}>
-        <boxGeometry args={[14.2, 4.4, 0.24]} />
-        <meshStandardMaterial
-          map={galleryPlaster.map}
-          bumpMap={galleryPlaster.bumpMap}
-          bumpScale={0.002}
-          color="#EFE8DA"
-          roughness={0.88}
-        />
-      </mesh>
-
-      <mesh position={[-12.25, 4.38, hallCenterZ]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[16.5, hallLengthZ]} />
-        <meshStandardMaterial color="#EAE2D4" roughness={0.92} />
-      </mesh>
-
-      <ChamberPortalBaffle zPos={5.1} plasterBump={galleryPlaster.bumpMap} lowPower={lowPower} />
-      <GalleryPedestalSculpture position={[-5.2, 0, 9.2]} lowPower={lowPower} withLamp />
-
-      {collections.slice(0, Math.max(0, collections.length - 1)).map((_, idx) => {
-        const chamberZ = GALLERY_FIRST_CHAMBER_Z - idx * GALLERY_CHAMBER_STEP_Z;
-        return (
-          <ChamberPortalBaffle
-            key={`baffle-${idx}`}
-            zPos={chamberZ - GALLERY_CHAMBER_STEP_Z * 0.5}
-            plasterBump={galleryPlaster.bumpMap}
-            lowPower={lowPower}
+      {/* BASE SATIN CONCRETE FLOOR SLAB (USED ON LITE TIER) */}
+      {lowPower && (
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[-12.25, 0.001, hallCenterZ]}
+          receiveShadow={false}
+        >
+          <planeGeometry args={[16.5, hallLengthZ]} />
+          <meshStandardMaterial
+            map={concreteFloor.map}
+            bumpMap={concreteFloor.bumpMap}
+            bumpScale={0.003}
+            roughness={0.28}
+            metalness={0.22}
+            color="#524F4C"
+            envMapIntensity={0.45}
           />
-        );
-      })}
+        </mesh>
+      )}
 
-      <pointLight
-        position={[-13.5, 3.65, activeChamberZ]}
-        color="#FFF3DB"
-        intensity={3.0}
-        distance={13}
-        decay={1.6}
-      />
-      <pointLight
-        position={[-13.5, 3.6, 7.6]}
-        color="#FFF4DF"
-        intensity={2.2}
-        distance={14}
-        decay={1.65}
+      {/* REAL-TIME MIRRORED EPOXY CONCRETE REFLECTIONS (PRE-WARMED AT BOOT, ZERO MID-SCROLL STALL) */}
+      {!lowPower && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-12.25, 0.002, hallCenterZ]}>
+          <planeGeometry args={[16.5, hallLengthZ]} />
+          <MeshReflectorMaterial
+            resolution={384}
+            blur={[0, 0]}
+            mirror={0.78}
+            mixBlur={0}
+            mixStrength={1.75}
+            roughness={0.28}
+            metalness={0.14}
+            depthScale={0}
+            minDepthThreshold={0.9}
+            maxDepthThreshold={1.0}
+            color="#3E3C39"
+            envMapIntensity={0}
+            map={concreteFloor.map}
+            bumpMap={concreteFloor.bumpMap}
+            bumpScale={0.0015}
+          />
+        </mesh>
+      )}
+
+      {/* CRISP PURE MUSEUM WHITE EXHIBITION WALLS & DARK SHADOW-GAP SKIRTING */}
+      <mesh position={[-18.3, 2.5, hallCenterZ]} receiveShadow={!lowPower}>
+        <boxGeometry args={[0.26, 5.0, hallLengthZ]} />
+        <meshStandardMaterial
+          map={museumPlaster.map}
+          bumpMap={museumPlaster.bumpMap}
+          bumpScale={0.0015}
+          color="#F3F4F6"
+          roughness={0.86}
+        />
+      </mesh>
+      <mesh position={[-18.16, 0.03, hallCenterZ]}>
+        <boxGeometry args={[0.02, 0.06, hallLengthZ]} />
+        <meshStandardMaterial color="#232528" roughness={0.5} />
+      </mesh>
+
+      <mesh position={[-8.7, 2.5, (6.15 + endWallZ) * 0.5]} receiveShadow={!lowPower}>
+        <boxGeometry args={[0.26, 5.0, 6.15 - endWallZ]} />
+        <meshStandardMaterial
+          map={museumPlaster.map}
+          bumpMap={museumPlaster.bumpMap}
+          bumpScale={0.0015}
+          color="#F3F4F6"
+          roughness={0.86}
+        />
+      </mesh>
+      <mesh position={[-8.84, 0.03, (5.2 + endWallZ) * 0.5]}>
+        <boxGeometry args={[0.02, 0.06, 5.2 - endWallZ]} />
+        <meshStandardMaterial color="#232528" roughness={0.5} />
+      </mesh>
+
+      {/* Foyer Entry Return + Living Room Drop-Ceiling Bridge + End Walls */}
+      <mesh position={[-6.32, 2.5, 6.15]}>
+        <boxGeometry args={[4.76, 5.0, 0.24]} />
+        <meshStandardMaterial color="#EAE1D2" roughness={0.88} />
+      </mesh>
+      <mesh position={[-3.95, 4.35, 8.15]}>
+        <boxGeometry args={[0.24, 1.38, 4.25]} />
+        <meshStandardMaterial color="#EAE1D2" roughness={0.88} />
+      </mesh>
+      <mesh position={[-6.35, 3.7, 8.12]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[4.85, 4.05]} />
+        <meshStandardMaterial color="#EFE7D9" roughness={0.9} />
+      </mesh>
+      <mesh position={[-11.2, 2.5, 10.1]}>
+        <boxGeometry args={[14.5, 5.0, 0.24]} />
+        <meshStandardMaterial color="#EAE1D2" roughness={0.88} />
+      </mesh>
+      <mesh position={[GALLERY_AXIS_X, 2.5, endWallZ]} receiveShadow={!lowPower}>
+        <boxGeometry args={[9.8, 5.0, 0.26]} />
+        <meshStandardMaterial
+          map={museumPlaster.map}
+          bumpMap={museumPlaster.bumpMap}
+          bumpScale={0.0015}
+          color="#F4F5F7"
+          roughness={0.85}
+        />
+      </mesh>
+      <mesh position={[GALLERY_AXIS_X, 0.03, endWallZ + 0.14]}>
+        <boxGeometry args={[9.6, 0.06, 0.02]} />
+        <meshStandardMaterial color="#232528" roughness={0.5} />
+      </mesh>
+
+      {/* EXPOSED STRUCTURAL STEEL CEILING DECK + TRUSSES + DUAL SPOTLIGHT TRACK RAILS AT y=3.78m */}
+      <mesh position={[-12.25, 4.62, hallCenterZ]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[16.5, hallLengthZ]} />
+        <meshStandardMaterial color="#34383E" roughness={0.76} />
+      </mesh>
+      <mesh position={[GALLERY_AXIS_X, 4.24, hallCenterZ]}>
+        <boxGeometry args={[0.24, 0.2, hallLengthZ - 1.2]} />
+        <meshStandardMaterial color="#585D65" metalness={0.55} roughness={0.45} />
+      </mesh>
+      <mesh position={[-15.65, 3.8, hallCenterZ]}>
+        <boxGeometry args={[0.065, 0.045, hallLengthZ - 1.6]} />
+        <meshStandardMaterial color="#E2E5E9" metalness={0.45} roughness={0.28} />
+      </mesh>
+      <mesh position={[-11.35, 3.8, hallCenterZ]}>
+        <boxGeometry args={[0.065, 0.045, hallLengthZ - 1.6]} />
+        <meshStandardMaterial color="#E2E5E9" metalness={0.45} roughness={0.28} />
+      </mesh>
+
+      {trussZPositions.map((tz, i) => (
+        <React.Fragment key={`truss-${i}`}>
+          <SteelCeilingTrussBay zPos={tz} />
+          <GalleryTrackSpotPair zPos={tz} />
+        </React.Fragment>
+      ))}
+
+      {/* REAL WORKING GALLERY TRACK SPOTLIGHT TARGETING ACTIVE CANVAS (PRE-WARMED AT BOOT) */}
+      <ActiveMuseumSpotlight
+        collections={collections}
+        activeIdx={clampedActiveIdx}
+        endWallZ={endWallZ}
+        enabled={inGalleryStage}
       />
 
+      {/* WINDOWED GALLERY PAINTINGS & LIGHT CONES ALONG CORRIDOR */}
       {collections.map((collection, colIdx) => {
-        const isChamberVisible = inGalleryStage
-          ? Math.abs(colIdx - clampedActiveIdx) <= 1 || colIdx === 0
-          : colIdx <= 1;
+        const isVisible = inGalleryStage
+          ? Math.abs(colIdx - clampedActiveIdx) <= 3 ||
+            colIdx === totalCount - 1 ||
+            (clampedActiveIdx <= 1 && colIdx <= 4)
+          : colIdx <= 3 || colIdx === totalCount - 1;
 
-        if (!isChamberVisible) {
-          return null;
-        }
+        if (!isVisible) return null;
 
         const chamberZ = GALLERY_FIRST_CHAMBER_Z - colIdx * GALLERY_CHAMBER_STEP_Z;
         const isFinalNorthBay = colIdx === totalCount - 1;
         const isWestBay = colIdx % 2 === 0;
-        const bayX = isFinalNorthBay ? GALLERY_AXIS_X : isWestBay ? -20.38 : -6.62;
-        const bayZ = isFinalNorthBay ? lastChamberZ - 4.78 : chamberZ;
+        const bayX = isFinalNorthBay ? GALLERY_AXIS_X : isWestBay ? GALLERY_WALL_WEST_X : GALLERY_WALL_EAST_X;
+        const bayZ = isFinalNorthBay ? endWallZ + 0.14 : chamberZ;
         const bayRotY = isFinalNorthBay ? 0 : isWestBay ? Math.PI / 2 : -Math.PI / 2;
-        const oppWindowX = isWestBay ? -6.62 : -20.38;
-        const oppRotY = isWestBay ? -Math.PI / 2 : Math.PI / 2;
 
         return (
           <group key={collection.key} name={`gallery-chamber-${colIdx}`}>
-            <group position={[GALLERY_AXIS_X, 4.34, chamberZ]}>
-              <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <planeGeometry args={[4.4, 2.2]} />
-                <meshBasicMaterial color="#FFF9EC" />
+            <group position={[bayX, 0, bayZ]} rotation={[0, bayRotY, 0]}>
+              <mesh position={[0, 2.75, 0.008]}>
+                <planeGeometry args={[3.4, 2.9]} />
+                <meshBasicMaterial map={beamTex} transparent opacity={0.28} depthWrite={false} />
               </mesh>
-              <mesh position={[0, 0.02, 0]}>
-                <boxGeometry args={[4.68, 0.09, 2.48]} />
-                <meshStandardMaterial color="#DFD5C5" roughness={0.86} />
-              </mesh>
+
+              {(colIdx % 3 === 0 || colIdx % 3 === 1 || colIdx === totalCount - 1) && (
+                <GalleryWallSideFurnishing
+                  style={
+                    colIdx === totalCount - 1 || colIdx % 3 === 1
+                      ? 'mattress'
+                      : collection.vignetteStyle || 'daybed'
+                  }
+                  accentTone={collection.accentTone}
+                  woodMap={woodTextures.map}
+                  fabricWeave={fabricWeave}
+                  pillowGeo={pillowGeo}
+                  lowPower={lowPower}
+                />
+              )}
             </group>
-
-            {!isFinalNorthBay && colIdx > 0 && (
-              <group position={[oppWindowX, 2.18, chamberZ]} rotation={[0, oppRotY, 0]}>
-                {[-1.55, 0, 1.55].map((wx) => (
-                  <mesh key={wx} position={[wx, 0, 0]}>
-                    <boxGeometry args={[0.06, 3.85, 0.08]} />
-                    <meshStandardMaterial color="#1E201E" metalness={0.6} roughness={0.32} />
-                  </mesh>
-                ))}
-                <mesh position={[0, 0, 0.05]}>
-                  <planeGeometry args={[3.4, 3.8]} />
-                  <meshStandardMaterial
-                    map={sheerTex}
-                    color="#F7F1E6"
-                    emissive="#FFF2D6"
-                    emissiveIntensity={0.22}
-                    transparent
-                    opacity={0.56}
-                    side={THREE.DoubleSide}
-                    depthWrite={false}
-                  />
-                </mesh>
-                <mesh position={[0, 0, -0.35]}>
-                  <planeGeometry args={[5.4, 4.6]} />
-                  <meshBasicMaterial map={outdoorTex} />
-                </mesh>
-              </group>
-            )}
-
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[GALLERY_AXIS_X, 0.004, chamberZ]}>
-              <planeGeometry args={[5.6, 4.4]} />
-              <meshBasicMaterial map={sunPoolTex} transparent opacity={0.36} depthWrite={false} />
-            </mesh>
-
-            <LuxuryWallBay
-              pos={[bayX, 0, bayZ]}
-              rotY={bayRotY}
-              width={isFinalNorthBay ? 7.6 : 5.4}
-              withSconces
-              vignetteStyle={collection.vignetteStyle || 'bench'}
-              accentTone={collection.accentTone}
-              coveGlowTex={coveGlowTex}
-              beamTex={beamTex}
-              woodMap={woodTextures.map}
-              plasterBump={galleryPlaster.bumpMap}
-              rugWeave={rugWeave}
-              lowPower={lowPower}
-            />
 
             {collection.artworks.map((art) => (
               <group key={art.key} position={art.position} rotation={[0, art.rotationY, 0]}>
                 <CanvasFrame3D
                   artworkUrl={art.imageUrl}
                   fallbackUrl={art.fallbackUrl}
-                  widthMeters={art.sizeMeters[0]}
-                  heightMeters={art.sizeMeters[1]}
-                  depthMeters={0.048}
+                  widthMeters={isFinalNorthBay ? 2.15 : art.sizeMeters[0]}
+                  heightMeters={isFinalNorthBay ? 3.2 : art.sizeMeters[1]}
+                  depthMeters={0.056}
                   preserveAspect
                   framed={false}
                   castShadow={false}

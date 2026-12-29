@@ -13,10 +13,10 @@ export const GALLERY_TRANSITION_UNITS = 1.1;
 export const GALLERY_COLLECTION_UNIT = 1.0;
 export const GALLERY_FINAL_UNITS = 1.1;
 
-export const GALLERY_CHAMBER_STEP_Z = 6.2;
-export const GALLERY_FIRST_CHAMBER_Z = 2.0;
-export const GALLERY_WALL_WEST_X = -20.38;
-export const GALLERY_WALL_EAST_X = -6.62;
+export const GALLERY_CHAMBER_STEP_Z = 6.4;
+export const GALLERY_FIRST_CHAMBER_Z = 0.0;
+export const GALLERY_WALL_WEST_X = -18.14;
+export const GALLERY_WALL_EAST_X = -8.86;
 export const GALLERY_AXIS_X = -13.5;
 
 export interface CanvasScrollPose {
@@ -322,7 +322,7 @@ interface CameraKeyframe {
 /**
  * Computes continuous, reversible 3D camera position & lookAt target across:
  * Living Room (single widened panoramic focal piece) -> Travertine Portal ->
- * 1..N Baffled Luxury Showroom Chambers (guaranteed one artwork in frame per stop) -> Final Apse Vista.
+ * Dramatic Mirrored Contemporary Art Gallery Corridor (facing ONE canvas per scroll stop) -> End Vista.
  */
 export function computePhase5CameraPose(
   scrollUnits: number,
@@ -345,13 +345,14 @@ export function computePhase5CameraPose(
     };
   }
 
-  const mobStep = isMobile ? 0.62 : 0;
+  const mobStep = isMobile ? 0.55 : 0;
   const keyframes: CameraKeyframe[] = [
     { uOffset: 0.0, pos: baseLivingPos, look: baseLivingLook },
     // Glide gracefully through the left travertine archway portal (x=-3.95, z=6.15..9.65)
-    { uOffset: 0.36, pos: [-0.45, 1.60, 8.05], look: [-4.9, 1.76, 7.82] },
-    { uOffset: 0.72, pos: [-5.4, 1.70, 7.65], look: [-13.5, 1.80, 5.2] },
-    { uOffset: 0.96, pos: [GALLERY_AXIS_X, 1.72, 5.6], look: [GALLERY_AXIS_X, 1.86, 1.2] },
+    { uOffset: 0.34, pos: [-0.45, 1.60, 8.05], look: [-4.9, 1.76, 7.82] },
+    { uOffset: 0.68, pos: [-5.6, 1.68, 7.55], look: [GALLERY_AXIS_X, 1.80, 4.0] },
+    // Grand sweeping perspective down the high-gloss mirrored museum gallery corridor
+    { uOffset: 0.96, pos: [GALLERY_AXIS_X, 1.62, 6.2], look: [GALLERY_AXIS_X, 1.82, -36.0] },
   ];
 
   for (let k = 0; k < safeGalleryCount; k += 1) {
@@ -361,71 +362,72 @@ export function computePhase5CameraPose(
     const isWestWall = k % 2 === 0;
 
     if (isFinalNorthBay) {
-      // Chamber N-1 looks straight North at the Grand End Feature Wall (z = chamberZ - 4.72)
-      const camZ = chamberZ + 1.05 + (isMobile ? 0.95 : 0);
-      const artZ = chamberZ - 4.72;
+      // End wall centerpiece centered down the mirrored museum runway
+      const artZ = chamberZ - 4.4;
+      const camZ = chamberZ + 1.85 + (isMobile ? 0.95 : 0);
       keyframes.push(
         {
           uOffset: baseU + 0.32,
-          pos: [GALLERY_AXIS_X, isMobile ? 1.68 : 1.72, camZ],
-          look: [GALLERY_AXIS_X, 1.98, artZ],
+          pos: [GALLERY_AXIS_X, isMobile ? 1.64 : 1.68, camZ],
+          look: [GALLERY_AXIS_X, 2.16, artZ],
         },
         {
           uOffset: baseU + 0.80,
-          pos: [GALLERY_AXIS_X, isMobile ? 1.68 : 1.72, camZ],
-          look: [GALLERY_AXIS_X, 1.98, artZ],
+          pos: [GALLERY_AXIS_X, isMobile ? 1.64 : 1.68, camZ],
+          look: [GALLERY_AXIS_X, 2.16, artZ],
         }
       );
     } else {
-      const camX = isWestWall ? -14.75 + mobStep : -12.25 - mobStep;
       const artX = isWestWall ? GALLERY_WALL_WEST_X : GALLERY_WALL_EAST_X;
-      const camY = isMobile ? 1.64 : 1.68;
+      const camY = isMobile ? 1.62 : 1.66;
 
       if (k > 0) {
-        // Step squarely past the baffle portal looking straight North before panning onto wall k
+        // Advance straight along central mirrored runway before turning cleanly onto artwork k
         keyframes.push({
           uOffset: baseU + 0.14,
-          pos: [GALLERY_AXIS_X, 1.70, chamberZ + 1.55],
-          look: [GALLERY_AXIS_X, 1.86, chamberZ - 11.5],
+          pos: [GALLERY_AXIS_X, 1.66, chamberZ + 1.9],
+          look: [GALLERY_AXIS_X, 1.84, chamberZ - 18.0],
         });
       }
 
-      // Square-on settled hold inside chamber k facing ONLY artwork k
+      // Square-on architectural museum framing across corridor (7.1m away, capturing floor mirror, sculpted sofa/mattress, single canvas, AND working overhead ceiling spotlights)
+      const wideCamX = isWestWall ? -11.15 + mobStep * 0.6 : -15.85 - mobStep * 0.6;
+      const wideLookY = isMobile ? 2.08 : 2.25;
       keyframes.push(
         {
-          uOffset: baseU + 0.38,
-          pos: [camX, camY, chamberZ],
-          look: [artX, 1.86, chamberZ],
+          uOffset: baseU + 0.36,
+          pos: [wideCamX, camY, chamberZ],
+          look: [artX, wideLookY, chamberZ],
         },
         {
           uOffset: baseU + 0.78,
-          pos: [camX, camY, chamberZ],
-          look: [artX, 1.86, chamberZ],
+          pos: [wideCamX, camY, chamberZ],
+          look: [artX, wideLookY, chamberZ],
         },
-        // Pivot smoothly out onto central spine facing North toward the next portal
+        // Pivot smoothly out along central runway looking forward toward next artworks
         {
           uOffset: baseU + 0.96,
-          pos: [GALLERY_AXIS_X, 1.70, chamberZ - 1.25],
-          look: [GALLERY_AXIS_X, 1.86, chamberZ - 13.5],
+          pos: [GALLERY_AXIS_X, 1.66, chamberZ - 1.3],
+          look: [GALLERY_AXIS_X, 1.96, chamberZ - 22.0],
         }
       );
     }
   }
 
-  // Final serene sanctuary pullback inside last chamber (strictly inside last portal baffle)
+  // Final serene museum vista looking down toward end wall masterpiece
   const finalChamberZ = GALLERY_FIRST_CHAMBER_Z - (safeGalleryCount - 1) * GALLERY_CHAMBER_STEP_Z;
-  const finalArtZ = finalChamberZ - 4.72;
+  const finalArtZ = finalChamberZ - 4.4;
   const finalStartU = GALLERY_TRANSITION_UNITS + safeGalleryCount;
   keyframes.push(
     {
       uOffset: finalStartU + 0.55,
-      pos: [GALLERY_AXIS_X, 1.78, finalChamberZ + 2.25 + (isMobile ? 0.55 : 0)],
-      look: [GALLERY_AXIS_X, 1.94, finalArtZ],
+      pos: [GALLERY_AXIS_X, 1.76, finalChamberZ + 3.2 + (isMobile ? 0.8 : 0)],
+      look: [GALLERY_AXIS_X, 1.92, finalArtZ],
     },
     {
       uOffset: finalStartU + GALLERY_FINAL_UNITS + 0.25,
-      pos: [GALLERY_AXIS_X, 1.78, finalChamberZ + 2.25 + (isMobile ? 0.55 : 0)],
-      look: [GALLERY_AXIS_X, 1.94, finalArtZ],
+      pos: [GALLERY_AXIS_X, 1.76, finalChamberZ + 3.2 + (isMobile ? 0.8 : 0)],
+      look: [GALLERY_AXIS_X, 1.92, finalArtZ],
     }
   );
 

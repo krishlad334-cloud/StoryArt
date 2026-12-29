@@ -18,7 +18,6 @@
   html {
     background-color: var(--bg-ivory);
     color: var(--text-brown);
-    scroll-behavior: smooth;
     overflow-x: clip;
     font-variant-numeric: lining-nums tabular-nums;
   }

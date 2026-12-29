@@ -507,7 +507,7 @@ export function resolveGalleryCollections(
     const isWestWall = index % 2 === 0;
 
     const position: [number, number, number] = isFinalNorthBay
-      ? [GALLERY_AXIS_X, 2.18, chamberZ - 4.72]
+      ? [GALLERY_AXIS_X, 2.22, chamberZ - 4.4]
       : [isWestWall ? GALLERY_WALL_WEST_X : GALLERY_WALL_EAST_X, 2.08, chamberZ];
     const rotationY = isFinalNorthBay ? 0 : isWestWall ? Math.PI / 2 : -Math.PI / 2;
 

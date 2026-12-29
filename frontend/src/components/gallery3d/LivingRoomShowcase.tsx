@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowDown, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import * as THREE from 'three';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { detectDevicePerformanceTier } from '@/lib/devicePerformance';
@@ -109,13 +109,13 @@ function ShowroomCameraRig({
     if (scrollStateRef.current) {
       const targetU = scrollStateRef.current.targetU ?? scrollStateRef.current.u;
       const deltaU = Math.abs(targetU - scrollStateRef.current.u);
-      if (reducedMotion || deltaU > 1.8) {
+      if (reducedMotion || deltaU > 4.5) {
         scrollStateRef.current.u = targetU;
       } else {
         scrollStateRef.current.u = THREE.MathUtils.damp(
           scrollStateRef.current.u,
           targetU,
-          12,
+          9.5,
           dt
         );
       }
@@ -154,8 +154,8 @@ function ShowroomCameraRig({
 
     if (camera instanceof THREE.PerspectiveCamera) {
       const aspect = size.width / Math.max(1, size.height);
-      const baseDesktopFov = u > totalLivingProducts + 0.5 ? 50 : 46;
-      const desiredFov = aspect < 0.7 ? 70 : aspect < 0.95 ? 56 : size.width < 1024 ? 52 : baseDesktopFov;
+      const baseDesktopFov = u > totalLivingProducts + 0.5 ? 52 : 46;
+      const desiredFov = aspect < 0.7 ? 70 : aspect < 0.95 ? 56 : size.width < 1024 ? 54 : baseDesktopFov;
       if (Math.abs(camera.fov - desiredFov) > 0.2) {
         camera.fov = desiredFov;
         camera.updateProjectionMatrix();
@@ -216,182 +216,6 @@ function LivingRoomFallbackContent({
         </Link>
       </div>
     </div>
-  );
-}
-
-function ShowcaseProgressHud({
-  items,
-  activeIndex,
-  visible,
-  hasGallery,
-  galleryCount,
-  onSelectSlot,
-  onJumpToGallery,
-}: {
-  items: FeaturedCanvasProduct[];
-  activeIndex: number;
-  visible: boolean;
-  hasGallery: boolean;
-  galleryCount: number;
-  onSelectSlot: (idx: number) => void;
-  onJumpToGallery: () => void;
-}) {
-  if (!visible || items.length === 0) return null;
-
-  if (items.length === 1) {
-    return (
-      <>
-        <div
-          data-testid="showcase-progress"
-          className="pointer-events-none absolute bottom-6 left-4 z-30 hidden md:bottom-[76px] md:block lg:bottom-6 lg:left-10"
-        >
-          <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#D8CEBC]/90 bg-[#FBF8F1]/92 px-3 py-2 shadow-[0_18px_40px_-14px_rgba(16,44,37,0.18)] backdrop-blur-md lg:gap-3.5 lg:px-4 lg:py-2.5">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium tracking-[0.03em] text-[#4D5A52] lg:gap-2 lg:text-xs">
-              <ArrowDown className="h-3.5 w-3.5 shrink-0 animate-bounce text-[#28594B]" />
-              <span className="hidden lg:inline">
-                Scroll to explore the {galleryCount}-Room Luxury Showroom
-              </span>
-              <span className="lg:hidden">{galleryCount} Rooms</span>
-            </span>
-            {hasGallery && (
-              <button
-                type="button"
-                onClick={onJumpToGallery}
-                className="shrink-0 border-l border-[#D8CEBC] pl-2 text-[10px] font-semibold uppercase tracking-[0.11em] text-[#28594B] transition-colors hover:text-[#183D34] lg:pl-3 lg:text-[11px]"
-              >
-                <span className="hidden lg:inline">Enter Showroom ↗</span>
-                <span className="lg:hidden">Showroom ↗</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div
-          data-testid="showcase-progress-mobile"
-          className="pointer-events-none absolute inset-x-3 top-[72px] z-30 flex items-center justify-between md:hidden"
-        >
-          <span className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-[#D8CEBC]/90 bg-[#FBF8F1]/92 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#183D34] shadow-sm backdrop-blur-md">
-            <span>Living Room Piece</span>
-          </span>
-          {hasGallery && (
-            <button
-              type="button"
-              onClick={onJumpToGallery}
-              className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-[#D8CEBC]/90 bg-[#FBF8F1]/92 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#28594B] backdrop-blur-md"
-            >
-              <span>{galleryCount} Showroom Rooms</span>
-              <ArrowDown className="h-2.5 w-2.5" />
-            </button>
-          )}
-        </div>
-      </>
-    );
-  }
-
-  const formattedCurrent = String(activeIndex + 1).padStart(2, '0');
-  const formattedTotal = String(items.length).padStart(2, '0');
-  const progressPct = Math.round(((activeIndex + 1) / items.length) * 100);
-
-  return (
-    <>
-      <div
-        data-testid="showcase-progress"
-        className="pointer-events-none absolute bottom-6 left-6 z-30 hidden md:bottom-[72px] md:block lg:bottom-6 lg:left-10"
-      >
-        <div className="pointer-events-auto rounded-[4px] border border-[#D8CEBC]/90 bg-[#FBF8F1]/90 px-4 py-3 shadow-[0_18px_40px_-14px_rgba(16,44,37,0.18)] backdrop-blur-md">
-          <div className="flex items-center gap-3.5">
-            <span
-              data-testid="showcase-counter"
-              className="font-serif text-base font-semibold tracking-wider text-[#183D34] tabular-nums"
-            >
-              {formattedCurrent} / {formattedTotal}
-            </span>
-
-            <div className="flex items-center gap-1.5" role="tablist" aria-label="Featured canvas artworks">
-              {items.map((item, idx) => {
-                const active = idx === activeIndex;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    data-testid={`showcase-dot-${idx}`}
-                    aria-label={`View artwork ${idx + 1}: ${item.title}`}
-                    onClick={() => onSelectSlot(idx)}
-                    className={`h-2 rounded-full transition-all duration-300 ${
-                      active
-                        ? 'w-7 bg-[#183D34]'
-                        : 'w-2 bg-[#183D34]/25 hover:bg-[#183D34]/55'
-                    }`}
-                  />
-                );
-              })}
-            </div>
-
-            {hasGallery && (
-              <button
-                type="button"
-                onClick={onJumpToGallery}
-                className="ml-1 border-l border-[#D8CEBC] pl-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#28594B] transition-colors hover:text-[#183D34]"
-              >
-                Gallery ↗
-              </button>
-            )}
-          </div>
-
-          <div className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-[#DFD6C5]">
-            <div
-              className="h-full bg-[#28594B] transition-all duration-300 ease-out"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-
-          <div className="mt-2 flex items-center gap-1.5 text-[11px] font-medium tracking-[0.04em] text-[#4D5A52]">
-            <ArrowDown
-              className={`h-3 w-3 text-[#28594B] ${activeIndex === 0 ? 'animate-bounce' : ''}`}
-            />
-            <span>
-              {activeIndex === 0
-                ? 'Scroll to view next canvas on this wall'
-                : activeIndex === items.length - 1
-                  ? 'Keep scrolling to enter the Luxury Art Gallery'
-                  : `Artwork ${activeIndex + 1} of ${items.length} · Scroll to continue`}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div
-        data-testid="showcase-progress-mobile"
-        className="pointer-events-none absolute inset-x-3 top-[72px] z-30 flex items-center justify-between md:hidden"
-      >
-        <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-[#D8CEBC]/90 bg-[#FBF8F1]/90 px-3 py-1.5 shadow-sm backdrop-blur-md">
-          <span className="font-serif text-xs font-semibold text-[#183D34] tabular-nums">
-            {formattedCurrent}/{formattedTotal}
-          </span>
-          <div className="flex items-center gap-1">
-            {items.map((item, idx) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-label={`Jump to ${item.title}`}
-                onClick={() => onSelectSlot(idx)}
-                className={`h-1.5 rounded-full transition-all ${
-                  idx === activeIndex ? 'w-4 bg-[#183D34]' : 'w-1.5 bg-[#183D34]/25'
-                }`}
-              />
-            ))}
-          </div>
-        </div>
-        {activeIndex === 0 && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-[#D8CEBC]/90 bg-[#FBF8F1]/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#28594B] backdrop-blur-md">
-            <span>Scroll</span>
-            <ArrowDown className="h-2.5 w-2.5" />
-          </span>
-        )}
-      </div>
-    </>
   );
 }
 
@@ -490,9 +314,11 @@ export function LivingRoomShowcase({
           );
         }
       }
-      const firstBay = collections[0]?.artworks[0];
-      if (firstBay) {
-        preloadArtworkTexture(firstBay.imageUrl, firstBay.fallbackUrl);
+      for (const bayIdx of [0, 1, 2]) {
+        const bayArt = collections[bayIdx]?.artworks[0];
+        if (bayArt) {
+          preloadArtworkTexture(bayArt.imageUrl, bayArt.fallbackUrl);
+        }
       }
       return;
     }
@@ -539,25 +365,25 @@ export function LivingRoomShowcase({
     const triggerEl = stageRef.current;
     if (!triggerEl) return undefined;
 
+    const syncFromProgress = (progress: number) => {
+      const targetU = Math.max(0, Math.min(totalExperienceUnits, progress * totalExperienceUnits));
+      scrollStateRef.current.targetU = targetU;
+      const next = computeGalleryExperienceState(targetU, livingCount, galleryCount);
+      const stateKey = `${next.sceneId}|${next.activeLivingIndex}|${next.activeCollectionIndex}|${next.showProductPanel}|${next.inGalleryStage}`;
+      if (stateKey !== lastStateKeyRef.current) {
+        lastStateKeyRef.current = stateKey;
+        setExpState(next);
+      }
+    };
+
     const ctx = gsap.context(() => {
       const computeTotalDistance = () => {
         const mobileViewport = window.innerWidth < 768;
         const unitPx = Math.max(
-          mobileViewport ? 440 : 580,
-          Math.round(window.innerHeight * (mobileViewport ? 0.58 : 0.72))
+          mobileViewport ? 440 : 760,
+          Math.round(window.innerHeight * (mobileViewport ? 0.56 : 0.88))
         );
         return Math.round(unitPx * totalExperienceUnits);
-      };
-
-      const syncFromProgress = (progress: number) => {
-        const targetU = Math.max(0, Math.min(totalExperienceUnits, progress * totalExperienceUnits));
-        scrollStateRef.current.targetU = targetU;
-        const next = computeGalleryExperienceState(targetU, livingCount, galleryCount);
-        const stateKey = `${next.sceneId}|${next.activeLivingIndex}|${next.activeCollectionIndex}|${next.showProductPanel}|${next.inGalleryStage}`;
-        if (stateKey !== lastStateKeyRef.current) {
-          lastStateKeyRef.current = stateKey;
-          setExpState(next);
-        }
       };
 
       ScrollTrigger.create({
@@ -585,7 +411,126 @@ export function LivingRoomShowcase({
 
     ScrollTrigger.refresh();
 
+    // Keep state & 3D progress synchronized synchronously on any native or mobile scroll jump
+    const onNativeScroll = () => {
+      const st = ScrollTrigger.getById('living-room-showcase-scroll');
+      if (!st || st.end <= st.start) return;
+      const clamped = Math.max(st.start, Math.min(st.end, window.scrollY));
+      syncFromProgress((clamped - st.start) / (st.end - st.start));
+    };
+    window.addEventListener('scroll', onNativeScroll, { passive: true });
+
+    // Deterministic 1-scroll = 1-artwork desktop wheel controller preventing 2-image skips & frame lag
+    const stepUnits: number[] = [];
+    for (let i = 0; i < livingCount; i += 1) {
+      stepUnits.push(getScrollUnitsForIndex(i, livingCount));
+    }
+    for (let k = 0; k < galleryCount; k += 1) {
+      stepUnits.push(getScrollUnitsForGalleryCollection(k, livingCount, galleryCount));
+    }
+    stepUnits.push(totalExperienceUnits - 0.25);
+
+    const wheelState = {
+      stationIdx: -1,
+      lockedUntil: 0,
+      lastStepTime: 0,
+      lastEventTime: 0,
+      accDelta: 0,
+      lastDir: 0,
+    };
+
+    const resolveStationFromScroll = (st: ScrollTrigger) => {
+      const span = Math.max(1, st.end - st.start);
+      const progress = Math.max(0, Math.min(1, (window.scrollY - st.start) / span));
+      const curU = progress * totalExperienceUnits;
+      let nearestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < stepUnits.length; i += 1) {
+        const d = Math.abs(stepUnits[i] - curU);
+        if (d < bestDist) {
+          bestDist = d;
+          nearestIdx = i;
+        }
+      }
+      return nearestIdx;
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (isMobile || reducedMotion || e.ctrlKey || stepUnits.length <= 1) return;
+      const st = ScrollTrigger.getById('living-room-showcase-scroll');
+      if (!st) return;
+
+      const sy = window.scrollY;
+      // Allow free scrolling inside the footer below the showcase
+      if (sy > st.end + 12) return;
+      if (sy >= st.end - 18 && e.deltaY > 0) return;
+
+      const now = e.timeStamp > 0 ? e.timeStamp : performance.now();
+      const dtSinceEvent = now - wheelState.lastEventTime;
+      wheelState.lastEventTime = now;
+
+      const expectedY =
+        wheelState.stationIdx >= 0 && wheelState.stationIdx < stepUnits.length
+          ? Math.round(st.start + (st.end - st.start) * (stepUnits[wheelState.stationIdx] / totalExperienceUnits))
+          : -1;
+      const currentIdx =
+        expectedY >= 0 && Math.abs(sy - expectedY) <= 40
+          ? wheelState.stationIdx
+          : resolveStationFromScroll(st);
+
+      const dir = e.deltaY > 0 ? 1 : -1;
+      // Release to native scroll cleanly if at top scrolling up or at final CTA scrolling down
+      if (currentIdx === 0 && dir < 0 && sy <= st.start + 4) return;
+      if (currentIdx === stepUnits.length - 1 && dir > 0) return;
+
+      e.preventDefault();
+
+      if (wheelState.lastDir !== dir) {
+        wheelState.accDelta = 0;
+        wheelState.lastDir = dir;
+        if (now - wheelState.lastStepTime >= 240) {
+          wheelState.lockedUntil = 0;
+        }
+      } else if (now < wheelState.lockedUntil) {
+        // Shield continuous trackpad momentum & double-scroll bursts belonging to one gesture
+        if (dtSinceEvent < 190) {
+          wheelState.lockedUntil = Math.min(
+            wheelState.lastStepTime + 1150,
+            Math.max(wheelState.lockedUntil, now + 220)
+          );
+        }
+        return;
+      }
+
+      wheelState.accDelta += e.deltaY;
+      if (Math.abs(wheelState.accDelta) < 18) {
+        return;
+      }
+
+      wheelState.accDelta = 0;
+      wheelState.lastStepTime = now;
+      wheelState.lockedUntil = now + 780;
+
+      const nextIdx = Math.max(0, Math.min(stepUnits.length - 1, currentIdx + dir));
+      wheelState.stationIdx = nextIdx;
+      const targetU = stepUnits[nextIdx];
+      const targetProgress = targetU / totalExperienceUnits;
+      const targetY = Math.round(st.start + (st.end - st.start) * targetProgress);
+
+      window.scrollTo({ top: targetY, behavior: 'instant' });
+      syncFromProgress(targetProgress);
+      ScrollTrigger.update();
+    };
+
+    if (!isMobile && !reducedMotion) {
+      window.addEventListener('wheel', onWheel, { passive: false });
+    }
+
     return () => {
+      window.removeEventListener('scroll', onNativeScroll);
+      if (!isMobile && !reducedMotion) {
+        window.removeEventListener('wheel', onWheel);
+      }
       ctx.revert();
       gsap.ticker.lagSmoothing(500, 33);
     };
@@ -612,13 +557,6 @@ export function LivingRoomShowcase({
       scrollToUnits(getScrollUnitsForIndex(targetIdx, livingCount));
     },
     [scrollToUnits, livingCount]
-  );
-
-  const handleSelectCollection = useCallback(
-    (colIdx: number) => {
-      scrollToUnits(getScrollUnitsForGalleryCollection(colIdx, livingCount, galleryCount));
-    },
-    [scrollToUnits, livingCount, galleryCount]
   );
 
   return (
@@ -669,10 +607,10 @@ export function LivingRoomShowcase({
                   shadows={!lowPower}
                   dpr={lowPower ? [1, 1.15] : isMobile ? [1, 1.35] : [1, 1.75]}
                   camera={{
-                    position: [0.35, isMobile ? 1.46 : 1.48, isMobile ? 9.25 : 7.42],
+                    position: [0.35, isMobile ? 1.44 : 1.48, isMobile ? 9.85 : 7.42],
                     fov: isMobile ? 70 : 46,
                     near: 0.1,
-                    far: 70,
+                    far: 130,
                   }}
                   gl={{
                     antialias: !lowPower,
@@ -686,7 +624,7 @@ export function LivingRoomShowcase({
                   className="h-full w-full"
                 >
                   <color attach="background" args={['#EFE8DC']} />
-                  <fog attach="fog" args={['#EFE8DC', 34, 68]} />
+                  <fog attach="fog" args={['#EFE8DC', 62, 128]} />
 
                   <ambientLight intensity={0.62} color="#FFFBF4" />
                   <hemisphereLight args={['#FFFDF8', '#A9967D', 0.84]} />
@@ -725,21 +663,8 @@ export function LivingRoomShowcase({
           </LivingRoomErrorBoundary>
         )}
 
-        <ShowcaseProgressHud
-          items={showcaseItems}
-          activeIndex={safeLivingIdx}
-          visible={expState.sceneId === 'living-room'}
-          hasGallery={galleryCount > 0}
-          galleryCount={galleryCount}
-          onSelectSlot={handleSelectSlot}
-          onJumpToGallery={() => handleSelectCollection(0)}
-        />
-
         <GalleryOverlayHud
           sceneId={expState.sceneId}
-          collections={collections}
-          activeCollectionIndex={expState.activeCollectionIndex}
-          onSelectCollection={handleSelectCollection}
           onBackToLivingRoom={() => handleSelectSlot(0)}
         />
       </section>

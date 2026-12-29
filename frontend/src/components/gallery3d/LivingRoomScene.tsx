@@ -58,11 +58,11 @@ export function LivingRoomScene({
         />
         <Lightformer
           form="rect"
-          intensity={1.25}
-          color="#FFFBF4"
-          position={[-13.5, 5.8, -6]}
+          intensity={0.48}
+          color="#F5F3EE"
+          position={[-13.5, 5.8, -42]}
           rotation={[Math.PI / 2, 0, 0]}
-          scale={[14, 24, 1]}
+          scale={[10, 72, 1]}
         />
         <Lightformer
           form="rect"

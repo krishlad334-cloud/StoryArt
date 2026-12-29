@@ -770,3 +770,66 @@ export function getGallerySpotlightBeamTexture(): THREE.CanvasTexture {
   singleTextureCache.set('gallery-spotlight-beam', tex);
   return tex;
 }
+
+/** High-gloss polished architectural concrete / epoxy showroom floor texture set. */
+export function getPolishedConcreteTextures(repeatX = 4, repeatY = 22): ProceduralPbrSet {
+  const key = `polished-concrete-${repeatX}-${repeatY}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+
+  const size = 512;
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const ctx = colorCanvas.getContext('2d')!;
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bCtx = bumpCanvas.getContext('2d')!;
+
+  ctx.fillStyle = '#6A655F';
+  ctx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = 'rgb(128,128,128)';
+  bCtx.fillRect(0, 0, size, size);
+
+  const rand = mulberry32(8421);
+  for (let i = 0; i < 420; i += 1) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const r = 16 + rand() * 54;
+    const light = rand() > 0.5;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(
+      0,
+      light ? 'rgba(138, 132, 124, 0.14)' : 'rgba(68, 65, 62, 0.14)'
+    );
+    g.addColorStop(1, 'rgba(105, 100, 94, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    bCtx.fillStyle = light ? 'rgba(146,146,146,0.12)' : 'rgba(110,110,110,0.12)';
+    bCtx.beginPath();
+    bCtx.arc(x, y, r * 0.65, 0, Math.PI * 2);
+    bCtx.fill();
+  }
+
+  // Subtle architectural expansion joint lines
+  ctx.strokeStyle = 'rgba(48, 45, 42, 0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, size * 0.5);
+  ctx.lineTo(size, size * 0.5);
+  ctx.moveTo(size * 0.5, 0);
+  ctx.lineTo(size * 0.5, size);
+  ctx.stroke();
+
+  const result: ProceduralPbrSet = {
+    map: configureTexture(colorCanvas, repeatX, repeatY, true),
+    bumpMap: configureTexture(bumpCanvas, repeatX, repeatY, false),
+  };
+  textureCache.set(key, result);
+  return result;
+}
