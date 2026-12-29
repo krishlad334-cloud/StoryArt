@@ -29,9 +29,9 @@ export function GalleryOverlayHud({
     <section
       data-testid="final-gallery-section"
       aria-label="Final Gallery Collection Showcase"
-      className="pointer-events-none absolute inset-x-3 bottom-[152px] z-30 md:inset-x-auto md:bottom-[76px] md:right-[88px] lg:bottom-6 lg:right-24 xl:right-28"
+      className="pointer-events-none absolute inset-x-2.5 bottom-[150px] z-30 min-[480px]:inset-x-auto min-[480px]:right-4 min-[480px]:w-[336px] md:bottom-[76px] md:right-[88px] lg:bottom-6 lg:right-24 lg:w-[376px] xl:right-28"
     >
-      <div className="pointer-events-auto w-full rounded-[4px] border border-[#D8CEBC]/90 bg-[#FBF8F1]/95 p-4 text-left shadow-[0_24px_60px_-15px_rgba(16,44,37,0.24)] backdrop-blur-md md:w-[344px] md:p-5 lg:w-[376px]">
+      <div className="pointer-events-auto w-full rounded-[4px] border border-[#D8CEBC]/90 bg-[#FBF8F1]/95 p-3 text-left shadow-[0_24px_60px_-15px_rgba(16,44,37,0.24)] backdrop-blur-md min-[380px]:p-4 md:p-5">
         <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#28594B]">
           <Sparkles className="h-3 w-3 shrink-0" />
           <span>Story Art Studio Gallery</span>

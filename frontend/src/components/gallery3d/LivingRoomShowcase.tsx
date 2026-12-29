@@ -297,13 +297,25 @@ export function LivingRoomShowcase({
     setReducedMotion(prefersReduced);
     setRenderMode(checkWebGLAvailable() ? 'webgl' : 'fallback');
 
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
     const onResize = () => {
       const m = window.innerWidth < 768;
       setIsMobile(m);
       setLowPower(detectDevicePerformanceTier() === 'lite' || m);
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (typeof ScrollTrigger !== 'undefined' && ScrollTrigger.getById('living-room-showcase-scroll')) {
+          ScrollTrigger.refresh();
+        }
+      }, 220);
     };
     window.addEventListener('resize', onResize, { passive: true });
-    return () => window.removeEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize, { passive: true });
+    return () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
   }, []);
 
   // Preload adjacent Living Room or Showroom Gallery textures cleanly
@@ -478,7 +490,14 @@ export function LivingRoomShowcase({
     };
 
     const onWheel = (e: WheelEvent) => {
-      if (isMobile || reducedMotion || e.ctrlKey || stepUnits.length <= 1) return;
+      if (
+        window.innerWidth < 768 ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        e.ctrlKey ||
+        stepUnits.length <= 1
+      ) {
+        return;
+      }
       const st = ScrollTrigger.getById('living-room-showcase-scroll');
       if (!st) return;
 
@@ -544,19 +563,15 @@ export function LivingRoomShowcase({
       ScrollTrigger.update();
     };
 
-    if (!isMobile && !reducedMotion) {
-      window.addEventListener('wheel', onWheel, { passive: false });
-    }
+    window.addEventListener('wheel', onWheel, { passive: false });
 
     return () => {
       window.removeEventListener('scroll', onNativeScroll);
-      if (!isMobile && !reducedMotion) {
-        window.removeEventListener('wheel', onWheel);
-      }
+      window.removeEventListener('wheel', onWheel);
       ctx.revert();
       gsap.ticker.lagSmoothing(500, 33);
     };
-  }, [livingCount, galleryCount, totalExperienceUnits, isMobile, reducedMotion, renderMode]);
+  }, [livingCount, galleryCount, totalExperienceUnits, renderMode]);
 
   const scrollToUnits = useCallback(
     (targetUnits: number) => {
@@ -592,8 +607,13 @@ export function LivingRoomShowcase({
         data-total-artworks={livingCount}
         data-total-units={totalExperienceUnits}
         aria-label="Story Art Studio 3D Showroom and Gallery"
-        className="relative h-[100dvh] w-full overflow-hidden bg-[#EFE8DC]"
+        className="relative !h-[100dvh] !max-h-[100dvh] !w-full !max-w-full overflow-hidden bg-[#EFE8DC]"
       >
+        {expState.sceneId !== 'final-showcase' && (
+          <h1 className="sr-only">
+            Story Art Studio — Interactive 3D Living Room & Luxury Canvas Art Gallery
+          </h1>
+        )}
         {renderMode === 'fallback' ? (
           <LivingRoomFallbackContent
             product={activeProduct}

@@ -89,7 +89,7 @@ export function ProductInfoPanel({
   }, [resolvedProduct?.id, resolvedProduct?.imageUrl]);
 
   const panelPositionClass =
-    'pointer-events-none absolute inset-x-3 bottom-[152px] z-30 transition-all duration-300 ease-out md:inset-x-auto md:bottom-[76px] md:right-[88px] lg:bottom-6 lg:right-24 xl:right-28';
+    'pointer-events-none absolute inset-x-2.5 bottom-[150px] z-30 transition-opacity duration-200 ease-out min-[480px]:inset-x-auto min-[480px]:right-4 min-[480px]:w-[332px] md:bottom-[76px] md:right-[88px] md:w-[308px] lg:bottom-6 lg:right-24 lg:w-[336px] xl:right-28';
 
   if (!visible) {
     return null;
@@ -237,10 +237,10 @@ export function ProductInfoPanel({
       aria-label={`Featured canvas artwork: ${resolvedProduct.title}`}
       className={panelPositionClass}
     >
-      <div className="pointer-events-auto w-full rounded-[4px] border border-[#D8CEBC]/90 bg-[#FBF8F1]/95 p-3 shadow-[0_24px_60px_-15px_rgba(16,44,37,0.22)] backdrop-blur-md md:w-[300px] md:p-4 lg:w-[336px] lg:p-5">
+      <div className="pointer-events-auto w-full rounded-[4px] border border-[#D8CEBC]/90 bg-[#FBF8F1]/95 p-2.5 shadow-[0_24px_60px_-15px_rgba(16,44,37,0.22)] backdrop-blur-md min-[380px]:p-3.5 md:p-4 lg:p-5">
         {/* Top Row: Thumbnail Preview + Category + Availability */}
-        <div className="flex items-start gap-3">
-          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-[2px] bg-[#EFE8DC] ring-1 ring-inset ring-[#DFD6C5] sm:h-16 sm:w-16">
+        <div className="flex items-start gap-2.5 min-[380px]:gap-3">
+          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-[2px] bg-[#EFE8DC] ring-1 ring-inset ring-[#DFD6C5] min-[380px]:h-14 min-[380px]:w-14 sm:h-16 sm:w-16">
             {resolvedProduct.imageUrl && !thumbFailed ? (
               <SafeImage
                 src={resolvedProduct.imageUrl}
@@ -287,7 +287,7 @@ export function ProductInfoPanel({
               </span>
             </div>
 
-            <h2 className="mt-1 line-clamp-2 font-serif text-xl font-medium leading-[1.18] text-[#183D34] sm:text-[23px]">
+            <h2 className="mt-0.5 line-clamp-1 font-serif text-[17px] font-medium leading-[1.18] text-[#183D34] min-[380px]:mt-1 min-[380px]:line-clamp-2 min-[380px]:text-xl sm:text-[23px]">
               {resolvedProduct.title}
             </h2>
           </div>
@@ -295,7 +295,7 @@ export function ProductInfoPanel({
 
         {/* Dimensions (Rendered strictly when available in DB record) */}
         {(resolvedProduct.dimensionsLabel || resolvedProduct.materialLabel) && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#4D5A52]">
+          <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#4D5A52] min-[380px]:mt-3 min-[380px]:text-xs">
             {resolvedProduct.dimensionsLabel && (
               <span className="inline-flex items-center gap-1 font-medium text-[#183D34]">
                 <Maximize2 className="h-3 w-3 shrink-0 text-[#B89B66]" />
@@ -314,10 +314,10 @@ export function ProductInfoPanel({
         )}
 
         {/* Selling & Original Price in INR */}
-        <div className="mt-3 flex items-baseline gap-2.5 border-y border-[#E5DEC9] py-2.5">
+        <div className="mt-2 flex items-baseline gap-2.5 border-y border-[#E5DEC9] py-1.5 min-[380px]:mt-3 min-[380px]:py-2.5">
           {hasValidPrice && resolvedProduct.sellingPrice !== null ? (
             <>
-              <span className="font-serif text-2xl font-semibold tabular-nums text-[#183D34]">
+              <span className="font-serif text-xl font-semibold tabular-nums text-[#183D34] min-[380px]:text-2xl">
                 {formatINR(resolvedProduct.sellingPrice)}
               </span>
               {hasOriginalPrice && resolvedProduct.originalPrice && (
@@ -343,19 +343,19 @@ export function ProductInfoPanel({
         </div>
 
         {/* Actions: View Product & Add to Cart */}
-        <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+        <div className="mt-2.5 grid grid-cols-2 gap-1.5 min-[380px]:mt-3.5 min-[380px]:gap-2.5">
           <Link
             href={viewHref}
-            className="inline-flex h-10 items-center justify-center gap-1 whitespace-nowrap rounded-[3px] border border-[#183D34]/35 bg-white px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#183D34] transition-colors hover:border-[#183D34] hover:bg-[#F7F2E7]"
+            className="inline-flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-[3px] border border-[#183D34]/35 bg-white px-1.5 text-[10px] font-semibold uppercase tracking-[0.03em] text-[#183D34] transition-colors hover:border-[#183D34] hover:bg-[#F7F2E7] min-[380px]:h-10 min-[380px]:px-2.5 min-[380px]:text-[11px] min-[380px]:tracking-[0.07em]"
           >
-            <span>View Product</span>
+            <span className="truncate">View Product</span>
             <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
           </Link>
           <button
             type="button"
             onClick={() => void handleAddToCart()}
             disabled={!canAddToCart || adding}
-            className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] bg-[#183D34] px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#F7F2E7] transition-colors hover:bg-[#102C25] disabled:cursor-not-allowed disabled:opacity-55"
+            className="inline-flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-[3px] bg-[#183D34] px-1.5 text-[10px] font-semibold uppercase tracking-[0.03em] text-[#F7F2E7] transition-colors hover:bg-[#102C25] disabled:cursor-not-allowed disabled:opacity-55 min-[380px]:h-10 min-[380px]:gap-1.5 min-[380px]:px-2.5 min-[380px]:text-[11px] min-[380px]:tracking-[0.07em]"
           >
             {adding ? (
               <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />

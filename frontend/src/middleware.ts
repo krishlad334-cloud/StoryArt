@@ -7,7 +7,21 @@ const SESSION_ROLE_COOKIE = 'story_art_session_role';
 const PUBLIC_AUTH_ROUTES = ['/login', '/register', '/forgot-password', '/reset-password', '/admin/login'];
 const PUBLIC_LANDING_ROUTES = new Set(['/', '/landing']);
 const PUBLIC_ASSET_PREFIXES = ['/_next', '/api', '/images', '/uploads'];
-const PUBLIC_EXACT_PATHS = new Set(['/favicon.ico', '/icon.png', '/robots.txt', '/sitemap.xml']);
+const PUBLIC_EXACT_PATHS = new Set([
+  '/favicon.ico',
+  '/favicon-48.png',
+  '/favicon-96.png',
+  '/favicon-144.png',
+  '/favicon-192.png',
+  '/favicon-512.png',
+  '/apple-touch-icon.png',
+  '/icon.png',
+  '/apple-icon.png',
+  '/manifest.webmanifest',
+  '/site.webmanifest',
+  '/robots.txt',
+  '/sitemap.xml',
+]);
 
 function matchesPrefix(pathname: string, prefixes: string[]): boolean {
   return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -19,7 +33,7 @@ export function middleware(request: NextRequest) {
   if (
     PUBLIC_EXACT_PATHS.has(pathname) ||
     matchesPrefix(pathname, PUBLIC_ASSET_PREFIXES) ||
-    /\.[a-zA-Z0-9]{2,6}$/.test(pathname)
+    /\.[a-zA-Z0-9]{2,12}$/.test(pathname)
   ) {
     return NextResponse.next();
   }
@@ -93,5 +107,7 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.png).*)'],
+  matcher: [
+    '/((?!_next/static|_next/image|favicon\\.ico|favicon-.*\\.png|apple-touch-icon\\.png|icon\\.png|apple-icon\\.png|manifest\\.webmanifest).*)',
+  ],
 };
