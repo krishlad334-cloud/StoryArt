@@ -50,7 +50,7 @@ export default function AdminShippingPage() {
           awbNumber: awb,
           currentStatus: status,
           orderFulfillmentStatus: orderStatus,
-          location: 'Mumbai Hub',
+          location: 'Surat Hub',
           description: `Courier ${courier} · AWB ${awb} · ${status}`,
         }),
       });

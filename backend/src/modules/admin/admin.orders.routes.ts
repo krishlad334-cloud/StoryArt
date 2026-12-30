@@ -398,7 +398,7 @@ router.post(
       trackingHistory: [
         {
           status: 'manifested',
-          location: 'STORY ART Mumbai Atelier',
+          location: 'STORY ART Surat Studio',
           description: sr.configured
             ? 'Synced with Shiprocket courier dispatch'
             : sr.message || 'Manual courier shipment created',

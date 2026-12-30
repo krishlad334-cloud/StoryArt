@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { SafeImage } from '@/components/ui/SafeImage';
+import { BRAND_INFO } from '@/lib/siteConfig';
 
 export default function AboutPage() {
   return (
@@ -60,6 +61,10 @@ export default function AboutPage() {
                   Explore canvas collections
                 </Link>
               </div>
+              <p className="mt-6 text-xs leading-relaxed text-brown-muted">
+                <strong className="font-semibold text-brown">Studio Address:</strong>{' '}
+                {BRAND_INFO.fullAddress}
+              </p>
             </div>
           </div>
         </div>

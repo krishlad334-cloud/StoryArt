@@ -3,6 +3,7 @@
 import React from 'react';
 import { BarcodeSvg } from '@/components/orders/BarcodeSvg';
 import { formatOrderDateAndTime } from '@/lib/invoice';
+import { BRAND_INFO } from '@/lib/siteConfig';
 import { formatINR } from '@/lib/utils';
 import { OrderRecord } from '@/types';
 
@@ -85,7 +86,7 @@ export function OrderShippingLabel({ order }: Props) {
       {/* Return / Ship From Address */}
       <div className="pt-2.5 text-[9.5px] text-[#374151]">
         <p className="font-bold uppercase tracking-wider text-[#111827]">Return / Origin Studio</p>
-        <p>STORY ART Atelier · 18 Rope Walk Lane, Kala Ghoda, Fort, Mumbai - 400001 (MH)</p>
+        <p>{BRAND_INFO.studioName} · {BRAND_INFO.fullAddress}</p>
         <p className="mt-0.5 font-semibold">HANDLE WITH CARE · DO NOT FOLD CANVAS PARCEL</p>
       </div>
     </article>

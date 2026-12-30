@@ -454,7 +454,8 @@ router.get(
         brand: 'STORY ART Gallery & Framing Atelier',
         tagline: 'Every Frame Tells a Story',
         gstin: '27AABCS1429B1Z5',
-        address: 'Kala Ghoda Art Precinct, Mumbai, Maharashtra 400001, India',
+        address:
+          'Office no 11-14, 6th Floor, Aatman Madhuram Arcade-2, Dindoli, Surat, Gujarat 394210, India',
       },
       buyer: order.billingAddressSnapshot || order.shippingAddressSnapshot,
       orderNumber: order.orderNumber,

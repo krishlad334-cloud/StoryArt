@@ -31,5 +31,11 @@ describe('Story Art Studio SEO configuration', () => {
     expect(web.alternateName).toContain('Story Art');
     expect(faq.mainEntity.length).toBeGreaterThanOrEqual(4);
     expect(BRAND_INFO.keywords).toContain('Story Art Studio');
+    expect(BRAND_INFO.fullAddress).toBe(
+      'Office no 11-14, 6th Floor, Aatman Madhuram Arcade-2, Dindoli, Surat, Gujarat 394210'
+    );
+    expect(org.address.addressLocality).toBe('Surat');
+    expect(org.address.addressRegion).toBe('Gujarat');
+    expect(org.address.postalCode).toBe('394210');
   });
 });

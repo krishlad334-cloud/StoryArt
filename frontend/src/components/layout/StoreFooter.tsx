@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { ShieldCheck } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { apiFetch } from '@/lib/api';
+import { BRAND_INFO } from '@/lib/siteConfig';
 import { useStoryArtStore } from '@/store/useStore';
 
 export function StoreFooter() {
@@ -59,8 +60,8 @@ export function StoreFooter() {
               Story Art Studio curates unframed, gallery-wrapped canvas art and designer printed
               roller blinds made to bring colour, texture, and character to the spaces you call home.
             </p>
-            <p className="mt-4 text-xs text-brown-muted">
-              Story Art Studio · Kala Ghoda Art Precinct, Mumbai 400001
+            <p className="mt-4 text-xs leading-relaxed text-brown-muted">
+              {BRAND_INFO.studioName} · {BRAND_INFO.fullAddress}
             </p>
           </div>
 

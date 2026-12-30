@@ -18,7 +18,8 @@ export const BRAND_INFO = {
     'gallery wrapped canvas wall art',
     'printed roller blinds India',
     'designer window roller blinds',
-    'custom framing studio Mumbai',
+    'custom framing studio Surat',
+    'canvas wall art Surat',
     'live canvas art auction',
     'modern wall art India',
   ],
@@ -26,12 +27,14 @@ export const BRAND_INFO = {
   conciergeEmail: 'concierge@storyart.gallery',
   phone: '+91-99244-40196',
   address: {
-    streetAddress: '18 Rope Walk Lane, Kala Ghoda, Fort',
-    addressLocality: 'Mumbai',
-    addressRegion: 'Maharashtra',
-    postalCode: '400001',
+    streetAddress: 'Office no 11-14, 6th Floor, Aatman Madhuram Arcade-2, Dindoli',
+    addressLocality: 'Surat',
+    addressRegion: 'Gujarat',
+    postalCode: '394210',
     addressCountry: 'IN',
   },
+  fullAddress:
+    'Office no 11-14, 6th Floor, Aatman Madhuram Arcade-2, Dindoli, Surat, Gujarat 394210',
 } as const;
 
 export const STUDIO_FAQS = [
@@ -53,7 +56,7 @@ export const STUDIO_FAQS = [
   {
     question: 'Does Story Art Studio deliver across India?',
     answer:
-      'Yes. Every artwork and roller blind from Story Art Studio in Mumbai ships in protective corner-guarded packaging with insured Pan-India delivery and transparent order tracking.',
+      'Yes. Every artwork and roller blind from Story Art Studio in Surat, Gujarat ships in protective corner-guarded packaging with insured Pan-India delivery and transparent order tracking.',
   },
 ] as const;
 

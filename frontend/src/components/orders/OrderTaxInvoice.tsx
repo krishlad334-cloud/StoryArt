@@ -7,6 +7,7 @@ import {
   formatOrderDateAndTime,
   OrderPaymentDetailsInput,
 } from '@/lib/invoice';
+import { BRAND_INFO } from '@/lib/siteConfig';
 import {
   formatDate,
   formatINR,
@@ -67,8 +68,7 @@ export function OrderTaxInvoice({ order }: OrderTaxInvoiceProps) {
             </div>
           </div>
           <p className="mt-2 text-[10px] text-[#374151]">
-            STORY ART Atelier Studio · Kala Ghoda Art Precinct, Fort, Mumbai - 400001, Maharashtra,
-            India
+            {BRAND_INFO.studioName} · {BRAND_INFO.fullAddress}, India
           </p>
           <p className="text-[10px] text-[#4B5563]">
             Support: concierge@storyart.gallery · Website: https://www.storyart.studio
@@ -116,9 +116,12 @@ export function OrderTaxInvoice({ order }: OrderTaxInvoiceProps) {
             Sold By / Dispatch Studio
           </div>
           <div className="space-y-0.5 p-2.5 text-[10px] text-[#374151]">
-            <p className="font-bold text-[#111827]">STORY ART Atelier Studio</p>
-            <p>Plot 14, Kala Ghoda Heritage Precinct</p>
-            <p>Fort, Mumbai, Maharashtra 400001</p>
+            <p className="font-bold text-[#111827]">{BRAND_INFO.studioName}</p>
+            <p>{BRAND_INFO.address.streetAddress}</p>
+            <p>
+              {BRAND_INFO.address.addressLocality}, {BRAND_INFO.address.addressRegion}{' '}
+              {BRAND_INFO.address.postalCode}
+            </p>
             <p>India</p>
             <p className="pt-1 font-medium text-[#111827]">
               Dispatch Date: {formatDate(order.createdAt)}

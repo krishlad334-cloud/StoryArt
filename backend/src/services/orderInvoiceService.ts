@@ -279,7 +279,7 @@ export const generateOrderInvoicePdf = async (
     doc
       .fontSize(7.5)
       .text(
-        'Kala Ghoda Heritage Precinct, Fort, Mumbai 400001 · concierge@storyart.gallery',
+        'Office no 11-14, 6th Floor, Aatman Madhuram Arcade-2, Dindoli, Surat, Gujarat 394210 · concierge@storyart.gallery',
         pageLeft,
         y + 38
       );

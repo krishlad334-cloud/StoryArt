@@ -231,7 +231,7 @@ export function CustomFramePromoSection({ section }: { section: HomepageSection 
           <SafeImage
             src={resolveImageUrl(section.content?.image || '/images/custom-frame-studio.jpg', 'custom-frame')}
             fallbackSrc="/images/custom-frame-studio.jpg"
-            alt="Story Art Studio Custom Framing Atelier Bench in Kala Ghoda Mumbai"
+            alt="Story Art Studio Custom Framing Atelier Bench in Dindoli, Surat"
             width={1200}
             height={900}
             loading="lazy"
@@ -239,7 +239,7 @@ export function CustomFramePromoSection({ section }: { section: HomepageSection 
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
           />
           <div className="absolute bottom-4 left-4 bg-ivory/95 px-3.5 py-1.5 text-[11px] font-medium text-brown shadow-sm backdrop-blur-xs sm:bottom-6 sm:left-6">
-            Solid White Oak &amp; Walnut Moldings · Kala Ghoda Framing Atelier
+            Solid White Oak &amp; Walnut Moldings · Dindoli, Surat Framing Atelier
           </div>
         </div>
 

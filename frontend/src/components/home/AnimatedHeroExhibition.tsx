@@ -19,7 +19,7 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
   {
     src: '/images/hero-gallery.jpg',
     title: 'Story Art Studio — Unframed Canvas Wall Art Collection',
-    credit: 'Story Art Studio · Mumbai Atelier',
+    credit: 'Story Art Studio · Surat Atelier',
   },
   {
     src: '/images/canvas-art/wall-art-living-room.jpg',

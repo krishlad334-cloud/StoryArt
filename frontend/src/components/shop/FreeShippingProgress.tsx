@@ -30,7 +30,10 @@ export function FreeShippingProgress({
   const pct = unlocked ? 100 : Math.min(98, Math.max(6, Math.round((netSubtotal / freeShippingThreshold) * 100)));
 
   return (
-    <div className="mb-4 rounded-[3px] border border-border/80 bg-ivory/80 px-3.5 py-2.5 text-xs">
+    <div
+      data-testid="free-shipping-progress"
+      className="mb-4 rounded-[3px] border border-border/80 bg-ivory/80 px-3.5 py-2.5 text-xs"
+    >
       <div className="flex items-center gap-2 text-brown">
         <Truck className="h-3.5 w-3.5 shrink-0 text-terracotta" />
         {unlocked ? (

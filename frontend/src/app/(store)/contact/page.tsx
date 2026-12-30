@@ -77,10 +77,8 @@ export default function ContactPage() {
             <div className="flex items-start gap-3">
               <MapPin className="mt-0.5 h-5 w-5 text-terracotta" />
               <div>
-                <div className="font-semibold">STORY ART Flagship Atelier</div>
-                <div className="text-brown-muted">
-                  18 Rope Walk Lane, Kala Ghoda, Fort, Mumbai 400001
-                </div>
+                <div className="font-semibold">{BRAND_INFO.studioName}</div>
+                <div className="text-brown-muted">{BRAND_INFO.fullAddress}</div>
               </div>
             </div>
             <div className="flex items-start gap-3">
