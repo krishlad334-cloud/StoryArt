@@ -15,6 +15,7 @@ export default function AccountDownloadsPage() {
   useEffect(() => {
     apiFetch<DownloadGrantRecord[]>('/downloads')
       .then((res) => setGrants(res.data))
+      .catch(() => setGrants([]))
       .finally(() => setLoading(false));
   }, []);
 

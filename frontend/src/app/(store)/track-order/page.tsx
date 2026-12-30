@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { PackageSearch, CheckCircle2, Truck } from 'lucide-react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatDate, formatINR, formatStatusLabel } from '@/lib/utils';
+import { useStoryArtStore } from '@/store/useStore';
 
 interface LookupResponse {
   _id: string;
@@ -37,6 +39,10 @@ const TRACK_STAGES = [
 ];
 
 export default function TrackOrderLookupPage() {
+  const router = useRouter();
+  const user = useStoryArtStore((s) => s.user);
+  const pushToast = useStoryArtStore((s) => s.pushToast);
+
   const [orderNumber, setOrderNumber] = useState('');
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
@@ -45,6 +51,15 @@ export default function TrackOrderLookupPage() {
 
   const handleLookup = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      pushToast({
+        title: 'Sign in required',
+        description: 'Sign in with your collector account to verify and track your order.',
+        variant: 'default',
+      });
+      router.push('/login?redirect=%2Ftrack-order');
+      return;
+    }
     setLoading(true);
     setError('');
     try {

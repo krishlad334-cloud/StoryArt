@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Frame, ImagePlus, Layers, Check, ShoppingBag, Sparkles } from 'lucide-react';
 import { SafeImage } from '@/components/ui/SafeImage';
+import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Badge, Button } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatINR, resolveImageUrl } from '@/lib/utils';
@@ -51,7 +53,11 @@ const SAMPLE_ARTWORKS = [
   { label: 'Alpine Meadow', url: '/images/nature-misty-meadow.jpg' },
 ];
 
-export default function CustomFrameBuilderPage() {
+function CustomFrameBuilderContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const productSlugParam = searchParams.get('product') || '';
+
   const [customProduct, setCustomProduct] = useState<Product | null>(null);
   const [frameDesign, setFrameDesign] = useState(FRAME_DESIGNS[0].name);
   const [size, setSize] = useState(FRAME_SIZES[1].name);
@@ -67,16 +73,43 @@ export default function CustomFrameBuilderPage() {
   const [pricing, setPricing] = useState({ basePrice: 2490, customizationExtra: 1200, totalUnitPrice: 3690 });
   const [adding, setAdding] = useState(false);
 
+  const user = useStoryArtStore((s) => s.user);
   const addToCart = useStoryArtStore((s) => s.addToCart);
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
-    apiFetch<Product[]>('/products?productType=customizable&limit=1')
-      .then((res) => {
-        if (res.data[0]) setCustomProduct(res.data[0]);
-      })
-      .catch(() => undefined);
-  }, []);
+    let active = true;
+    const loadProduct = async () => {
+      if (productSlugParam) {
+        try {
+          const slugRes = await apiFetch<{ product: Product }>(`/products/${productSlugParam}`);
+          if (active && slugRes.data?.product) {
+            setCustomProduct(slugRes.data.product);
+            return;
+          }
+        } catch {
+          // Fall through to customizable/default product lookup
+        }
+      }
+      try {
+        const res = await apiFetch<Product[]>('/products?productType=customizable&limit=1');
+        if (active && res.data[0]) {
+          setCustomProduct(res.data[0]);
+          return;
+        }
+        const fallbackRes = await apiFetch<Product[]>('/products?limit=1');
+        if (active && fallbackRes.data[0]) {
+          setCustomProduct(fallbackRes.data[0]);
+        }
+      } catch {
+        // Ignore catalog lookup error cleanly
+      }
+    };
+    void loadProduct();
+    return () => {
+      active = false;
+    };
+  }, [productSlugParam]);
 
   useEffect(() => {
     apiFetch<{ basePrice: number; customizationExtra: number; totalUnitPrice: number }>(
@@ -115,6 +148,16 @@ export default function CustomFrameBuilderPage() {
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (!user) {
+      pushToast({
+        title: 'Sign in required',
+        description: 'Sign in to upload personal photographs for custom framing.',
+        variant: 'default',
+      });
+      router.push(`/login?redirect=${encodeURIComponent('/customize')}`);
+      return;
+    }
 
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
       pushToast({
@@ -157,6 +200,15 @@ export default function CustomFrameBuilderPage() {
   };
 
   const handleAddCustomFrame = async () => {
+    if (!user) {
+      pushToast({
+        title: 'Sign in required',
+        description: 'Sign in to add your bespoke framed artwork to your bag.',
+        variant: 'default',
+      });
+      router.push(`/login?redirect=${encodeURIComponent('/customize')}`);
+      return;
+    }
     if (!customProduct) {
       pushToast({ title: 'Custom frame product unavailable', variant: 'error' });
       return;
@@ -497,5 +549,13 @@ export default function CustomFrameBuilderPage() {
         </Button>
       </div>
     </div>
+  );
+}
+
+export default function CustomFrameBuilderPage() {
+  return (
+    <Suspense fallback={<StoryArtLoader fullScreen />}>
+      <CustomFrameBuilderContent />
+    </Suspense>
   );
 }

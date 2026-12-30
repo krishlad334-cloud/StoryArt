@@ -24,6 +24,7 @@ export default function OrderDetailPage() {
     if (!id) return;
     apiFetch<OrderRecord>(`/orders/${id}`)
       .then((res) => setOrder(res.data))
+      .catch(() => setOrder(null))
       .finally(() => setLoading(false));
   }, [id]);
 

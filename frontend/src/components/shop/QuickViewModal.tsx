@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Check, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button } from '@/components/ui/primitives';
 import {
@@ -145,17 +145,9 @@ export function QuickViewModal() {
             )}
 
             <div className="mt-auto space-y-3 pt-6">
-              {product.productType === 'customizable' ? (
-                <Link href="/customize" onClick={() => setProduct(null)} className="block">
-                  <Button className="w-full">
-                    Open Frame Customizer <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-              ) : (
-                <Button onClick={handleAdd} disabled={adding} className="w-full">
-                  {adding ? 'Adding to Bag...' : 'Add to Bag'}
-                </Button>
-              )}
+              <Button onClick={handleAdd} disabled={adding} className="w-full">
+                {adding ? 'Adding to Bag...' : 'Add to Bag'}
+              </Button>
 
               <Link
                 href={`/product/${product.slug}`}

@@ -15,6 +15,7 @@ export default function AccountOrdersPage() {
   useEffect(() => {
     apiFetch<OrderRecord[]>('/orders?limit=25')
       .then((res) => setOrders(res.data))
+      .catch(() => setOrders([]))
       .finally(() => setLoading(false));
   }, []);
 

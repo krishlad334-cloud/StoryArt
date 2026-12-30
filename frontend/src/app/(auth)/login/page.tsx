@@ -14,7 +14,8 @@ import { User } from '@/types';
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirect = searchParams.get('redirect') || '';
+  const rawRedirect = searchParams.get('redirect') || '';
+  const redirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '';
   const verifyToken = searchParams.get('verify') || '';
   const resetSuccess = searchParams.get('reset') === '1';
   const isAdminIntent = redirect.startsWith('/admin');

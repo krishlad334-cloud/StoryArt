@@ -19,6 +19,7 @@ export default function AccountWishlistPage() {
   useEffect(() => {
     apiFetch<typeof items>('/wishlist')
       .then((res) => setItems(res.data))
+      .catch(() => setItems([]))
       .finally(() => setLoading(false));
   }, []);
 

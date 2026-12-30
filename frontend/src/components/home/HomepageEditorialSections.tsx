@@ -273,7 +273,7 @@ export function CustomFramePromoSection({ section }: { section: HomepageSection 
 
             <div className="mt-8 flex flex-wrap items-center gap-5">
               <Link
-                href={section.content?.ctaLink || '/customize'}
+                href={section.content?.ctaLink === '/customize' || !section.content?.ctaLink ? '/shop' : section.content.ctaLink}
                 className="inline-flex items-center gap-2.5 rounded-[2px] border border-brown/45 bg-transparent px-5 py-3 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/50"
               >
                 <Sparkles className="h-3.5 w-3.5" />

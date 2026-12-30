@@ -5,28 +5,38 @@ import { usePathname, useRouter } from 'next/navigation';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { useStoryArtStore } from '@/store/useStore';
 
+const PUBLIC_STORE_EXACT = new Set(['/', '/landing', '/about', '/faq']);
+const PUBLIC_STORE_PREFIXES = ['/policies'];
+
+function isPublicStorefrontPath(pathname: string): boolean {
+  if (PUBLIC_STORE_EXACT.has(pathname)) return true;
+  return PUBLIC_STORE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
 export function StoreAuthGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '/';
   const router = useRouter();
   const user = useStoryArtStore((s) => s.user);
   const authLoaded = useStoryArtStore((s) => s.authLoaded);
 
-  const isPublicLanding = pathname === '/' || pathname === '/landing';
+  const isPublicStorefront = isPublicStorefrontPath(pathname);
 
   useEffect(() => {
-    if (!isPublicLanding) {
+    if (!isPublicStorefront) {
       router.prefetch('/login');
     }
-  }, [isPublicLanding, router]);
+  }, [isPublicStorefront, router]);
 
   useEffect(() => {
-    if (isPublicLanding || !authLoaded || user) return;
+    if (isPublicStorefront || !authLoaded || user) return;
     const search = typeof window !== 'undefined' ? window.location.search || '' : '';
     const target = `${pathname}${search}`;
     router.replace(`/login?redirect=${encodeURIComponent(target)}`);
-  }, [isPublicLanding, authLoaded, user, pathname, router]);
+  }, [isPublicStorefront, authLoaded, user, pathname, router]);
 
-  if (!isPublicLanding && (!authLoaded || !user)) {
+  if (!isPublicStorefront && (!authLoaded || !user)) {
     return <StoryArtLoader fullScreen />;
   }
 

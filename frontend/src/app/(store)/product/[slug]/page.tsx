@@ -12,7 +12,6 @@ import {
   Plus,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Star,
   Truck,
   X,
@@ -212,6 +211,15 @@ export default function ProductDetailPage() {
 
   const handleAdd = async (buyNow = false) => {
     if (availableStock <= 0) return;
+    if (!user) {
+      pushToast({
+        title: 'Sign in required',
+        description: `Please sign in to purchase "${product.title}".`,
+        variant: 'default',
+      });
+      router.push(`/login?redirect=${encodeURIComponent(`/product/${product.slug}`)}`);
+      return;
+    }
     setAdding(true);
     const ok = await addToCart({
       productId: product._id,
@@ -549,15 +557,7 @@ export default function ProductDetailPage() {
 
             {/* Quantity & CTA Buttons */}
             <div className="mt-6 space-y-3 border-t border-border pt-6">
-              {product.productType === 'customizable' ? (
-                <Link href={`/customize?product=${product.slug}`} className="block">
-                  <Button variant="terracotta" size="lg" className="w-full">
-                    <Sparkles className="h-4 w-4" />
-                    Customize Photo, Mat &amp; Frame
-                  </Button>
-                </Link>
-              ) : (
-                <>
+              <>
                   <div className="flex items-center gap-3">
                     {product.productType !== 'digital' && (
                       <div className="inline-flex h-12 items-center rounded-[3px] border border-border bg-white">
@@ -599,7 +599,14 @@ export default function ProductDetailPage() {
 
                     <button
                       type="button"
-                      onClick={() => void toggleWishlist(product._id)}
+                      onClick={() => {
+                        if (!user) {
+                          void toggleWishlist(product._id);
+                          router.push(`/login?redirect=${encodeURIComponent(`/product/${product.slug}`)}`);
+                          return;
+                        }
+                        void toggleWishlist(product._id);
+                      }}
                       aria-label="Save to wishlist"
                       className="flex h-12 w-12 items-center justify-center rounded-[3px] border border-border bg-white text-brown hover:border-brown"
                     >
@@ -621,7 +628,6 @@ export default function ProductDetailPage() {
                     Buy Now
                   </Button>
                 </>
-              )}
               <div className="pt-2">
                 <ShareArtworkActions
                   title={product.title}

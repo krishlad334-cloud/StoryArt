@@ -358,7 +358,8 @@ function RegisterFlow() {
         description: 'You can now sign in with your email address or mobile number.',
         variant: 'success',
       });
-      const target = redirect.startsWith('/') ? redirect : '/account/profile';
+      const target =
+        redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/account/profile';
       router.replace(target);
       window.setTimeout(() => {
         if (window.location.pathname === '/register') {

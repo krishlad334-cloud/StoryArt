@@ -31,6 +31,7 @@ export default function AccountMyAuctionsPage() {
         setBids(b.data);
         setWon(w.data);
       })
+      .catch(() => undefined)
       .finally(() => setLoading(false));
   }, []);
 
