@@ -55,6 +55,13 @@ export default function AdminSettingsPage() {
   const [assetTitle, setAssetTitle] = useState('');
   const [assetFile, setAssetFile] = useState<File | null>(null);
 
+  const canReadSettings =
+    user?.role === 'super_admin' || Boolean(user?.permissions?.includes('settings:read'));
+  const canReadDigitalAssets =
+    user?.role === 'super_admin' || Boolean(user?.permissions?.includes('digital_assets:read'));
+  const canWriteDigitalAssets =
+    user?.role === 'super_admin' || Boolean(user?.permissions?.includes('digital_assets:write'));
+
   const loadAll = useCallback(() => {
     if (user?.role === 'super_admin') {
       apiFetch<typeof staff>('/admin/roles')
@@ -64,32 +71,36 @@ export default function AdminSettingsPage() {
         .then((res) => setAuditLogs(res.data))
         .catch(() => undefined);
     }
-    apiFetch<{
-      settings: Array<{ key: string; value: unknown }>;
-    }>('/admin/settings')
-      .then((res) => {
-        const list = res.data.settings || [];
-        if (list.length === 0) return;
-        const map = new Map(list.map((item) => [item.key, String(item.value ?? '')]));
-        setPlatformSettings((prev) => ({
-          brand_name: map.get('brand_name') ?? prev.brand_name,
-          brand_tagline: map.get('brand_tagline') ?? prev.brand_tagline,
-          tax_rate_percent: map.get('tax_rate_percent') ?? prev.tax_rate_percent,
-          free_shipping_threshold:
-            map.get('free_shipping_threshold') ?? prev.free_shipping_threshold,
-          default_shipping_fee: map.get('default_shipping_fee') ?? prev.default_shipping_fee,
-          auction_payment_deadline_hours:
-            map.get('auction_payment_deadline_hours') ?? prev.auction_payment_deadline_hours,
-        }));
-      })
-      .catch(() => undefined);
-    apiFetch<{ assets: typeof assets; grants: typeof grants }>('/admin/digital-assets')
-      .then((res) => {
-        setAssets(res.data.assets);
-        setGrants(res.data.grants);
-      })
-      .catch(() => undefined);
-  }, [user?.role]);
+    if (canReadSettings) {
+      apiFetch<{
+        settings: Array<{ key: string; value: unknown }>;
+      }>('/admin/settings')
+        .then((res) => {
+          const list = res.data.settings || [];
+          if (list.length === 0) return;
+          const map = new Map(list.map((item) => [item.key, String(item.value ?? '')]));
+          setPlatformSettings((prev) => ({
+            brand_name: map.get('brand_name') ?? prev.brand_name,
+            brand_tagline: map.get('brand_tagline') ?? prev.brand_tagline,
+            tax_rate_percent: map.get('tax_rate_percent') ?? prev.tax_rate_percent,
+            free_shipping_threshold:
+              map.get('free_shipping_threshold') ?? prev.free_shipping_threshold,
+            default_shipping_fee: map.get('default_shipping_fee') ?? prev.default_shipping_fee,
+            auction_payment_deadline_hours:
+              map.get('auction_payment_deadline_hours') ?? prev.auction_payment_deadline_hours,
+          }));
+        })
+        .catch(() => undefined);
+    }
+    if (canReadDigitalAssets) {
+      apiFetch<{ assets: typeof assets; grants: typeof grants }>('/admin/digital-assets')
+        .then((res) => {
+          setAssets(res.data.assets);
+          setGrants(res.data.grants);
+        })
+        .catch(() => undefined);
+    }
+  }, [user?.role, canReadSettings, canReadDigitalAssets]);
 
   useEffect(() => {
     if (user) {
@@ -352,6 +363,7 @@ export default function AdminSettingsPage() {
       </div>
 
       {/* Storefront Tax, Shipping & Auction Policy Settings */}
+      {canReadSettings && (
       <div className="space-y-5 rounded-[4px] border border-border bg-white p-5 shadow-card sm:p-6">
         <div className="border-b border-border/70 pb-3">
           <h2 className="flex items-center gap-2 font-serif text-xl font-medium text-brown sm:text-2xl">
@@ -448,13 +460,16 @@ export default function AdminSettingsPage() {
           </div>
         </form>
       </div>
+      )}
 
       {/* Digital Asset Vault Management */}
+      {canReadDigitalAssets && (
       <div className="rounded-[4px] border border-border bg-white p-6 shadow-card space-y-5">
         <h2 className="flex items-center gap-2 font-serif text-2xl font-medium text-brown">
           <FileLock2 className="h-5 w-5 text-terracotta" /> Digital Asset Vault &amp; Access Grants
         </h2>
 
+        {canWriteDigitalAssets && (
         <form onSubmit={handleUploadAsset} className="flex flex-wrap items-center gap-3 text-xs">
           <Input
             placeholder="Asset Title"
@@ -471,6 +486,7 @@ export default function AdminSettingsPage() {
             <Upload className="h-3.5 w-3.5" /> Upload Private Master
           </Button>
         </form>
+        )}
 
         <div className="grid gap-6 md:grid-cols-2 text-xs">
           <div>
@@ -512,6 +528,7 @@ export default function AdminSettingsPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Super Admin Roles & Audit Logs */}
       {user?.role === 'super_admin' && (
