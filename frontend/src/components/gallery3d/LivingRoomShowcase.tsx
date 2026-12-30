@@ -359,7 +359,7 @@ export function LivingRoomShowcase({
     galleryCount,
   ]);
 
-  // Hide top navbar cleanly while exploring inside the Gallery; restore it in the Living Room Hall & finale
+  // Hide top navbar cleanly while exploring inside the Gallery; coordinate mobile bottom dock clearance for WhatsApp
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
     const insideGalleryOnly =
@@ -369,10 +369,20 @@ export function LivingRoomShowcase({
     } else {
       delete document.documentElement.dataset.galleryImmersive;
     }
+
+    if (expState.sceneId === 'final-showcase') {
+      document.documentElement.dataset.mobileShowroomDock = 'finale';
+    } else if (expState.showProductPanel && renderMode !== 'pending') {
+      document.documentElement.dataset.mobileShowroomDock = 'product';
+    } else {
+      delete document.documentElement.dataset.mobileShowroomDock;
+    }
+
     return () => {
       delete document.documentElement.dataset.galleryImmersive;
+      delete document.documentElement.dataset.mobileShowroomDock;
     };
-  }, [expState.sceneId]);
+  }, [expState.sceneId, expState.showProductPanel, renderMode]);
 
   // Synchronize ScrollTrigger across Living Room -> Portal -> Gallery -> Final Hall
   useEffect(() => {

@@ -179,6 +179,20 @@ html[data-storyart-loading='true'] .whatsapp-contact-button {
     inset 0 2px 3px rgba(255, 255, 255, 0.3);
 }
 
+@media (max-width: 767px) {
+  html[data-mobile-showroom-dock] .whatsapp-contact-button {
+    bottom: calc(12.5rem + env(safe-area-inset-bottom));
+    right: 0.75rem;
+    width: 2.85rem;
+    height: 2.85rem;
+    border-width: 2px;
+  }
+
+  html[data-mobile-showroom-dock='finale'] .whatsapp-contact-button {
+    bottom: calc(15.35rem + env(safe-area-inset-bottom));
+  }
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

@@ -89,7 +89,7 @@ export function ProductInfoPanel({
   }, [resolvedProduct?.id, resolvedProduct?.imageUrl]);
 
   const panelPositionClass =
-    'pointer-events-none absolute inset-x-2.5 bottom-[150px] z-30 transition-opacity duration-200 ease-out min-[480px]:inset-x-auto min-[480px]:right-4 min-[480px]:w-[332px] md:bottom-[76px] md:right-[88px] md:w-[308px] lg:bottom-6 lg:right-24 lg:w-[336px] xl:right-28';
+    'pointer-events-none absolute inset-x-2.5 bottom-[76px] z-30 transition-opacity duration-200 ease-out min-[480px]:inset-x-auto min-[480px]:left-1/2 min-[480px]:w-[420px] min-[480px]:-translate-x-1/2 md:left-auto md:translate-x-0 md:bottom-[76px] md:right-[88px] md:w-[308px] lg:bottom-6 lg:right-24 lg:w-[336px] xl:right-28';
 
   if (!visible) {
     return null;
@@ -237,132 +237,147 @@ export function ProductInfoPanel({
       aria-label={`Featured canvas artwork: ${resolvedProduct.title}`}
       className={panelPositionClass}
     >
-      <div className="pointer-events-auto w-full rounded-[4px] border border-[#D8CEBC]/90 bg-[#FBF8F1]/95 p-2.5 shadow-[0_24px_60px_-15px_rgba(16,44,37,0.22)] backdrop-blur-md min-[380px]:p-3.5 md:p-4 lg:p-5">
-        {/* Top Row: Thumbnail Preview + Category + Availability */}
-        <div className="flex items-start gap-2.5 min-[380px]:gap-3">
-          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-[2px] bg-[#EFE8DC] ring-1 ring-inset ring-[#DFD6C5] min-[380px]:h-14 min-[380px]:w-14 sm:h-16 sm:w-16">
-            {resolvedProduct.imageUrl && !thumbFailed ? (
-              <SafeImage
-                src={resolvedProduct.imageUrl}
-                fallbackSrc={resolvedProduct.fallbackImageUrl}
-                alt={`${resolvedProduct.title} preview`}
-                width={128}
-                height={128}
-                onError={() => setThumbFailed(true)}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-[#748078]">
-                <ImageOff className="h-4 w-4" aria-label="Image unavailable" />
-              </div>
-            )}
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2">
-              {resolvedProduct.categoryLabel ? (
-                <span className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-[#28594B]">
-                  {resolvedProduct.categoryLabel}
-                  {totalCount > 1
-                    ? ` · ${String(activeIndex + 1).padStart(2, '0')}/${String(totalCount).padStart(2, '0')}`
-                    : ''}
-                </span>
+      <div className="pointer-events-auto w-full rounded-[6px] border border-[#D8CEBC]/95 bg-[#FBF8F1]/95 px-2.5 py-2 shadow-[0_14px_38px_-10px_rgba(16,44,37,0.22)] backdrop-blur-md min-[380px]:px-3 min-[380px]:py-2.5 md:rounded-[4px] md:p-4 md:shadow-[0_24px_60px_-15px_rgba(16,44,37,0.22)] lg:p-5">
+        <div className="flex items-center justify-between gap-2.5 md:flex-col md:items-stretch md:gap-0">
+          {/* Top Row: Thumbnail Preview + Category + Availability + Title (plus concise mobile dimension) */}
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 md:order-1 md:flex-none md:items-start md:gap-3">
+            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[3px] bg-[#EFE8DC] ring-1 ring-inset ring-[#DFD6C5] min-[380px]:h-12 min-[380px]:w-12 md:h-16 md:w-16 md:rounded-[2px]">
+              {resolvedProduct.imageUrl && !thumbFailed ? (
+                <SafeImage
+                  src={resolvedProduct.imageUrl}
+                  fallbackSrc={resolvedProduct.fallbackImageUrl}
+                  alt={`${resolvedProduct.title} preview`}
+                  width={128}
+                  height={128}
+                  onError={() => setThumbFailed(true)}
+                  className="h-full w-full object-cover"
+                />
               ) : (
-                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#28594B]">
-                  Featured Canvas
-                  {totalCount > 1
-                    ? ` · ${String(activeIndex + 1).padStart(2, '0')}/${String(totalCount).padStart(2, '0')}`
-                    : ''}
-                </span>
+                <div className="flex h-full w-full items-center justify-center text-[#748078]">
+                  <ImageOff className="h-4 w-4" aria-label="Image unavailable" />
+                </div>
               )}
-
-              <span
-                className={`shrink-0 rounded-[2px] px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider ${
-                  resolvedProduct.inStock
-                    ? 'bg-[#E8F1EC] text-[#28594B]'
-                    : 'bg-[#F8E4E4] text-[#8E3535]'
-                }`}
-              >
-                {resolvedProduct.inStock ? 'In Stock' : 'Out of Stock'}
-              </span>
             </div>
 
-            <h2 className="mt-0.5 line-clamp-1 font-serif text-[17px] font-medium leading-[1.18] text-[#183D34] min-[380px]:mt-1 min-[380px]:line-clamp-2 min-[380px]:text-xl sm:text-[23px]">
-              {resolvedProduct.title}
-            </h2>
-          </div>
-        </div>
-
-        {/* Dimensions (Rendered strictly when available in DB record) */}
-        {(resolvedProduct.dimensionsLabel || resolvedProduct.materialLabel) && (
-          <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#4D5A52] min-[380px]:mt-3 min-[380px]:text-xs">
-            {resolvedProduct.dimensionsLabel && (
-              <span className="inline-flex items-center gap-1 font-medium text-[#183D34]">
-                <Maximize2 className="h-3 w-3 shrink-0 text-[#B89B66]" />
-                <span>{resolvedProduct.dimensionsLabel}</span>
-              </span>
-            )}
-            {resolvedProduct.dimensionsLabel && resolvedProduct.materialLabel && (
-              <span className="text-[#C7BCA8]" aria-hidden="true">
-                ·
-              </span>
-            )}
-            {resolvedProduct.materialLabel && (
-              <span className="truncate">{resolvedProduct.materialLabel}</span>
-            )}
-          </div>
-        )}
-
-        {/* Selling & Original Price in INR */}
-        <div className="mt-2 flex items-baseline gap-2.5 border-y border-[#E5DEC9] py-1.5 min-[380px]:mt-3 min-[380px]:py-2.5">
-          {hasValidPrice && resolvedProduct.sellingPrice !== null ? (
-            <>
-              <span className="font-serif text-xl font-semibold tabular-nums text-[#183D34] min-[380px]:text-2xl">
-                {formatINR(resolvedProduct.sellingPrice)}
-              </span>
-              {hasOriginalPrice && resolvedProduct.originalPrice && (
-                <>
-                  <span className="text-sm text-[#748078] line-through tabular-nums">
-                    {formatINR(resolvedProduct.originalPrice)}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 md:justify-between md:gap-2">
+                {resolvedProduct.categoryLabel ? (
+                  <span className="truncate text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#28594B] md:text-[10px] md:tracking-[0.16em]">
+                    {resolvedProduct.categoryLabel}
+                    {totalCount > 1
+                      ? ` · ${String(activeIndex + 1).padStart(2, '0')}/${String(totalCount).padStart(2, '0')}`
+                      : ''}
                   </span>
-                  <span className="ml-auto rounded-[2px] bg-[#E8F1EC] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#28594B]">
-                    Save{' '}
-                    {Math.round(
-                      ((resolvedProduct.originalPrice - resolvedProduct.sellingPrice) /
-                        resolvedProduct.originalPrice) *
-                        100
-                    )}
-                    %
+                ) : (
+                  <span className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#28594B] md:text-[10px] md:tracking-[0.16em]">
+                    Featured Canvas
+                    {totalCount > 1
+                      ? ` · ${String(activeIndex + 1).padStart(2, '0')}/${String(totalCount).padStart(2, '0')}`
+                      : ''}
                   </span>
-                </>
+                )}
+
+                <span
+                  className={`shrink-0 rounded-[2px] px-1.5 py-[1px] text-[8.5px] font-semibold uppercase tracking-wider md:py-0.5 md:text-[9.5px] ${
+                    resolvedProduct.inStock
+                      ? 'bg-[#E8F1EC] text-[#28594B]'
+                      : 'bg-[#F8E4E4] text-[#8E3535]'
+                  }`}
+                >
+                  {resolvedProduct.inStock ? 'In Stock' : 'Out of Stock'}
+                </span>
+              </div>
+
+              <h2 className="mt-0.5 line-clamp-1 font-serif text-[15px] font-medium leading-[1.16] text-[#183D34] min-[380px]:text-[16px] md:mt-1 md:line-clamp-2 md:text-[23px] md:leading-[1.18]">
+                {resolvedProduct.title}
+              </h2>
+
+              {(resolvedProduct.dimensionsLabel || resolvedProduct.materialLabel) && (
+                <p className="mt-0.5 flex items-center gap-1 truncate text-[10.5px] text-[#4D5A52] md:hidden">
+                  {resolvedProduct.dimensionsLabel && (
+                    <Maximize2 className="h-2.5 w-2.5 shrink-0 text-[#B89B66]" />
+                  )}
+                  <span className="truncate font-medium text-[#183D34]">
+                    {resolvedProduct.dimensionsLabel || resolvedProduct.materialLabel}
+                  </span>
+                </p>
               )}
-            </>
-          ) : (
-            <span className="text-sm font-medium text-[#748078]">Price unavailable</span>
+            </div>
+          </div>
+
+          {/* Desktop Dimensions & Material Strip */}
+          {(resolvedProduct.dimensionsLabel || resolvedProduct.materialLabel) && (
+            <div className="hidden md:order-2 md:mt-3 md:flex md:flex-wrap md:items-center md:gap-x-2.5 md:gap-y-0.5 md:text-xs md:text-[#4D5A52]">
+              {resolvedProduct.dimensionsLabel && (
+                <span className="inline-flex items-center gap-1 font-medium text-[#183D34]">
+                  <Maximize2 className="h-3 w-3 shrink-0 text-[#B89B66]" />
+                  <span>{resolvedProduct.dimensionsLabel}</span>
+                </span>
+              )}
+              {resolvedProduct.dimensionsLabel && resolvedProduct.materialLabel && (
+                <span className="text-[#C7BCA8]" aria-hidden="true">
+                  ·
+                </span>
+              )}
+              {resolvedProduct.materialLabel && (
+                <span className="truncate">{resolvedProduct.materialLabel}</span>
+              )}
+            </div>
           )}
+
+          {/* Selling & Original Price in INR */}
+          <div className="shrink-0 text-right md:order-3 md:mt-3 md:flex md:w-full md:items-baseline md:gap-2.5 md:border-y md:border-[#E5DEC9] md:py-2.5 md:text-left">
+            {hasValidPrice && resolvedProduct.sellingPrice !== null ? (
+              <>
+                <span className="font-serif text-[17px] font-semibold leading-none tabular-nums text-[#183D34] min-[380px]:text-[19px] md:text-2xl">
+                  {formatINR(resolvedProduct.sellingPrice)}
+                </span>
+                {hasOriginalPrice && resolvedProduct.originalPrice && (
+                  <>
+                    <span className="block text-[10.5px] text-[#748078] line-through tabular-nums md:inline md:text-sm">
+                      {formatINR(resolvedProduct.originalPrice)}
+                    </span>
+                    <span className="hidden rounded-[2px] bg-[#E8F1EC] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#28594B] md:ml-auto md:inline-block">
+                      Save{' '}
+                      {Math.round(
+                        ((resolvedProduct.originalPrice - resolvedProduct.sellingPrice) /
+                          resolvedProduct.originalPrice) *
+                          100
+                      )}
+                      %
+                    </span>
+                  </>
+                )}
+              </>
+            ) : (
+              <span className="text-xs font-medium text-[#748078] md:text-sm">
+                Price unavailable
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Actions: View Product & Add to Cart */}
-        <div className="mt-2.5 grid grid-cols-2 gap-1.5 min-[380px]:mt-3.5 min-[380px]:gap-2.5">
+        <div className="mt-2 grid grid-cols-2 gap-1.5 min-[380px]:gap-2 md:mt-3.5 md:gap-2.5">
           <Link
             href={viewHref}
-            className="inline-flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-[3px] border border-[#183D34]/35 bg-white px-1.5 text-[10px] font-semibold uppercase tracking-[0.03em] text-[#183D34] transition-colors hover:border-[#183D34] hover:bg-[#F7F2E7] min-[380px]:h-10 min-[380px]:px-2.5 min-[380px]:text-[11px] min-[380px]:tracking-[0.07em]"
+            className="inline-flex h-8 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-[3px] border border-[#183D34]/35 bg-white px-2 text-[10px] font-semibold uppercase tracking-[0.04em] text-[#183D34] transition-colors hover:border-[#183D34] hover:bg-[#F7F2E7] md:h-10 md:px-2.5 md:text-[11px] md:tracking-[0.07em]"
           >
             <span className="truncate">View Product</span>
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+            <ArrowUpRight className="h-3 w-3 shrink-0 md:h-3.5 md:w-3.5" />
           </Link>
           <button
             type="button"
             onClick={() => void handleAddToCart()}
             disabled={!canAddToCart || adding}
-            className="inline-flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-[3px] bg-[#183D34] px-1.5 text-[10px] font-semibold uppercase tracking-[0.03em] text-[#F7F2E7] transition-colors hover:bg-[#102C25] disabled:cursor-not-allowed disabled:opacity-55 min-[380px]:h-10 min-[380px]:gap-1.5 min-[380px]:px-2.5 min-[380px]:text-[11px] min-[380px]:tracking-[0.07em]"
+            className="inline-flex h-8 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-[3px] bg-[#183D34] px-2 text-[10px] font-semibold uppercase tracking-[0.04em] text-[#F7F2E7] transition-colors hover:bg-[#102C25] disabled:cursor-not-allowed disabled:opacity-55 md:h-10 md:gap-1.5 md:px-2.5 md:text-[11px] md:tracking-[0.07em]"
           >
             {adding ? (
-              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+              <Loader2 className="h-3 w-3 shrink-0 animate-spin md:h-3.5 md:w-3.5" />
             ) : justAdded ? (
-              <Check className="h-3.5 w-3.5 shrink-0 text-[#8FA89B]" />
+              <Check className="h-3 w-3 shrink-0 text-[#8FA89B] md:h-3.5 md:w-3.5" />
             ) : (
-              <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+              <ShoppingBag className="h-3 w-3 shrink-0 md:h-3.5 md:w-3.5" />
             )}
             <span>
               {!resolvedProduct.inStock
