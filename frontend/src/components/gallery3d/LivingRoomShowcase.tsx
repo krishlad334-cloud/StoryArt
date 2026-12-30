@@ -746,6 +746,8 @@ export function LivingRoomShowcase({
 
         <GalleryOverlayHud
           sceneId={expState.sceneId}
+          collections={collections}
+          activeCollectionIndex={expState.activeCollectionIndex}
           onBackToLivingRoom={() => handleSelectSlot(0)}
         />
       </section>

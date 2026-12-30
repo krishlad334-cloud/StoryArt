@@ -333,7 +333,23 @@ describe('Phase 5 artwork crop isolation, gallery collections & camera spline', 
     for (const col of collections) {
       expect(col.artworks).toHaveLength(1);
       expect(getSingleArtworkCropRect(col.artworks[0].imageUrl)).not.toBeNull();
+      expect(col.artworks[0].sellingPrice).toBe(2499);
+      expect(col.artworks[0].slug).toBe('golden-abstract-horizon');
+      expect(col.href).toBe('/product/golden-abstract-horizon');
     }
+
+    // Empty catalog returns null prices rather than inventing fake amounts
+    const emptyGallery = resolveGalleryCollections({
+      sections: [],
+      categories: [],
+      bestsellers: [],
+      featured: [],
+      limitedEdition: [],
+      newArrivals: [],
+      liveAuctions: [],
+    });
+    expect(emptyGallery).toHaveLength(15);
+    expect(emptyGallery.every((c) => c.artworks[0].sellingPrice === null)).toBe(true);
 
     const livingCount = 1;
     const galleryCount = collections.length;

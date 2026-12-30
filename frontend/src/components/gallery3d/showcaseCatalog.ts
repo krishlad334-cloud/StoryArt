@@ -497,12 +497,68 @@ export function resolveGalleryCollections(
   const pairCount = Math.max(1, Math.floor((totalCount - 1) / 2));
   const northIndex = pairCount;
 
+  // Build real DB canvas product pool for showroom price & PDP linking
+  const rawPool = [
+    ...(data?.bestsellers || []),
+    ...(data?.featured || []),
+    ...(data?.limitedEdition || []),
+    ...(data?.canvasCollection || []),
+    ...(data?.newArrivals || []),
+  ];
+  const seenProdIds = new Set<string>();
+  const allCanvasEntries: Array<{ feat: FeaturedCanvasProduct; catSlug: string }> = [];
+
+  for (const prod of rawPool) {
+    if (!prod?._id || seenProdIds.has(prod._id)) continue;
+    seenProdIds.add(prod._id);
+    if (prod.status && prod.status !== 'published') continue;
+    if (prod.productType !== 'physical' || isRollerBlindProduct(prod)) continue;
+    const feat = mapProductToFeaturedCanvas(prod);
+    if (!feat || feat.sellingPrice === null || feat.sellingPrice <= 0) continue;
+    const catSlug = typeof prod.category === 'object' ? prod.category?.slug || '' : '';
+    allCanvasEntries.push({ feat, catSlug });
+  }
+
+  // Reserve dedicated non-centerpiece entries first when multiple canvases exist
+  const nonCenterpiecePool = allCanvasEntries.filter(
+    (entry) =>
+      !entry.feat.slug.includes('majestic-mountain-sunset') &&
+      !/5-piece|five-panel|five\s*piece/i.test(entry.feat.title)
+  );
+  const pool = nonCenterpiecePool.length > 0 ? nonCenterpiecePool : allCanvasEntries;
+  const usedIds = new Set<string>();
+
   return SHOWROOM_BAY_BLUEPRINTS.map((bp, index) => {
     const matchedCat = categories.find(
       (c) => bp.matchSlugs.includes(c.slug) || c.slug === bp.categorySlug
     );
     const resolvedCategorySlug = matchedCat?.slug || bp.categorySlug;
-    const href = `/shop?category=${encodeURIComponent(resolvedCategorySlug)}`;
+
+    const chosen =
+      pool.find(
+        (entry) =>
+          !usedIds.has(entry.feat.id) &&
+          (bp.matchSlugs.includes(entry.catSlug) || entry.catSlug === bp.categorySlug)
+      ) ||
+      pool.find(
+        (entry) =>
+          !usedIds.has(entry.feat.id) && !/^whatsapp\s+image/i.test(entry.feat.title)
+      ) ||
+      pool.find((entry) => !usedIds.has(entry.feat.id)) ||
+      pool.find(
+        (entry) => bp.matchSlugs.includes(entry.catSlug) || entry.catSlug === bp.categorySlug
+      ) ||
+      (pool.length > 0 ? pool[index % pool.length] : undefined);
+
+    if (chosen) {
+      usedIds.add(chosen.feat.id);
+    }
+
+    const sellingPrice = chosen ? chosen.feat.sellingPrice : null;
+    const artworkSlug = chosen
+      ? chosen.feat.slug
+      : `shop?category=${encodeURIComponent(resolvedCategorySlug)}`;
+    const href = chosen ? `/product/${chosen.feat.slug}` : `/shop?category=${encodeURIComponent(resolvedCategorySlug)}`;
 
     const isFinalNorthBay = index === northIndex;
     const isWestWall = index < northIndex;
@@ -519,12 +575,12 @@ export function resolveGalleryCollections(
 
     const artwork: GalleryBayArtwork = {
       key: `${bp.key}-canvas`,
-      slug: `shop?category=${encodeURIComponent(resolvedCategorySlug)}`,
+      slug: artworkSlug,
       title: bp.artTitle,
       imageUrl: bp.imageUrl,
       fallbackUrl: bp.imageUrl,
       dimensionsLabel: bp.dimensionsLabel,
-      sellingPrice: null,
+      sellingPrice,
       position,
       rotationY,
       sizeMeters: bp.sizeMeters,

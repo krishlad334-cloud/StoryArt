@@ -73,10 +73,16 @@ html[data-perf-tier='lite'] header.sticky {
   background-color: #f7f2e7 !important;
 }
 
-/* Hide top store navbar while exploring inside the immersive 3D Art Gallery; shown in Living Room Hall */
+/* Hide top store navbar & WhatsApp button while exploring inside the immersive 3D Art Gallery; shown in Living Room Hall */
 html[data-gallery-immersive='true'] header {
   opacity: 0 !important;
   transform: translateY(-105%);
+  pointer-events: none !important;
+}
+
+html[data-gallery-immersive='true'] .whatsapp-contact-button {
+  opacity: 0 !important;
+  visibility: hidden !important;
   pointer-events: none !important;
 }
 

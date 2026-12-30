@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowUpRight, Sparkles } from 'lucide-react';
+import { formatINR } from '@/lib/utils';
 import type { GalleryCollectionSection, GallerySceneId } from './types';
 
 interface GalleryOverlayHudProps {
@@ -14,13 +15,58 @@ interface GalleryOverlayHudProps {
 }
 
 /**
- * Uncluttered gallery overlay: progress pill banners are hidden so only the
- * final destination CTA section ("Art That Defines Your Space") renders cleanly.
+ * Showroom gallery HUD:
+ * - While viewing any exhibition artwork inside the gallery, displays ONLY its clean,
+ *   hairline-bordered INR price linked directly to the artwork product page.
+ * - At the final destination hall ("final-showcase"), displays the collection finale card.
  */
 export function GalleryOverlayHud({
   sceneId,
+  collections = [],
+  activeCollectionIndex = -1,
   onBackToLivingRoom,
 }: GalleryOverlayHudProps) {
+  if (sceneId === 'art-gallery' && activeCollectionIndex >= 0) {
+    const activeSection = collections[activeCollectionIndex];
+    const activeArt = activeSection?.artworks[0];
+    const price = activeArt?.sellingPrice;
+
+    if (!activeSection || price === null || price === undefined || !Number.isFinite(price) || price <= 0) {
+      return null;
+    }
+
+    const targetHref = activeArt?.slug?.startsWith('shop?')
+      ? `/${activeArt.slug}`
+      : activeArt?.slug
+        ? `/product/${activeArt.slug}`
+        : activeSection.href || '/shop';
+
+    return (
+      <div
+        data-testid="gallery-price-line"
+        className="pointer-events-none fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex justify-center lg:bottom-7"
+      >
+        <Link
+          href={targetHref}
+          aria-label={`View ${activeArt?.title || activeSection.name} priced at ${formatINR(price)}`}
+          className="pointer-events-auto group inline-flex items-center gap-3 rounded-[2px] border-y border-[#183D34]/25 bg-[#FBF8F1]/95 px-4 py-1.5 shadow-[0_8px_24px_-8px_rgba(16,44,37,0.18)] backdrop-blur-sm transition-colors hover:border-[#183D34] hover:bg-[#FBF8F1] sm:gap-4 sm:px-5 sm:py-2"
+        >
+          <span
+            className="h-px w-6 bg-[#B89B66] transition-all group-hover:w-8"
+            aria-hidden="true"
+          />
+          <span className="font-serif text-lg font-semibold leading-none tracking-[0.02em] tabular-nums text-[#183D34] sm:text-xl">
+            {formatINR(price)}
+          </span>
+          <span
+            className="h-px w-6 bg-[#B89B66] transition-all group-hover:w-8"
+            aria-hidden="true"
+          />
+        </Link>
+      </div>
+    );
+  }
+
   if (sceneId !== 'final-showcase') {
     return null;
   }
