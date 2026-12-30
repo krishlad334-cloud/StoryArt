@@ -9,12 +9,95 @@ export interface RuntimePricingConfig {
   defaultShippingFee: number;
 }
 
+export interface StudioBillingProfile {
+  brandName: string;
+  brandTagline: string;
+  legalName: string;
+  gstin?: string;
+  hsnCode?: string;
+  whatsappNumber?: string;
+  codMaxOrderAmount: number;
+  address: string;
+}
+
+export const STUDIO_FULL_ADDRESS =
+  'Office no 11-14, 6th Floor, Aatman Madhuram Arcade-2, Dindoli, Surat, Gujarat 394210, India';
+
+const INDIAN_GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+
+export const isValidIndianGstin = (value: string): boolean => {
+  const cleaned = value.trim().toUpperCase();
+  if (!cleaned) return true;
+  return INDIAN_GSTIN_REGEX.test(cleaned);
+};
+
 const PRICING_CACHE_TTL_MS = 30_000;
 let pricingCache: { value: RuntimePricingConfig; expiresAt: number } | null = null;
+let studioProfileCache: { value: StudioBillingProfile; expiresAt: number } | null = null;
 
-/** Clears cached platform tax & shipping settings after Admin updates settings. */
+/** Clears cached platform tax, shipping, and studio billing settings after Admin updates settings. */
 export const invalidatePricingConfigCache = (): void => {
   pricingCache = null;
+  studioProfileCache = null;
+};
+
+/** Loads live studio legal/billing configuration from Admin settings without hardcoded placeholder GSTINs. */
+export const getStudioBillingProfile = async (): Promise<StudioBillingProfile> => {
+  const fallback: StudioBillingProfile = {
+    brandName: 'STORY ART',
+    brandTagline: 'Every Frame Tells a Story',
+    legalName: 'STORY ART Gallery & Framing Atelier',
+    codMaxOrderAmount: 0,
+    address: STUDIO_FULL_ADDRESS,
+  };
+
+  if (studioProfileCache && studioProfileCache.expiresAt > Date.now()) {
+    return studioProfileCache.value;
+  }
+
+  if (mongoose.connection.readyState !== 1) {
+    return fallback;
+  }
+
+  try {
+    const docs = await Setting.find({
+      key: {
+        $in: [
+          'brand_name',
+          'brand_tagline',
+          'studio_legal_name',
+          'studio_gstin',
+          'studio_hsn_code',
+          'whatsapp_number',
+          'cod_max_order_amount',
+        ],
+      },
+    })
+      .select('key value')
+      .lean();
+
+    const map = new Map(docs.map((d) => [d.key, d.value]));
+    const rawGstin = String(map.get('studio_gstin') || '').trim().toUpperCase();
+    const rawHsn = String(map.get('studio_hsn_code') || '').trim();
+    const rawWhatsapp = String(map.get('whatsapp_number') || '').replace(/[^0-9]/g, '');
+    const rawCodCap = Number(map.get('cod_max_order_amount'));
+
+    const resolved: StudioBillingProfile = {
+      brandName: String(map.get('brand_name') || '').trim() || fallback.brandName,
+      brandTagline: String(map.get('brand_tagline') || '').trim() || fallback.brandTagline,
+      legalName: String(map.get('studio_legal_name') || '').trim() || fallback.legalName,
+      ...(rawGstin && isValidIndianGstin(rawGstin) ? { gstin: rawGstin } : {}),
+      ...(rawHsn ? { hsnCode: rawHsn } : {}),
+      ...(rawWhatsapp ? { whatsappNumber: rawWhatsapp } : {}),
+      codMaxOrderAmount: Number.isFinite(rawCodCap) && rawCodCap > 0 ? Math.round(rawCodCap) : 0,
+      address: STUDIO_FULL_ADDRESS,
+    };
+
+    studioProfileCache = { value: resolved, expiresAt: Date.now() + PRICING_CACHE_TTL_MS };
+    return resolved;
+  } catch {
+    return fallback;
+  }
 };
 
 /** Loads live tax & shipping configuration from Admin settings with env defaults fallback. */

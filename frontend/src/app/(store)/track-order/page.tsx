@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PackageSearch, CheckCircle2, Truck } from 'lucide-react';
+import { PackageSearch, CheckCircle2, Lock, Truck } from 'lucide-react';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { formatDate, formatINR, formatStatusLabel } from '@/lib/utils';
@@ -88,6 +89,22 @@ export default function TrackOrderLookupPage() {
             Enter your STORY ART order number and email address to check live shipment status.
           </p>
         </div>
+
+        {!user && (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-border bg-champagne/40 px-4 py-3 text-xs text-brown">
+            <div className="flex items-center gap-2">
+              <Lock className="h-4 w-4 shrink-0 text-terracotta" />
+              <span>
+                Order tracking is protected for your privacy. Sign in with your collector account before searching.
+              </span>
+            </div>
+            <Link href="/login?redirect=%2Ftrack-order">
+              <Button size="sm" variant="outline">
+                Sign In to Track
+              </Button>
+            </Link>
+          </div>
+        )}
 
         <form
           onSubmit={handleLookup}

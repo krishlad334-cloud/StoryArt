@@ -2426,4 +2426,233 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     await Payment.deleteMany({ _id: { $in: [regPayment._id, guestPayment._id] } });
     await Order.deleteMany({ _id: { $in: [regOrder._id, guestOrder._id] } });
   });
+
+  it('Enforces valid Studio GSTIN on invoice, COD max cap, paid cancel refund state, and telemetry headers', async () => {
+    const adminLogin = await request(app).post('/api/v1/auth/login').send({
+      email: 'admin@storyart.gallery',
+      password: process.env.ADMIN_PASSWORD || 'StoryArtAdmin!2026',
+    });
+    const adminToken = adminLogin.body.data.accessToken as string;
+
+    const meRes = await request(app).get('/api/v1/auth/me').set('Cookie', customerCookie);
+    expect(meRes.status).toBe(200);
+    const activeCustomerId = meRes.body.data.user._id as string;
+
+    const { Product } = await import('../src/models/Product');
+    const { Order } = await import('../src/models/Order');
+    const { Payment } = await import('../src/models/Payment');
+    const product = await Product.findOne({ productType: 'physical', status: 'published' }).lean();
+    expect(activeCustomerId).toBeTruthy();
+    expect(product).toBeTruthy();
+
+    // Reject invalid GSTIN
+    const badGstinRes = await request(app)
+      .patch('/api/v1/admin/settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        settings: [{ key: 'studio_gstin', group: 'tax', value: '27INVALIDGSTIN' }],
+      });
+    expect(badGstinRes.status).toBe(400);
+
+    // Save valid Gujarat GSTIN + HSN + tight COD cap
+    const goodSettingsRes = await request(app)
+      .patch('/api/v1/admin/settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        settings: [
+          { key: 'studio_legal_name', group: 'general', value: 'Story Art Studio Surat' },
+          { key: 'studio_gstin', group: 'tax', value: '24AABCS1429B1Z5' },
+          { key: 'studio_hsn_code', group: 'tax', value: '9701' },
+          { key: 'cod_max_order_amount', group: 'shipping', value: 100 },
+        ],
+      });
+    expect(goodSettingsRes.status).toBe(200);
+
+    // Paid Razorpay order -> cancel marks refund review & checks invoice GSTIN
+    const paidOrder = await Order.create({
+      orderNumber: `SA-REFUND-${Date.now().toString().slice(-5)}`,
+      user: activeCustomerId,
+      orderType: 'physical',
+      items: [
+        {
+          product: product!._id,
+          title: product!.title,
+          sku: product!.variants[0]?.sku || 'SA-REF-01',
+          productType: 'physical',
+          quantity: 1,
+          unitPrice: 3500,
+          effectiveUnitPrice: 3500,
+          lineTotal: 3500,
+          weightGrams: 1000,
+        },
+      ],
+      pricing: {
+        subtotal: 3500,
+        discountTotal: 0,
+        shippingFee: 0,
+        taxRatePercent: 12,
+        taxTotal: 420,
+        grandTotal: 3920,
+        currency: 'INR',
+      },
+      shippingAddressSnapshot: {
+        fullName: 'Collector Test',
+        phone: '+91 98000 11111',
+        line1: '10 Gallery Street',
+        city: 'Surat',
+        state: 'Gujarat',
+        postalCode: '394210',
+        country: 'India',
+      },
+      shippingMethod: 'standard',
+      paymentMethod: 'razorpay',
+      paymentStatus: 'paid',
+      fulfillmentStatus: 'payment_confirmed',
+    });
+
+    const capturedPay = await Payment.create({
+      order: paidOrder._id,
+      user: activeCustomerId,
+      amount: 3920,
+      currency: 'INR',
+      paymentMethod: 'upi',
+      gateway: 'razorpay',
+      gatewayOrderId: `order_ref_${Date.now()}`,
+      gatewayPaymentId: `pay_ref_${Date.now()}`,
+      idempotencyKey: `ref-pay-${paidOrder.orderNumber}`,
+      status: 'captured',
+    });
+    paidOrder.paymentRef = capturedPay._id as typeof paidOrder.paymentRef;
+    await paidOrder.save();
+
+    const invoiceRes = await request(app)
+      .get(`/api/v1/orders/${paidOrder._id}/invoice`)
+      .set('Cookie', customerCookie);
+    expect(invoiceRes.status).toBe(200);
+    expect(invoiceRes.body.data.seller.gstin).toBe('24AABCS1429B1Z5');
+    expect(invoiceRes.body.data.seller.hsnCode).toBe('9701');
+    expect(invoiceRes.headers['x-request-id']).toBeTruthy();
+
+    // Paid cancel triggers pending refund record when Razorpay key isn't active in test
+    const cancelRes = await request(app)
+      .post(`/api/v1/orders/${paidOrder._id}/cancel`)
+      .set('Cookie', customerCookie)
+      .send({ reason: 'Changed mind' });
+    expect(cancelRes.status).toBe(200);
+    expect(cancelRes.body.data.fulfillmentStatus).toBe('cancelled');
+    const updatedPay = await Payment.findById(capturedPay._id).lean();
+    expect(updatedPay?.refundDetails?.status).toBe('pending_manual_review');
+
+    // Enforce COD cap
+    const codDenied = await request(app)
+      .post('/api/v1/orders')
+      .set('Cookie', customerCookie)
+      .send({
+        directItems: [{ productId: String(product!._id), variantId: String(product!.variants[0]._id), quantity: 1 }],
+        shippingAddress: {
+          fullName: 'Collector Test',
+          phone: '+91 98000 11111',
+          line1: '10 Gallery Street',
+          city: 'Surat',
+          state: 'Gujarat',
+          postalCode: '394210',
+          country: 'India',
+        },
+        shippingMethod: 'standard',
+        paymentMethod: 'cod',
+      });
+    expect(codDenied.status).toBe(400);
+    expect(codDenied.body.code).toBe('COD_LIMIT_EXCEEDED');
+
+    // Client telemetry endpoint accepts sanitized crash payload
+    const telRes = await request(app)
+      .post('/api/v1/telemetry/client-error')
+      .send({ message: 'Sample WebGL test error', path: '/' });
+    expect(telRes.status).toBe(200);
+
+    // Reset COD cap & test GSTIN
+    await request(app)
+      .patch('/api/v1/admin/settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        settings: [
+          { key: 'studio_gstin', group: 'tax', value: '' },
+          { key: 'cod_max_order_amount', group: 'shipping', value: 0 },
+        ],
+      });
+    await Payment.deleteMany({ _id: capturedPay._id });
+    await Order.deleteMany({ _id: paidOrder._id });
+  });
+
+  it('Manages 3D Luxury Gallery curation via Admin API and hydrates selected bays on GET /homepage', async () => {
+    const adminLogin = await request(app).post('/api/v1/auth/login').send({
+      email: 'admin@storyart.gallery',
+      password: process.env.ADMIN_PASSWORD || 'StoryArtAdmin!2026',
+    });
+    const adminToken = adminLogin.body.data.accessToken as string;
+
+    // Customer cannot read/write Admin Gallery Curation
+    const custDenied = await request(app)
+      .get('/api/v1/admin/gallery-curation')
+      .set('Cookie', customerCookie);
+    expect(custDenied.status).toBe(403);
+
+    const getRes = await request(app)
+      .get('/api/v1/admin/gallery-curation')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(getRes.status).toBe(200);
+    const catalog = getRes.body.data.catalogProducts as Array<{ _id: string; title: string; slug: string }>;
+    expect(catalog.length).toBeGreaterThan(2);
+
+    const chosenLiving = catalog[0];
+    const chosenCenter = catalog[1];
+
+    // Rejects invalid URLs (SSRF guard) & invalid crop dimensions
+    const badUrlRes = await request(app)
+      .put('/api/v1/admin/gallery-curation')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        livingRoomProductId: chosenLiving._id,
+        bays: [{ bayIndex: 7, customImageUrl: 'http://169.254.169.254/latest/meta-data' }],
+      });
+    expect(badUrlRes.status).toBe(400);
+
+    // Save curated living room + Center Wall bay 7 override
+    const saveRes = await request(app)
+      .put('/api/v1/admin/gallery-curation')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        livingRoomProductId: chosenLiving._id,
+        bays: [
+          {
+            bayIndex: 7,
+            productId: chosenCenter._id,
+            customImageUrl: '/images/canvas-art/divine-ganesha-impasto-canvas.jpg',
+            customTitle: 'Curated Centerpiece Override',
+            customPrice: 6490,
+            cropRect: [0.18, 0.22, 0.824, 0.65],
+          },
+        ],
+      });
+    expect(saveRes.status).toBe(200);
+    expect(saveRes.body.data.livingRoomProductId).toBe(chosenLiving._id);
+    expect(saveRes.body.data.bays).toHaveLength(1);
+
+    const hpRes = await request(app).get('/api/v1/homepage');
+    expect(hpRes.status).toBe(200);
+    expect(hpRes.body.data.galleryCuration.livingRoomProductId).toBe(chosenLiving._id);
+    expect(hpRes.body.data.galleryCuration.bays[0].customTitle).toBe('Curated Centerpiece Override');
+    expect(
+      (hpRes.body.data.curatedGalleryProducts as Array<{ _id: string }>).some(
+        (p) => String(p._id) === String(chosenCenter._id)
+      )
+    ).toBe(true);
+
+    // Restore empty curation after test
+    const resetRes = await request(app)
+      .put('/api/v1/admin/gallery-curation')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ livingRoomProductId: null, bays: [] });
+    expect(resetRes.status).toBe(200);
+  });
 });

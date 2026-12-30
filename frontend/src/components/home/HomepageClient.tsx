@@ -8,6 +8,7 @@ import {
   resolveGalleryCollections,
   resolveLivingRoomShowcaseProducts,
 } from '@/components/gallery3d/showcaseCatalog';
+import type { GalleryCurationConfig } from '@/components/gallery3d/types';
 import type { Auction, Category, HomepageSection, Product } from '@/types';
 
 export interface HomepagePayload {
@@ -18,6 +19,8 @@ export interface HomepagePayload {
   newArrivals: Product[];
   limitedEdition?: Product[];
   canvasCollection?: Product[];
+  curatedGalleryProducts?: Product[];
+  galleryCuration?: GalleryCurationConfig | null;
   rollerBlinds?: Product[];
   liveAuctions: Auction[];
   publicSettings?: {
@@ -73,10 +76,34 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
           setLoading(true);
           setError(null);
         }
-        const res = await apiFetch<HomepagePayload>('/homepage');
+        const res = await apiFetch<HomepagePayload>('/homepage', { cache: 'no-store' });
         if (!active) return;
         if (res.data) {
-          setData(res.data);
+          let nextPayload = res.data;
+          // If connected to an older backend before /homepage included galleryCuration, read from /settings cleanly
+          if (nextPayload.galleryCuration === undefined) {
+            try {
+              const settingsRes = await apiFetch<{
+                settings?: Array<{ key: string; value: unknown }>;
+              }>('/settings', { cache: 'no-store' });
+              const rawCuration = (settingsRes.data?.settings || []).find(
+                (item) => item.key === 'luxury_gallery_curation'
+              )?.value as GalleryCurationConfig | undefined;
+              if (rawCuration && typeof rawCuration === 'object' && active) {
+                nextPayload = {
+                  ...nextPayload,
+                  galleryCuration: {
+                    livingRoomProductId: rawCuration.livingRoomProductId || null,
+                    bays: Array.isArray(rawCuration.bays) ? rawCuration.bays : [],
+                  },
+                };
+              }
+            } catch {
+              // Optional settings fallback ignored safely
+            }
+          }
+          if (!active) return;
+          setData(nextPayload);
           setError(null);
           setLoading(false);
         } else if (!backgroundOnly) {

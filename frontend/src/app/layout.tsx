@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import { Cormorant_Garamond, Manrope } from 'next/font/google';
+import Script from 'next/script';
 import './globals.css';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { GlobalOverlays } from '@/components/providers/GlobalOverlays';
+import { GA_MEASUREMENT_ID } from '@/lib/analytics';
 import { BRAND_INFO, getSiteUrl } from '@/lib/siteConfig';
 
 const cormorantGaramond = Cormorant_Garamond({
@@ -114,6 +116,17 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         )}
       </head>
       <body className="min-h-screen bg-ivory text-brown antialiased">
+        {GA_MEASUREMENT_ID && (
+          <>
+            <Script
+              src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_MEASUREMENT_ID)}`}
+              strategy="afterInteractive"
+            />
+            <Script id="storyart-ga4" strategy="afterInteractive">
+              {`window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', '${GA_MEASUREMENT_ID}', { anonymize_ip: true });`}
+            </Script>
+          </>
+        )}
         <AppProviders>
           {children}
           <GlobalOverlays />

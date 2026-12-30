@@ -22,6 +22,7 @@ import { RoomScaleVisualizer } from '@/components/shop/RoomScaleVisualizer';
 import { ShareArtworkActions } from '@/components/ui/ShareArtworkActions';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Input, Skeleton, Textarea } from '@/components/ui/primitives';
+import { trackAddToCart, trackViewItem } from '@/lib/analytics';
 import { apiFetch } from '@/lib/api';
 import { PRODUCTION_SITE_URL } from '@/lib/siteConfig';
 import {
@@ -92,6 +93,21 @@ export function ProductDetailClient({
   const addRecentlyViewed = useStoryArtStore((s) => s.addRecentlyViewed);
   const recentlyViewed = useStoryArtStore((s) => s.recentlyViewed);
   const pushToast = useStoryArtStore((s) => s.pushToast);
+
+  useEffect(() => {
+    if (product) {
+      const firstVar = product.variants?.[0];
+      const resolved = firstVar
+        ? resolveProductPrice(firstVar.price, firstVar.discountPrice)
+        : resolveProductPrice(product.basePrice, product.discountPrice);
+      trackViewItem({
+        id: product._id,
+        title: product.title,
+        price: resolved.sellingPrice,
+        category: typeof product.category === 'object' ? product.category?.name : undefined,
+      });
+    }
+  }, [product]);
 
   useEffect(() => {
     if (initialProduct && initialProduct.slug === slug) {
@@ -248,6 +264,15 @@ export function ProductDetailClient({
       quantity,
       openDrawer: !buyNow,
     });
+    if (ok) {
+      trackAddToCart({
+        id: product._id,
+        title: product.title,
+        price: displayPrice,
+        quantity,
+        variant: activeVariant?.label,
+      });
+    }
     setAdding(false);
     if (ok && buyNow) {
       router.push('/checkout');

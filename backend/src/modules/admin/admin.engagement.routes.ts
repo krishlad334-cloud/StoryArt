@@ -12,15 +12,19 @@ import { Order } from '../../models/Order';
 import { Payment } from '../../models/Payment';
 import { Product } from '../../models/Product';
 import { Review } from '../../models/Review';
+import { Setting } from '../../models/Setting';
 import { User } from '../../models/User';
 import { recordAuditLog } from '../../services/auditService';
 import { sendEmail, wrapStoryArtEmail } from '../../services/emailService';
+import { isSafeOrderImageUrl } from '../../services/pricingService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCatalog';
+import { invalidateCacheByPrefix } from '../../utils/memoryCache';
 import { escapeHtml, sanitizeSearchTerm } from '../../utils/sanitize';
 import { recalculateProductRating } from '../reviews/review.routes';
+import { Types } from 'mongoose';
 
 const router = Router();
 router.use(requireAdmin);
@@ -255,6 +259,179 @@ router.patch(
   })
 );
 
+const galleryBayCropSchema = z
+  .tuple([
+    z.number().min(0).max(0.92),
+    z.number().min(0).max(0.92),
+    z.number().min(0.08).max(1),
+    z.number().min(0.08).max(1),
+  ])
+  .refine(([x0, y0, x1, y1]) => x1 - x0 >= 0.08 && y1 - y0 >= 0.08, {
+    message: 'Crop box must retain at least 8% width and height',
+  });
+
+const galleryBayOverrideSchema = z.object({
+  bayIndex: z.number().int().min(0).max(14),
+  productId: z.string().trim().max(40).nullable().optional(),
+  customImageUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((val) => !val || isSafeOrderImageUrl(val), {
+      message: 'Custom artwork image URL must be a verified gallery upload or HTTPS asset URL',
+    })
+    .nullable()
+    .optional(),
+  customTitle: z.string().trim().max(160).nullable().optional(),
+  customPrice: z.number().positive().max(10_000_000).nullable().optional(),
+  cropRect: galleryBayCropSchema.nullable().optional(),
+});
+
+const galleryCurationSchema = z.object({
+  livingRoomProductId: z.string().trim().max(40).nullable().optional(),
+  bays: z.array(galleryBayOverrideSchema).max(15).default([]),
+});
+
+router.get(
+  '/gallery-curation',
+  requirePermission('homepage:read'),
+  asyncHandler(async (_req, res) => {
+    const canvasCategoryIds = await getCanvasCategoryIds();
+    const [settingDoc, catalogProducts] = await Promise.all([
+      Setting.findOne({ key: 'luxury_gallery_curation' }).lean(),
+      Product.find(
+        canvasProductFilter(
+          {
+            status: 'published',
+            productType: 'physical',
+            tags: { $nin: ['roller-blinds'] },
+            slug: { $not: /roller-blind/i },
+          },
+          canvasCategoryIds
+        )
+      )
+        .select('_id title slug shortDescription productType category images variants basePrice discountPrice availableSizes materials orientation isFeatured isBestseller isNewArrival isLimitedEdition status createdAt')
+        .populate('category', 'name slug')
+        .sort({ isFeatured: -1, createdAt: -1 })
+        .limit(200)
+        .lean(),
+    ]);
+
+    const rawValue = (settingDoc?.value || {}) as {
+      livingRoomProductId?: string | null;
+      bays?: unknown[];
+    };
+
+    return sendSuccess(res, {
+      curation: {
+        livingRoomProductId: rawValue.livingRoomProductId || null,
+        bays: Array.isArray(rawValue.bays) ? rawValue.bays : [],
+      },
+      catalogProducts: catalogProducts.filter((prod) => {
+        const catSlug =
+          typeof prod.category === 'object' && prod.category && 'slug' in prod.category
+            ? String((prod.category as { slug?: string }).slug || '')
+            : '';
+        return catSlug !== 'roller-blinds';
+      }),
+    });
+  })
+);
+
+router.put(
+  '/gallery-curation',
+  requirePermission('homepage:write'),
+  validateRequest({ body: galleryCurationSchema }),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const { livingRoomProductId, bays } = req.body as z.infer<typeof galleryCurationSchema>;
+
+    const productIdsToCheck: string[] = [];
+    if (livingRoomProductId) {
+      if (!Types.ObjectId.isValid(livingRoomProductId)) {
+        throw new AppError('Invalid living room centerpiece product ID', 400, 'INVALID_PRODUCT_ID');
+      }
+      productIdsToCheck.push(livingRoomProductId);
+    }
+
+    const dedupedByBay = new Map<number, z.infer<typeof galleryBayOverrideSchema>>();
+    for (const bay of bays) {
+      if (bay.productId) {
+        if (!Types.ObjectId.isValid(bay.productId)) {
+          throw new AppError(`Invalid product ID for Bay ${bay.bayIndex + 1}`, 400, 'INVALID_PRODUCT_ID');
+        }
+        productIdsToCheck.push(bay.productId);
+      }
+      const hasAnyValue = Boolean(
+        bay.productId ||
+          (bay.customImageUrl && bay.customImageUrl.trim()) ||
+          (bay.customTitle && bay.customTitle.trim()) ||
+          bay.customPrice ||
+          bay.cropRect
+      );
+      if (hasAnyValue) {
+        dedupedByBay.set(bay.bayIndex, {
+          bayIndex: bay.bayIndex,
+          productId: bay.productId || null,
+          customImageUrl: bay.customImageUrl?.trim() || null,
+          customTitle: bay.customTitle?.trim() || null,
+          customPrice: bay.customPrice ?? null,
+          cropRect: bay.cropRect ?? null,
+        });
+      }
+    }
+
+    if (productIdsToCheck.length > 0) {
+      const uniqueIds = Array.from(new Set(productIdsToCheck));
+      const foundCount = await Product.countDocuments({
+        _id: { $in: uniqueIds.map((id) => new Types.ObjectId(id)) },
+        status: 'published',
+      });
+      if (foundCount !== uniqueIds.length) {
+        throw new AppError(
+          'One or more selected gallery artworks do not exist or are not published',
+          400,
+          'INVALID_GALLERY_PRODUCT'
+        );
+      }
+    }
+
+    const sanitizedValue = {
+      livingRoomProductId: livingRoomProductId || null,
+      bays: Array.from(dedupedByBay.values()).sort((a, b) => a.bayIndex - b.bayIndex),
+    };
+
+    await Setting.findOneAndUpdate(
+      { key: 'luxury_gallery_curation' },
+      {
+        $set: {
+          value: sanitizedValue,
+          group: 'general',
+          description: 'Curated 3D Living Room & Luxury Art Gallery bay artwork assignments',
+          updatedBy: req.user!._id,
+        },
+      },
+      { upsert: true, new: true }
+    );
+
+    invalidateCacheByPrefix('homepage:');
+    invalidateCacheByPrefix('settings:');
+
+    await recordAuditLog({
+      actor: req.user!._id,
+      actorRole: req.user!.role,
+      action: 'GALLERY_CURATION_UPDATED',
+      resourceType: 'Setting',
+      afterSnapshot: {
+        livingRoomProductId: sanitizedValue.livingRoomProductId,
+        customBayCount: sanitizedValue.bays.length,
+      },
+      ipAddress: req.ip,
+    });
+
+    return sendSuccess(res, sanitizedValue, '3D Luxury Gallery curation saved');
+  })
+);
+
 // HOMEPAGE MANAGEMENT
 router.get(
   '/homepage',
@@ -274,6 +451,7 @@ router.post(
       ...req.body,
       updatedBy: req.user!._id,
     });
+    invalidateCacheByPrefix('homepage:');
     return sendSuccess(res, section, 'Homepage section created', 201);
   })
 );
@@ -289,6 +467,7 @@ router.patch(
       { new: true }
     );
     if (!section) throw new AppError('Homepage section not found', 404, 'SECTION_NOT_FOUND');
+    invalidateCacheByPrefix('homepage:');
     return sendSuccess(res, section, 'Homepage section updated');
   })
 );
@@ -298,6 +477,7 @@ router.delete(
   requirePermission('homepage:write'),
   asyncHandler(async (req, res) => {
     await HomepageSection.findByIdAndDelete(req.params.id);
+    invalidateCacheByPrefix('homepage:');
     return sendSuccess(res, null, 'Homepage section deleted');
   })
 );

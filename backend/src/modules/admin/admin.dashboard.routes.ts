@@ -15,12 +15,15 @@ import { Product } from '../../models/Product';
 import { Setting } from '../../models/Setting';
 import { User } from '../../models/User';
 import { recordAuditLog } from '../../services/auditService';
-import { invalidatePricingConfigCache } from '../../services/pricingService';
+import {
+  invalidatePricingConfigCache,
+  isValidIndianGstin,
+} from '../../services/pricingService';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCatalog';
-import { getOrSetCache } from '../../utils/memoryCache';
+import { getOrSetCache, invalidateCacheByPrefix } from '../../utils/memoryCache';
 import { hashToken, setAuthCookies, signAccessToken, signRefreshToken } from '../../utils/jwt';
 import { hashPassword, verifyPassword } from '../../utils/password';
 import { serializeUser } from '../auth/auth.routes';
@@ -390,11 +393,25 @@ router.patch(
     const updates = Array.isArray(req.body?.settings) ? req.body.settings : [];
     for (const item of updates) {
       if (!item.key) continue;
+      let normalizedValue = item.value;
+      if (item.key === 'studio_gstin') {
+        const cleanedGstin = String(item.value ?? '').trim().toUpperCase();
+        if (cleanedGstin && !isValidIndianGstin(cleanedGstin)) {
+          throw new AppError(
+            'Invalid Indian GSTIN format (15 characters, e.g. 24AABCS1429B1Z5)',
+            400,
+            'INVALID_GSTIN'
+          );
+        }
+        normalizedValue = cleanedGstin;
+      } else if (item.key === 'whatsapp_number') {
+        normalizedValue = String(item.value ?? '').replace(/[^0-9]/g, '').slice(0, 15);
+      }
       await Setting.findOneAndUpdate(
         { key: item.key },
         {
           $set: {
-            value: item.value,
+            value: normalizedValue,
             group: item.group || 'general',
             description: item.description,
             updatedBy: req.user!._id,
@@ -405,6 +422,8 @@ router.patch(
     }
 
     invalidatePricingConfigCache();
+    invalidateCacheByPrefix('settings:');
+    invalidateCacheByPrefix('homepage:');
 
     await recordAuditLog({
       actor: req.user!._id,

@@ -1,5 +1,87 @@
-import rateLimit from 'express-rate-limit';
+import rateLimit, {
+  MemoryStore,
+  type ClientRateLimitInfo,
+  type Options,
+  type Store,
+} from 'express-rate-limit';
+import { getRedisClient } from '../config/redis';
 import { env } from '../config/env';
+
+const REDIS_INCR_LUA = `
+local hits = redis.call('INCR', KEYS[1])
+if hits == 1 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+end
+local ttl = redis.call('PTTL', KEYS[1])
+return {hits, ttl}
+`;
+
+/**
+ * Adaptive rate-limit store that persists counters in Redis when REDIS_URL is connected
+ * and transparently falls back to in-process MemoryStore otherwise.
+ */
+class AdaptiveRedisStore implements Store {
+  private windowMs = 15 * 60 * 1000;
+  readonly prefix: string;
+  readonly localKeys = false;
+  private readonly fallback = new MemoryStore();
+
+  constructor(keyPrefix: string) {
+    this.prefix = keyPrefix;
+  }
+
+  init(options: Options): void {
+    this.windowMs = options.windowMs;
+    this.fallback.init(options);
+  }
+
+  async increment(key: string): Promise<ClientRateLimitInfo> {
+    const redis = getRedisClient();
+    if (!redis) {
+      return this.fallback.increment(key);
+    }
+    try {
+      const result = (await redis.eval(
+        REDIS_INCR_LUA,
+        1,
+        `${this.prefix}:${key}`,
+        String(this.windowMs)
+      )) as [number, number];
+      const totalHits = Number(result?.[0] ?? 1);
+      const ttlMs = Number(result?.[1] ?? this.windowMs);
+      const resetTime = new Date(Date.now() + (ttlMs > 0 ? ttlMs : this.windowMs));
+      return { totalHits, resetTime };
+    } catch {
+      return this.fallback.increment(key);
+    }
+  }
+
+  async decrement(key: string): Promise<void> {
+    const redis = getRedisClient();
+    if (!redis) {
+      await this.fallback.decrement(key);
+      return;
+    }
+    try {
+      await redis.decr(`${this.prefix}:${key}`);
+    } catch {
+      await this.fallback.decrement(key);
+    }
+  }
+
+  async resetKey(key: string): Promise<void> {
+    const redis = getRedisClient();
+    if (!redis) {
+      await this.fallback.resetKey(key);
+      return;
+    }
+    try {
+      await redis.del(`${this.prefix}:${key}`);
+    } catch {
+      await this.fallback.resetKey(key);
+    }
+  }
+}
 
 export const generalApiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -7,6 +89,7 @@ export const generalApiLimiter = rateLimit({
     env.isTest || (!env.isProd && process.env.E2E_HIGH_RATE_LIMIT === 'true')
       ? 5000
       : 600,
+  store: new AdaptiveRedisStore('rl:general'),
   skip: (req) => req.method === 'OPTIONS',
   standardHeaders: true,
   legacyHeaders: false,
@@ -23,6 +106,7 @@ export const authRateLimiter = rateLimit({
     env.isTest || (!env.isProd && process.env.E2E_HIGH_RATE_LIMIT === 'true')
       ? 1000
       : 40,
+  store: new AdaptiveRedisStore('rl:auth'),
   skip: (req) => req.method === 'OPTIONS',
   standardHeaders: true,
   legacyHeaders: false,
@@ -36,12 +120,26 @@ export const authRateLimiter = rateLimit({
 export const bidRateLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: env.isTest ? 500 : 45,
+  store: new AdaptiveRedisStore('rl:bid'),
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     success: false,
     message: 'Bidding rate limit reached. Please wait a moment.',
     code: 'BID_RATE_LIMITED',
+  },
+});
+
+export const telemetryRateLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: env.isTest ? 200 : 20,
+  store: new AdaptiveRedisStore('rl:telemetry'),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many error reports submitted.',
+    code: 'TELEMETRY_RATE_LIMITED',
   },
 });
 

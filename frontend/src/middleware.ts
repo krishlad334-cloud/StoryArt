@@ -15,6 +15,7 @@ const PUBLIC_STORE_EXACT = new Set([
   '/auction',
   '/contact',
   '/customize',
+  '/track-order',
 ]);
 const PUBLIC_STORE_PREFIXES = ['/policies', '/product', '/auction'];
 const PUBLIC_ASSET_PREFIXES = ['/_next', '/api', '/images', '/uploads'];
@@ -38,6 +39,21 @@ function matchesPrefix(pathname: string, prefixes: string[]): boolean {
   return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
+function isJwtTokenObviouslyExpired(token: string | undefined): boolean {
+  if (!token) return true;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const json = JSON.parse(atob(padded)) as { exp?: number };
+    if (typeof json.exp !== 'number') return false;
+    return json.exp * 1000 <= Date.now() - 15_000;
+  } catch {
+    return true;
+  }
+}
+
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
@@ -49,21 +65,24 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (
-    PUBLIC_STORE_EXACT.has(pathname) ||
-    matchesPrefix(pathname, PUBLIC_STORE_PREFIXES) ||
-    matchesPrefix(pathname, PUBLIC_AUTH_ROUTES)
-  ) {
+  if (PUBLIC_STORE_EXACT.has(pathname) || matchesPrefix(pathname, PUBLIC_STORE_PREFIXES)) {
+    return NextResponse.next();
+  }
+
+  if (matchesPrefix(pathname, PUBLIC_AUTH_ROUTES)) {
     const response = NextResponse.next();
     response.headers.set('Cache-Control', 'private, no-store, max-age=0');
     return response;
   }
 
-  const hasAuthCookie = Boolean(
+  const accessToken =
     request.cookies.get(SESSION_ACCESS_COOKIE)?.value ||
-      request.cookies.get(SESSION_REFRESH_COOKIE)?.value ||
-      request.cookies.get('accessToken')?.value ||
-      request.cookies.get('refreshToken')?.value
+    request.cookies.get('accessToken')?.value;
+  const refreshToken =
+    request.cookies.get(SESSION_REFRESH_COOKIE)?.value ||
+    request.cookies.get('refreshToken')?.value;
+  const hasAuthCookie = Boolean(
+    refreshToken || (accessToken && !isJwtTokenObviouslyExpired(accessToken))
   );
   const isPrefetch =
     request.headers.get('next-router-prefetch') === '1' ||

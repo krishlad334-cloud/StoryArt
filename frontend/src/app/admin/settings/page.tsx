@@ -28,9 +28,14 @@ export default function AdminSettingsPage() {
   const [platformSettings, setPlatformSettings] = useState({
     brand_name: '',
     brand_tagline: '',
+    studio_legal_name: '',
+    studio_gstin: '',
+    studio_hsn_code: '',
+    whatsapp_number: '',
     tax_rate_percent: '',
     free_shipping_threshold: '',
     default_shipping_fee: '',
+    cod_max_order_amount: '',
     auction_payment_deadline_hours: '',
   });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
@@ -82,9 +87,14 @@ export default function AdminSettingsPage() {
           setPlatformSettings({
             brand_name: map.get('brand_name') ?? '',
             brand_tagline: map.get('brand_tagline') ?? '',
+            studio_legal_name: map.get('studio_legal_name') ?? '',
+            studio_gstin: map.get('studio_gstin') ?? '',
+            studio_hsn_code: map.get('studio_hsn_code') ?? '',
+            whatsapp_number: map.get('whatsapp_number') ?? '',
             tax_rate_percent: map.get('tax_rate_percent') ?? '',
             free_shipping_threshold: map.get('free_shipping_threshold') ?? '',
             default_shipping_fee: map.get('default_shipping_fee') ?? '',
+            cod_max_order_amount: map.get('cod_max_order_amount') ?? '',
             auction_payment_deadline_hours: map.get('auction_payment_deadline_hours') ?? '',
           });
           setSettingsLoaded(true);
@@ -210,6 +220,30 @@ export default function AdminSettingsPage() {
               description: 'Official tagline',
             },
             {
+              key: 'studio_legal_name',
+              group: 'general',
+              value: platformSettings.studio_legal_name.trim() || 'Story Art Studio',
+              description: 'Legal registered business name on invoices',
+            },
+            {
+              key: 'studio_gstin',
+              group: 'tax',
+              value: platformSettings.studio_gstin.trim().toUpperCase(),
+              description: 'Registered Indian GSTIN printed on Tax Invoices',
+            },
+            {
+              key: 'studio_hsn_code',
+              group: 'tax',
+              value: platformSettings.studio_hsn_code.trim(),
+              description: 'Default HSN/SAC code for artworks & blinds',
+            },
+            {
+              key: 'whatsapp_number',
+              group: 'general',
+              value: platformSettings.whatsapp_number.replace(/[^0-9]/g, ''),
+              description: 'Curator WhatsApp inquiry phone number',
+            },
+            {
               key: 'tax_rate_percent',
               group: 'tax',
               value: Math.max(0, Number(platformSettings.tax_rate_percent) || 0),
@@ -226,6 +260,12 @@ export default function AdminSettingsPage() {
               group: 'shipping',
               value: Math.max(0, Number(platformSettings.default_shipping_fee) || 0),
               description: 'Standard shipping fee (INR)',
+            },
+            {
+              key: 'cod_max_order_amount',
+              group: 'shipping',
+              value: Math.max(0, Number(platformSettings.cod_max_order_amount) || 0),
+              description: 'Maximum eligible order total for COD (0 = unlimited)',
             },
             {
               key: 'auction_payment_deadline_hours',
@@ -384,12 +424,55 @@ export default function AdminSettingsPage() {
               }
             />
           </div>
-          <div className="lg:col-span-2">
+          <div>
+            <label className="mb-1 block font-medium text-brown">Legal Business Name (Invoice)</label>
+            <Input
+              placeholder="Story Art Studio"
+              value={platformSettings.studio_legal_name}
+              onChange={(e) =>
+                setPlatformSettings((prev) => ({ ...prev, studio_legal_name: e.target.value }))
+              }
+            />
+          </div>
+          <div>
             <label className="mb-1 block font-medium text-brown">Brand Tagline</label>
             <Input
               value={platformSettings.brand_tagline}
               onChange={(e) =>
                 setPlatformSettings((prev) => ({ ...prev, brand_tagline: e.target.value }))
+              }
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-brown">Studio GSTIN (Optional)</label>
+            <Input
+              maxLength={15}
+              placeholder="e.g. 24XXXXX0000X1ZX (Gujarat)"
+              value={platformSettings.studio_gstin}
+              onChange={(e) =>
+                setPlatformSettings((prev) => ({ ...prev, studio_gstin: e.target.value.toUpperCase() }))
+              }
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-brown">Default HSN Code</label>
+            <Input
+              maxLength={12}
+              placeholder="e.g. 9701 or 4911"
+              value={platformSettings.studio_hsn_code}
+              onChange={(e) =>
+                setPlatformSettings((prev) => ({ ...prev, studio_hsn_code: e.target.value }))
+              }
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-brown">Curator WhatsApp Number</label>
+            <Input
+              maxLength={15}
+              placeholder="e.g. 919924440196"
+              value={platformSettings.whatsapp_number}
+              onChange={(e) =>
+                setPlatformSettings((prev) => ({ ...prev, whatsapp_number: e.target.value }))
               }
             />
           </div>
@@ -434,6 +517,18 @@ export default function AdminSettingsPage() {
             />
           </div>
           <div>
+            <label className="mb-1 block font-medium text-brown">Max COD Limit (₹, 0 = Unlimited)</label>
+            <Input
+              type="number"
+              min={0}
+              step={500}
+              value={platformSettings.cod_max_order_amount}
+              onChange={(e) =>
+                setPlatformSettings((prev) => ({ ...prev, cod_max_order_amount: e.target.value }))
+              }
+            />
+          </div>
+          <div>
             <label className="mb-1 block font-medium text-brown">Auction Payment Window (Hours)</label>
             <Input
               type="number"
@@ -448,7 +543,7 @@ export default function AdminSettingsPage() {
               }
             />
           </div>
-          <div className="flex items-end sm:col-span-2 lg:col-span-2">
+          <div className="flex items-end">
             <Button
               type="submit"
               size="sm"

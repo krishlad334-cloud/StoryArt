@@ -3,10 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { FileDown, Printer } from 'lucide-react';
+import { FileDown, Printer, X } from 'lucide-react';
 import { OrderTaxInvoice } from '@/components/orders/OrderTaxInvoice';
 import { SafeImage } from '@/components/ui/SafeImage';
-import { Badge, Button, Skeleton } from '@/components/ui/primitives';
+import { Badge, Button, Skeleton, Textarea } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
 import { buildOrderPaymentDisplay, downloadOrderInvoicePdf } from '@/lib/invoice';
 import { formatDateTime, formatINR, formatStatusLabel, resolveImageUrl } from '@/lib/utils';
@@ -18,6 +18,11 @@ export default function OrderDetailPage() {
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('Changed my mind / ordered wrong size');
+  const [returnModalOpen, setReturnModalOpen] = useState(false);
+  const [returnCategory, setReturnCategory] = useState('Damaged or torn during transit');
+  const [returnDetails, setReturnDetails] = useState('');
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   useEffect(() => {
@@ -28,16 +33,26 @@ export default function OrderDetailPage() {
       .finally(() => setLoading(false));
   }, [id]);
 
-  const handleCancel = async () => {
+  const handleConfirmCancel = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!order) return;
     setBusy(true);
     try {
       const res = await apiFetch<OrderRecord>(`/orders/${order._id}/cancel`, {
         method: 'POST',
-        body: JSON.stringify({ reason: 'Cancelled by customer from Account Dashboard' }),
+        body: JSON.stringify({
+          reason: cancelReason.trim() || 'Cancelled by customer from Account Dashboard',
+        }),
       });
       setOrder(res.data);
-      pushToast({ title: 'Order cancelled', variant: 'success' });
+      setCancelModalOpen(false);
+      pushToast({
+        title:
+          res.data.paymentStatus === 'refunded'
+            ? 'Order cancelled & refund initiated'
+            : 'Order cancelled',
+        variant: 'success',
+      });
     } catch (err) {
       pushToast({
         title: 'Cannot cancel order',
@@ -49,17 +64,28 @@ export default function OrderDetailPage() {
     }
   };
 
-  const handleReturn = async () => {
+  const handleSubmitReturn = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!order) return;
-    const reason = window.prompt('Please describe the reason for return (min 5 characters):');
-    if (!reason || reason.trim().length < 5) return;
+    const combinedReason = returnDetails.trim()
+      ? `${returnCategory}: ${returnDetails.trim()}`
+      : returnCategory;
+    if (combinedReason.trim().length < 5) {
+      pushToast({
+        title: 'Please describe your return reason (minimum 5 characters)',
+        variant: 'error',
+      });
+      return;
+    }
     setBusy(true);
     try {
       const res = await apiFetch<OrderRecord>(`/orders/${order._id}/return`, {
         method: 'POST',
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ reason: combinedReason }),
       });
       setOrder(res.data);
+      setReturnModalOpen(false);
+      setReturnDetails('');
       pushToast({ title: 'Return request submitted', variant: 'success' });
     } catch (err) {
       pushToast({
@@ -212,12 +238,12 @@ export default function OrderDetailPage() {
         {(canCancel || canReturn) && (
           <div className="mt-6 flex flex-wrap gap-3 border-t border-border pt-5">
             {canCancel && (
-              <Button variant="danger" size="sm" disabled={busy} onClick={handleCancel}>
+              <Button variant="danger" size="sm" disabled={busy} onClick={() => setCancelModalOpen(true)}>
                 Cancel Order
               </Button>
             )}
             {canReturn && (
-              <Button variant="outline" size="sm" disabled={busy} onClick={handleReturn}>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => setReturnModalOpen(true)}>
                 Request Return
               </Button>
             )}
@@ -225,6 +251,139 @@ export default function OrderDetailPage() {
         )}
         </div>
       </div>
+
+      {/* Cancel Order Confirmation Modal */}
+      {cancelModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-order-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 print:hidden"
+        >
+          <div className="w-full max-w-md rounded-[4px] border border-border bg-white p-6 shadow-elevated">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="cancel-order-dialog-title" className="font-serif text-2xl text-brown">
+                  Cancel Order {order.orderNumber}?
+                </h2>
+                <p className="mt-1 text-xs text-brown-muted">
+                  {order.paymentMethod === 'razorpay' && order.paymentStatus === 'paid'
+                    ? `Your paid total (${formatINR(order.pricing.grandTotal)}) will automatically enter Razorpay refund processing.`
+                    : 'Your reserved canvas stock will be released immediately.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close cancel modal"
+                onClick={() => setCancelModalOpen(false)}
+                className="rounded-[3px] p-1 text-brown-muted hover:text-brown"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleConfirmCancel} className="mt-4 space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-brown">
+                  Cancellation Reason
+                </label>
+                <Textarea
+                  rows={3}
+                  maxLength={280}
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="Optional reason for cancellation"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setCancelModalOpen(false)}
+                >
+                  Keep Order
+                </Button>
+                <Button type="submit" variant="danger" size="sm" disabled={busy}>
+                  {busy ? 'Cancelling...' : 'Confirm Cancellation'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Return Request Modal */}
+      {returnModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="return-order-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 print:hidden"
+        >
+          <div className="w-full max-w-md rounded-[4px] border border-border bg-white p-6 shadow-elevated">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="return-order-dialog-title" className="font-serif text-2xl text-brown">
+                  Request Artwork Return
+                </h2>
+                <p className="mt-1 text-xs text-brown-muted">
+                  Share details for Order {order.orderNumber} so our studio can schedule inspection &amp; pickup.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close return modal"
+                onClick={() => setReturnModalOpen(false)}
+                className="rounded-[3px] p-1 text-brown-muted hover:text-brown"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSubmitReturn} className="mt-4 space-y-4 text-xs">
+              <div>
+                <label className="mb-1 block font-medium text-brown">Primary Reason</label>
+                <select
+                  value={returnCategory}
+                  onChange={(e) => setReturnCategory(e.target.value)}
+                  className="h-10 w-full rounded-[3px] border border-border bg-white px-3 text-xs text-brown focus:border-brown focus:outline-none"
+                >
+                  <option value="Damaged or torn during transit">Damaged or torn during transit</option>
+                  <option value="Wrong size or wrong artwork delivered">Wrong size or wrong artwork delivered</option>
+                  <option value="Print or colour quality mismatch">Print or colour quality mismatch</option>
+                  <option value="Other studio inspection issue">Other studio inspection issue</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block font-medium text-brown">
+                  Additional Details (for Courier Inspection)
+                </label>
+                <Textarea
+                  rows={3}
+                  maxLength={350}
+                  value={returnDetails}
+                  onChange={(e) => setReturnDetails(e.target.value)}
+                  placeholder="Describe the condition or unboxing notes..."
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setReturnModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={busy}>
+                  {busy ? 'Submitting...' : 'Submit Return Request'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Dedicated Single-Page E-Commerce Tax Invoice Rendered Exclusively on Print */}
       <div className="hidden print:block">

@@ -362,6 +362,14 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
   },
 
   pushToast: (toast) => {
+    const existing = get().toasts.find(
+      (t) =>
+        t.title === toast.title &&
+        (t.description || '') === (toast.description || '') &&
+        (t.variant || 'default') === (toast.variant || 'default')
+    );
+    if (existing) return;
+
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     set((state) => ({ toasts: [{ ...toast, id }, ...state.toasts.slice(0, 3)] }));
     setTimeout(() => {

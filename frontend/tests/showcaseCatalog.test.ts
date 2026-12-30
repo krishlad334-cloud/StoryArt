@@ -269,6 +269,77 @@ describe('Phase 5 artwork crop isolation, gallery collections & camera spline', 
 
     const triptychPanels = getMultiPanelSpecs('/images/canvas-art/tuscan-triptych-canvas.jpg');
     expect(triptychPanels).toHaveLength(3);
+
+    expect(getSingleArtworkCropRect('/images/canvas-art/divine-ganesha-impasto-canvas.jpg')).not.toBeNull();
+    expect(getSingleArtworkCropRect('/images/canvas-art/mother-child-warmth-impasto-canvas.jpg')).not.toBeNull();
+    expect(getSingleArtworkCropRect('/images/canvas-art/royal-peacock-jharokha-canvas.jpg')).not.toBeNull();
+    expect(getMultiPanelSpecs('/images/hero-gallery.jpg')).toHaveLength(2);
+    expect(getMultiPanelSpecs('/images/canvas-art/golden-hour-canvas-duo.jpeg')).toHaveLength(2);
+  });
+
+  it('anchors Divine Ganesha on center north wall, Royal Peacock & Mother Warmth on west bays, and retires old mockup bays', () => {
+    const curatedPool = [
+      makeBaseProduct({
+        _id: 'ret-1',
+        title: 'Botanical Eucalyptus Diptych Canvas Set',
+        slug: 'botanical-eucalyptus-diptych-canvas',
+      }),
+      makeBaseProduct({
+        _id: 'ret-2',
+        title: 'Silver Eucalyptus Brushwork Canvas',
+        slug: 'silver-eucalyptus-brushwork-canvas',
+      }),
+      makeBaseProduct({
+        _id: 'ret-3',
+        title: 'Coastal Horizon Tranquility Canvas',
+        slug: 'coastal-horizon-tranquility-canvas',
+      }),
+      makeBaseProduct({
+        _id: 'bay-ganesha',
+        title: 'Divine Ganesha Crimson & Gold Impasto Canvas',
+        slug: 'divine-ganesha-impasto-canvas',
+        orientation: 'landscape',
+      }),
+      makeBaseProduct({
+        _id: 'bay-mother',
+        title: "Mother's Warmth Terracotta Impasto Canvas",
+        slug: 'mothers-warmth-impasto-canvas',
+        orientation: 'square',
+      }),
+      makeBaseProduct({
+        _id: 'bay-peacock',
+        title: 'Royal Peacock Jharokha Miniature Canvas',
+        slug: 'royal-peacock-jharokha-canvas',
+        orientation: 'portrait',
+      }),
+      ...Array.from({ length: 12 }, (_, i) =>
+        makeBaseProduct({
+          _id: `extra-${i}`,
+          title: `Gallery Bay Work ${i + 1}`,
+          slug: `gallery-bay-work-${i + 1}`,
+        })
+      ),
+    ];
+
+    const cols = resolveGalleryCollections({
+      sections: [],
+      categories: [],
+      canvasCollection: curatedPool,
+      featured: [],
+      bestsellers: [],
+      newArrivals: [],
+      limitedEdition: [],
+      liveAuctions: [],
+    });
+
+    expect(cols).toHaveLength(15);
+    expect(cols[7].artworks[0].slug).toBe('divine-ganesha-impasto-canvas');
+    expect(cols[1].artworks[0].slug).toBe('royal-peacock-jharokha-canvas');
+    expect(cols[6].artworks[0].slug).toBe('mothers-warmth-impasto-canvas');
+    const slugs = cols.map((c) => c.artworks[0].slug);
+    expect(slugs).not.toContain('botanical-eucalyptus-diptych-canvas');
+    expect(slugs).not.toContain('silver-eucalyptus-brushwork-canvas');
+    expect(slugs).not.toContain('coastal-horizon-tranquility-canvas');
   });
 
   it('keeps only the 5-piece canvas centerpiece on the front living room wall', () => {
@@ -403,5 +474,57 @@ describe('Phase 5 artwork crop isolation, gallery collections & camera spline', 
       expect(Number.isFinite(dist)).toBe(true);
       expect(dist).toBeGreaterThan(1.0);
     }
+  });
+
+  it('applies admin galleryCuration overrides cleanly for living room wall, product swap, custom image, price, and crop', () => {
+    const customCenter = makeBaseProduct({
+      _id: 'custom-center-99',
+      title: 'Custom Pinned Heritage Artwork',
+      slug: 'custom-pinned-heritage-artwork',
+      images: [{ url: '/images/canvas-art/wildflower-meadow-canvas.jpg', alt: 'Heritage', isPrimary: true }],
+    });
+    const basePool = Array.from({ length: 15 }, (_, i) =>
+      makeBaseProduct({
+        _id: `pool-${i}`,
+        title: `Pool Art ${i}`,
+        slug: `pool-art-${i}`,
+      })
+    );
+
+    const payload: HomepagePayload = {
+      sections: [],
+      categories: [],
+      canvasCollection: basePool,
+      curatedGalleryProducts: [customCenter],
+      featured: [],
+      bestsellers: [],
+      newArrivals: [],
+      limitedEdition: [],
+      liveAuctions: [],
+      galleryCuration: {
+        livingRoomProductId: 'custom-center-99',
+        bays: [
+          {
+            bayIndex: 7,
+            productId: 'custom-center-99',
+            customImageUrl: '/images/canvas-art/royal-peacock-jharokha-canvas.jpg',
+            customTitle: 'Admin Center Wall Title',
+            customPrice: 7777,
+            cropRect: [0.281, 0.071, 0.579, 0.518],
+          },
+        ],
+      },
+    };
+
+    const living = resolveLivingRoomShowcaseProducts(payload);
+    expect(living).toHaveLength(1);
+    expect(living[0].id).toBe('custom-center-99');
+
+    const bays = resolveGalleryCollections(payload, 15);
+    expect(bays[7].artworks[0].title).toBe('Admin Center Wall Title');
+    expect(bays[7].artworks[0].sellingPrice).toBe(7777);
+    expect(bays[7].artworks[0].imageUrl).toBe('/images/canvas-art/royal-peacock-jharokha-canvas.jpg');
+    expect(bays[7].artworks[0].cropRect).toEqual([0.281, 0.071, 0.579, 0.518]);
+    expect(bays[7].href).toBe('/product/custom-pinned-heritage-artwork');
   });
 });

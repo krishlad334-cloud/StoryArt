@@ -1,4 +1,6 @@
-const productionFrontendOrigin = 'https://storyart-beta.vercel.app';
+const productionFrontendOrigin = 'https://www.storyart.studio';
+const productionApexOrigin = 'https://storyart.studio';
+const legacyProductionOrigin = 'https://storyart-beta.vercel.app';
 const storyArtVercelPreviewPattern = /^https:\/\/storyart(?:-[a-z0-9-]+)?\.vercel\.app$/i;
 const storyArtCustomDomainPattern = /^https:\/\/(?:[a-z0-9-]+\.)?storyart\.studio$/i;
 
@@ -10,15 +12,25 @@ export const buildCorsOrigins = (
   isProduction: boolean
 ): string[] => {
   const fallbackOrigins = isProduction
-    ? [productionFrontendOrigin]
-    : ['http://localhost:3000', 'http://127.0.0.1:3000', productionFrontendOrigin];
+    ? [productionFrontendOrigin, productionApexOrigin, legacyProductionOrigin]
+    : [
+        'http://localhost:3000',
+        'http://127.0.0.1:3000',
+        productionFrontendOrigin,
+        productionApexOrigin,
+        legacyProductionOrigin,
+      ];
   const configured = configuredOrigins
     ? configuredOrigins.split(',').map(stripTrailingSlash).filter(Boolean)
     : fallbackOrigins;
 
-  return [...configured, productionFrontendOrigin, frontendUrl].filter(
-    (origin, index, origins) => Boolean(origin) && origins.indexOf(origin) === index
-  );
+  return [
+    ...configured,
+    productionFrontendOrigin,
+    productionApexOrigin,
+    legacyProductionOrigin,
+    frontendUrl,
+  ].filter((origin, index, origins) => Boolean(origin) && origins.indexOf(origin) === index);
 };
 
 const isValidPrivateIpv4 = (hostname: string): boolean => {
@@ -53,9 +65,11 @@ export const isAllowedCorsOrigin = (
 
   if (url.origin !== origin) return false;
 
+  const allowVercelPreviews = process.env.ALLOW_VERCEL_PREVIEW_ORIGINS !== 'false';
   if (
     url.protocol === 'https:' &&
-    (storyArtVercelPreviewPattern.test(origin) || storyArtCustomDomainPattern.test(origin))
+    (storyArtCustomDomainPattern.test(origin) ||
+      (allowVercelPreviews && storyArtVercelPreviewPattern.test(origin)))
   ) {
     return true;
   }

@@ -858,8 +858,15 @@ export function ArtGalleryScene({
                 <CanvasFrame3D
                   artworkUrl={art.imageUrl}
                   fallbackUrl={art.fallbackUrl}
-                  widthMeters={isFinalNorthBay ? 1.85 : art.sizeMeters[0]}
-                  heightMeters={isFinalNorthBay ? 2.76 : art.sizeMeters[1]}
+                  cropRect={art.cropRect}
+                  widthMeters={
+                    isFinalNorthBay
+                      ? art.sizeMeters[0] > art.sizeMeters[1]
+                        ? 2.68
+                        : 2.15
+                      : art.sizeMeters[0]
+                  }
+                  heightMeters={isFinalNorthBay ? 2.45 : art.sizeMeters[1]}
                   depthMeters={0.056}
                   preserveAspect
                   framed={false}

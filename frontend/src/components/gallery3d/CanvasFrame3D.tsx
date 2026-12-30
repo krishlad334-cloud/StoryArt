@@ -23,6 +23,8 @@ export interface CanvasFrame3DProps {
   depthMeters?: number;
   /** Preserve the loaded artwork image's natural aspect ratio without stretching. */
   preserveAspect?: boolean;
+  /** Optional custom normalized sub-rectangle [x0, y0, x1, y1] overriding static crops. */
+  cropRect?: NormalizedCropRect | null;
   /** Optional outer decorative frame (defaults to false for clean unframed gallery-wrapped canvas). */
   framed?: boolean;
   frameTone?: ShowcaseArtwork['frameTone'];
@@ -127,6 +129,7 @@ export function CanvasFrame3D({
   heightMeters,
   depthMeters = 0.044,
   preserveAspect = true,
+  cropRect = null,
   framed = false,
   frameTone = 'walnut',
   opacity = 1,
@@ -136,7 +139,7 @@ export function CanvasFrame3D({
   motionStateRef,
   castShadow = true,
 }: CanvasFrame3DProps) {
-  const artworkTexture = useArtworkTexture(artworkUrl, fallbackUrl);
+  const artworkTexture = useArtworkTexture(artworkUrl, fallbackUrl, cropRect);
   const weaveTextures = useMemo(() => getCanvasWeaveTextures('#F3ECE0', 10), []);
   const woodTextures = useMemo(() => getWoodPlankTextures(2, 2), []);
   const dropShadowTex = useMemo(() => getCanvasDropShadowTexture(), []);
@@ -144,7 +147,10 @@ export function CanvasFrame3D({
   const shadowGroupRef = useRef<THREE.Group | null>(null);
   const finish = FRAME_FINISHES[frameTone] || FRAME_FINISHES.walnut;
 
-  const multiPanelSpecs = useMemo(() => getMultiPanelSpecs(artworkUrl), [artworkUrl]);
+  const multiPanelSpecs = useMemo(
+    () => (cropRect ? null : getMultiPanelSpecs(artworkUrl)),
+    [artworkUrl, cropRect]
+  );
 
   const frontMat = useMemo(
     () =>

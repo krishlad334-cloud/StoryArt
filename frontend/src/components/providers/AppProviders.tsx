@@ -181,7 +181,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       <div
         aria-live="polite"
         data-testid="toast-viewport"
-        className="pointer-events-none fixed inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top))] z-[95] mx-auto flex w-full max-w-sm flex-col gap-2.5 px-3 sm:left-auto sm:right-5 sm:top-5 sm:mx-0 sm:px-0 print:hidden"
+        className="pointer-events-none fixed inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top))] z-[95] mx-auto flex w-full max-w-sm flex-col gap-2.5 px-3 sm:left-auto sm:right-5 sm:top-[4.5rem] sm:mx-0 sm:px-0 print:hidden"
       >
         <AnimatePresence initial={false}>
           {toasts.map((toast) => {

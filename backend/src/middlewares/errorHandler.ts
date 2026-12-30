@@ -10,7 +10,7 @@ export const notFoundHandler = (req: Request, _res: Response, next: NextFunction
 
 export const errorHandler = (
   err: unknown,
-  _req: Request,
+  req: Request & { requestId?: string },
   res: Response,
   _next: NextFunction
 ): Response => {
@@ -37,6 +37,7 @@ export const errorHandler = (
     keyValue?: Record<string, unknown>;
     errors?: Record<string, { message: string }>;
     message?: string;
+    stack?: string;
   };
 
   if (mongooseErr?.code === 11000) {
@@ -64,13 +65,25 @@ export const errorHandler = (
   }
 
   if (!env.isTest) {
-    console.error('[UnhandledError]', err);
+    console.error(
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        level: 'error',
+        event: 'unhandled_api_error',
+        requestId: req.requestId || null,
+        method: req.method,
+        path: req.originalUrl,
+        message: mongooseErr?.message || String(err),
+        stack: mongooseErr?.stack?.split('\n').slice(0, 6).join(' | '),
+      })
+    );
   }
 
   return sendError(
     res,
     env.isProd ? 'An unexpected error occurred' : mongooseErr?.message || 'Internal server error',
     500,
-    'INTERNAL_ERROR'
+    'INTERNAL_ERROR',
+    req.requestId ? { requestId: req.requestId } : undefined
   );
 };

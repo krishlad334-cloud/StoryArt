@@ -383,7 +383,7 @@ export function LivingRoomShowcase({
       for (const offset of [0, 1, 2, -1]) {
         const neighbor = collections[idx + offset]?.artworks[0];
         if (neighbor) {
-          preloadArtworkTexture(neighbor.imageUrl, neighbor.fallbackUrl);
+          preloadArtworkTexture(neighbor.imageUrl, neighbor.fallbackUrl, neighbor.cropRect);
         }
       }
     }

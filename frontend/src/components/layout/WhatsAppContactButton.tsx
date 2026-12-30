@@ -4,8 +4,9 @@ import React, { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
 import { PRODUCTION_SITE_URL } from '@/lib/siteConfig';
+import { usePublicStoreSettings } from '@/lib/storeSettingsClient';
 
-export const WHATSAPP_NUMBER = '919924440196';
+export const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '919924440196').replace(/[^0-9]/g, '');
 
 export const DEFAULT_WHATSAPP_SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL && !/storyart-beta\.vercel\.app/i.test(process.env.NEXT_PUBLIC_SITE_URL)
@@ -17,18 +18,24 @@ export const WHATSAPP_GALLERY_MESSAGE =
   'Hello StoryArt, Art Made To Live With. I saw your collection on the website and want guidance on selecting a canvas artwork and wall blinders for my wall.';
 
 /** Build the luxury gallery WhatsApp inquiry URL tailored with the current website URL. */
-export function buildWhatsAppInquiryUrl(pathname: string, pageUrl?: string): string {
+export function buildWhatsAppInquiryUrl(
+  pathname: string,
+  pageUrl?: string,
+  phoneNumber = WHATSAPP_NUMBER
+): string {
   const normalizedPath = pathname.startsWith('/') ? pathname : `/${pathname}`;
   const targetUrl =
     (pageUrl || '').trim() ||
     `${DEFAULT_WHATSAPP_SITE_URL}${normalizedPath === '/' ? '/' : normalizedPath}`;
 
+  const cleanNumber = (phoneNumber || WHATSAPP_NUMBER).replace(/[^0-9]/g, '') || WHATSAPP_NUMBER;
   const message = `${WHATSAPP_GALLERY_MESSAGE}\n\nWebsite: ${targetUrl}`;
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${cleanNumber}?text=${encodeURIComponent(message)}`;
 }
 
 export function WhatsAppContactButton() {
   const pathname = usePathname() || '/';
+  const studioSettings = usePublicStoreSettings();
   const [liveUrl, setLiveUrl] = useState('');
 
   useEffect(() => {
@@ -41,7 +48,8 @@ export function WhatsAppContactButton() {
     }
   };
 
-  const whatsappUrl = buildWhatsAppInquiryUrl(pathname, liveUrl);
+  const resolvedNumber = studioSettings.whatsappNumber || WHATSAPP_NUMBER;
+  const whatsappUrl = buildWhatsAppInquiryUrl(pathname, liveUrl, resolvedNumber);
 
   return (
     <a
@@ -55,7 +63,7 @@ export function WhatsAppContactButton() {
         if (typeof window !== 'undefined') {
           const currentUrl = window.location.href;
           setLiveUrl(currentUrl);
-          e.currentTarget.href = buildWhatsAppInquiryUrl(pathname, currentUrl);
+          e.currentTarget.href = buildWhatsAppInquiryUrl(pathname, currentUrl, resolvedNumber);
         }
       }}
       aria-label="Message STORY ART Curator on WhatsApp"

@@ -12,12 +12,14 @@ services:
       - key: HOST
         value: 0.0.0.0
       - key: APP_URL
-        value: https://storyart-backend.onrender.com
+        value: https://api.storyart.studio
       - key: FRONTEND_URL
-        value: https://storyart-beta.vercel.app
+        value: https://www.storyart.studio
       - key: CORS_ORIGINS
-        value: https://storyart-beta.vercel.app
+        value: https://www.storyart.studio,https://storyart.studio
       - key: MONGODB_URI
+        sync: false
+      - key: REDIS_URL
         sync: false
       - key: JWT_ACCESS_SECRET
         generateValue: true
@@ -29,6 +31,24 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      - key: STORAGE_PROVIDER
+        value: gcs
+      - key: GCS_BUCKET_NAME
+        sync: false
+      - key: GCS_CREDENTIALS_JSON
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: SHIPROCKET_EMAIL
+        sync: false
+      - key: SHIPROCKET_PASSWORD
+        sync: false
+      - key: SHIPROCKET_WEBHOOK_TOKEN
+        sync: false
       - key: EMAIL_PROVIDER
         value: smtp
       - key: SMTP_HOST
@@ -38,6 +58,8 @@ services:
       - key: SMTP_USER
         sync: false
       - key: SMTP_PASS
+        sync: false
+      - key: SMTP_RELAY_SECRET
         sync: false
       - key: EMAIL_FROM
         sync: false

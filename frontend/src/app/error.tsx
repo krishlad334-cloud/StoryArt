@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { Button } from '@/components/ui/primitives';
+import { reportClientError } from '@/lib/analytics';
 
 const CHUNK_RELOAD_STORAGE_KEY = 'storyart_chunk_reload_at';
 const CHUNK_RELOAD_COOLDOWN_MS = 15000;
@@ -47,6 +48,11 @@ export default function AppErrorBoundary({
     }
 
     console.error('[StoryArt ErrorBoundary]', error);
+    reportClientError({
+      message: error?.message || 'Unhandled route error',
+      digest: error?.digest,
+      source: 'app_error_boundary',
+    });
   }, [error, chunkFailure]);
 
   const handleRecover = () => {

@@ -1,7 +1,7 @@
 import http from 'http';
 import { createApp } from './app';
 import { connectDatabase, disconnectDatabase } from './config/database';
-import { env } from './config/env';
+import { env, integrationStatus } from './config/env';
 import { closeRedis } from './config/redis';
 import { startBackgroundWorkers, stopBackgroundWorkers } from './jobs/queueService';
 import { ensureInitialAdmin, ensureNormalizedUserMobiles } from './services/adminBootstrapService';
@@ -37,6 +37,36 @@ const bootstrap = async () => {
     console.log(
       `[Server] STORY ART API & Socket.IO listening on http://${env.host}:${env.port} (${env.nodeEnv})`
     );
+    if (!env.isTest) {
+      console.info(
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          level: 'info',
+          event: 'startup_readiness',
+          nodeEnv: env.nodeEnv,
+          frontendUrl: env.frontendUrl,
+          mediaProvider: integrationStatus.mediaProvider,
+          redisConfigured: integrationStatus.redisConfigured,
+          razorpayMode: integrationStatus.razorpayMode,
+          razorpayWebhookConfigured: integrationStatus.razorpayWebhookConfigured,
+          shiprocketConfigured: integrationStatus.shiprocketConfigured,
+          emailConfigured: integrationStatus.emailConfigured,
+          smsConfigured: integrationStatus.smsConfigured,
+        })
+      );
+      if (env.isProd) {
+        if (integrationStatus.mediaProvider === 'local_fallback') {
+          console.warn(
+            '[Config] Warning: GCS/Cloudinary is not configured in production; local disk uploads are ephemeral across container restarts.'
+          );
+        }
+        if (integrationStatus.razorpayConfigured && !integrationStatus.razorpayWebhookConfigured) {
+          console.warn(
+            '[Config] Warning: RAZORPAY_WEBHOOK_SECRET is unset; async webhook confirmation is disabled.'
+          );
+        }
+      }
+    }
   });
 
   void ensureNormalizedUserMobiles().catch((err) => {

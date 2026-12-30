@@ -24,6 +24,8 @@ import {
   normalizeIndianStateName,
 } from '@/data/indiaLocations';
 import { apiFetch } from '@/lib/api';
+import { trackBeginCheckout, trackPurchase } from '@/lib/analytics';
+import { fetchPublicStoreSettings } from '@/lib/storeSettingsClient';
 import { formatINR } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { AddressRecord, OrderRecord } from '@/types';
@@ -100,6 +102,7 @@ function CheckoutContent() {
   const [storefrontPricing, setStorefrontPricing] = useState({
     freeShippingThreshold: 2999,
     defaultShippingFee: 199,
+    codMaxOrderAmount: 0,
   });
   const [gatewayConfig, setGatewayConfig] = useState<{
     configured: boolean;
@@ -200,16 +203,15 @@ function CheckoutContent() {
 
   useEffect(() => {
     Promise.allSettled([
-      apiFetch<{ free_shipping_threshold?: number; default_shipping_fee?: number }>('/settings'),
+      fetchPublicStoreSettings(),
       apiFetch<{ configured: boolean; mode: 'live' | 'test' | 'unconfigured' }>('/payments/config'),
     ]).then(([settingsRes, gatewayRes]) => {
       if (settingsRes.status === 'fulfilled') {
-        setStorefrontPricing((prev) => ({
-          freeShippingThreshold:
-            Number(settingsRes.value.data?.free_shipping_threshold) || prev.freeShippingThreshold,
-          defaultShippingFee:
-            Number(settingsRes.value.data?.default_shipping_fee) || prev.defaultShippingFee,
-        }));
+        setStorefrontPricing({
+          freeShippingThreshold: settingsRes.value.freeShippingThreshold,
+          defaultShippingFee: settingsRes.value.defaultShippingFee,
+          codMaxOrderAmount: settingsRes.value.codMaxOrderAmount,
+        });
       }
       if (gatewayRes.status === 'fulfilled' && gatewayRes.value.data) {
         setGatewayConfig(gatewayRes.value.data);
@@ -223,6 +225,17 @@ function CheckoutContent() {
       void loadRazorpayScript();
     }
   }, [step, gatewayConfig?.configured]);
+
+  useEffect(() => {
+    if (step === 3) {
+      const items = createdOrder?.items || cart.items;
+      const count = items.reduce((sum, i) => sum + i.quantity, 0);
+      trackBeginCheckout(
+        createdOrder ? createdOrder.pricing.grandTotal : cart.pricing.grandTotal,
+        count
+      );
+    }
+  }, [step, createdOrder, cart.items, cart.pricing.grandTotal]);
 
   useEffect(() => {
     if (!cart.codEligible && paymentSel.paymentMethod === 'cod') {
@@ -432,6 +445,13 @@ function CheckoutContent() {
             }),
           });
           setConfirmedOrder(verified.data.order);
+          trackPurchase({
+            transactionId: verified.data.order.orderNumber,
+            valueInr: verified.data.order.pricing.grandTotal,
+            taxInr: verified.data.order.pricing.taxTotal,
+            shippingInr: verified.data.order.pricing.shippingFee,
+            coupon: verified.data.order.pricing.couponCode,
+          });
           setPaymentDetails({
             gatewayPaymentId:
               verified.data.payment?.gatewayPaymentId || response.razorpay_payment_id,
@@ -614,6 +634,13 @@ function CheckoutContent() {
 
       if (paymentSel.paymentMethod === 'cod') {
         setConfirmedOrder(order);
+        trackPurchase({
+          transactionId: order.orderNumber,
+          valueInr: order.pricing.grandTotal,
+          taxInr: order.pricing.taxTotal,
+          shippingInr: order.pricing.shippingFee,
+          coupon: order.pricing.couponCode,
+        });
         setPaymentDetails({ paymentMethod: 'Cash on Delivery (COD)' });
         clearCheckoutIdempotencyKey();
         setStep(4);
@@ -747,7 +774,21 @@ function CheckoutContent() {
                     )
                   : cart.hasPhysicalItems
               }
-              codEligible={createdOrder ? createdOrder.paymentMethod === 'cod' : cart.codEligible}
+              codEligible={
+                createdOrder
+                  ? createdOrder.paymentMethod === 'cod'
+                  : cart.codEligible &&
+                    (storefrontPricing.codMaxOrderAmount <= 0 ||
+                      totalPayableInr <= storefrontPricing.codMaxOrderAmount)
+              }
+              codUnavailableReason={
+                !cart.codEligible
+                  ? 'Unavailable for digital / auction orders'
+                  : storefrontPricing.codMaxOrderAmount > 0 &&
+                      totalPayableInr > storefrontPricing.codMaxOrderAmount
+                    ? `COD available up to ${formatINR(storefrontPricing.codMaxOrderAmount)}`
+                    : undefined
+              }
               gatewayConfig={gatewayConfig}
               hasExistingOrder={Boolean(createdOrder)}
               existingOrderNumber={createdOrder?.orderNumber}

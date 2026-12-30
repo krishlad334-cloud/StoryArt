@@ -27,6 +27,12 @@ const SINGLE_CANVAS_CROP_RECTS: Record<string, NormalizedCropRect> = {
   '/images/canvas-art/bauhaus-gallery-canvas.jpg': [0.218, 0.231, 0.782, 0.774],
   '/images/canvas-art/ink-minimalist-canvas.jpg': [0.187, 0.211, 0.790, 0.819],
   '/images/canvas-art/wildflower-meadow-canvas.jpg': [0.210, 0.205, 0.790, 0.780],
+  '/images/canvas-art/soft-petal-abstract-canvas.jpeg': [0.165, 0.118, 0.842, 0.888],
+  '/images/canvas-art/family-moments-gallery-canvas.jpeg': [0.200, 0.100, 0.398, 0.530],
+  '/images/canvas-art/mother-child-warmth-impasto-canvas.jpg': [0.246, 0.071, 0.693, 0.519],
+  '/images/canvas-art/royal-peacock-jharokha-canvas.jpg': [0.281, 0.071, 0.579, 0.518],
+  '/images/canvas-art/divine-ganesha-impasto-canvas.jpg': [0.180, 0.220, 0.824, 0.650],
+  '/images/limited-silkscreen-gold.jpg': [0.296, 0.252, 0.704, 0.742],
   '/images/nature-misty-meadow.jpg': [0.278, 0.340, 0.722, 0.660],
   '/images/botanical-sage-brass.jpg': [0.180, 0.160, 0.820, 0.840],
   '/images/vintage-colonnade-walnut.jpg': [0.170, 0.150, 0.830, 0.840],
@@ -53,6 +59,14 @@ const SINGLE_CANVAS_CROP_RECTS: Record<string, NormalizedCropRect> = {
  * so no mockup wall gaps or sofa sets are ever rendered inside the canvas frames.
  */
 const MULTI_PANEL_SPECS: Record<string, MultiPanelSpec[]> = {
+  '/images/hero-gallery.jpg': [
+    { crop: [0.337, 0.156, 0.490, 0.502], widthFrac: 0.44, heightToWidth: 1.27, centerXFrac: -0.25, centerYFrac: 0 },
+    { crop: [0.508, 0.156, 0.662, 0.502], widthFrac: 0.44, heightToWidth: 1.27, centerXFrac: 0.25, centerYFrac: 0 },
+  ],
+  '/images/canvas-art/golden-hour-canvas-duo.jpeg': [
+    { crop: [0.106, 0.164, 0.476, 0.650], widthFrac: 0.44, heightToWidth: 1.31, centerXFrac: -0.25, centerYFrac: 0 },
+    { crop: [0.508, 0.164, 0.880, 0.650], widthFrac: 0.44, heightToWidth: 1.31, centerXFrac: 0.25, centerYFrac: 0 },
+  ],
   '/images/canvas-art/tuscan-triptych-canvas.jpg': [
     { crop: [0.132, 0.208, 0.351, 0.797], widthFrac: 0.305, heightToWidth: 1.51, centerXFrac: -0.34, centerYFrac: 0 },
     { crop: [0.389, 0.208, 0.607, 0.797], widthFrac: 0.305, heightToWidth: 1.51, centerXFrac: 0.0, centerYFrac: 0 },

@@ -1,13 +1,22 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { reportClientError } from '@/lib/analytics';
 
 export default function GlobalError({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    reportClientError({
+      message: error?.message || 'Unhandled global error',
+      digest: error?.digest,
+      source: 'global_error_boundary',
+    });
+  }, [error]);
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col items-center justify-center bg-[#F7F2E7] px-4 text-center text-[#183D34]">

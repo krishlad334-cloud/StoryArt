@@ -7,6 +7,7 @@ import {
   ChevronUp,
   ExternalLink,
   ImagePlus,
+  Images,
   Plus,
   Save,
   Trash2,
@@ -196,11 +197,18 @@ export default function AdminHomepagePage() {
             Changes saved here immediately update headings, copy, imagery, visibility, and section order on the main website.
           </p>
         </div>
-        <Link href="/" target="_blank" className="shrink-0">
-          <Button size="sm" variant="outline" className="w-full sm:w-auto">
-            <ExternalLink className="h-3.5 w-3.5" /> Preview Storefront
-          </Button>
-        </Link>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <Link href="/admin/gallery">
+            <Button size="sm" variant="secondary" className="w-full sm:w-auto">
+              <Images className="h-3.5 w-3.5" /> 3D Luxury Gallery Walls
+            </Button>
+          </Link>
+          <Link href="/" target="_blank">
+            <Button size="sm" variant="outline" className="w-full sm:w-auto">
+              <ExternalLink className="h-3.5 w-3.5" /> Preview Storefront
+            </Button>
+          </Link>
+        </div>
       </div>
 
       <form

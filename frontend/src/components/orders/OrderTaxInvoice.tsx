@@ -8,6 +8,7 @@ import {
   OrderPaymentDetailsInput,
 } from '@/lib/invoice';
 import { BRAND_INFO } from '@/lib/siteConfig';
+import { usePublicStoreSettings } from '@/lib/storeSettingsClient';
 import {
   formatDate,
   formatINR,
@@ -29,6 +30,7 @@ interface OrderTaxInvoiceProps {
  * featuring product thumbnails, Code 128 barcodes, and exact order date/time.
  */
 export function OrderTaxInvoice({ order }: OrderTaxInvoiceProps) {
+  const studioSettings = usePublicStoreSettings();
   const shipping = order.shippingAddressSnapshot;
   const billing = order.billingAddressSnapshot || order.shippingAddressSnapshot;
   const { dateLabel, timeLabel } = formatOrderDateAndTime(order.createdAt);
@@ -61,17 +63,19 @@ export function OrderTaxInvoice({ order }: OrderTaxInvoiceProps) {
               className="h-9 w-9 object-contain"
             />
             <div>
-              <p className="text-lg font-bold tracking-[0.14em] text-[#111827]">STORY ART</p>
+              <p className="text-lg font-bold tracking-[0.14em] text-[#111827]">{studioSettings.brandName}</p>
               <p className="text-[10px] uppercase tracking-[0.18em] text-[#4B5563]">
-                Canvas Art For Your Home · Every Frame Tells a Story
+                {studioSettings.brandTagline}
               </p>
             </div>
           </div>
           <p className="mt-2 text-[10px] text-[#374151]">
-            {BRAND_INFO.studioName} · {BRAND_INFO.fullAddress}, India
+            {studioSettings.legalName} · {BRAND_INFO.fullAddress}, India
           </p>
           <p className="text-[10px] text-[#4B5563]">
-            Support: concierge@storyart.gallery · Website: https://www.storyart.studio
+            {studioSettings.gstin ? `GSTIN: ${studioSettings.gstin} · ` : ''}
+            {studioSettings.hsnCode ? `HSN: ${studioSettings.hsnCode} · ` : ''}
+            Support: concierge@storyart.gallery
           </p>
         </div>
 
@@ -116,13 +120,15 @@ export function OrderTaxInvoice({ order }: OrderTaxInvoiceProps) {
             Sold By / Dispatch Studio
           </div>
           <div className="space-y-0.5 p-2.5 text-[10px] text-[#374151]">
-            <p className="font-bold text-[#111827]">{BRAND_INFO.studioName}</p>
+            <p className="font-bold text-[#111827]">{studioSettings.legalName}</p>
             <p>{BRAND_INFO.address.streetAddress}</p>
             <p>
               {BRAND_INFO.address.addressLocality}, {BRAND_INFO.address.addressRegion}{' '}
               {BRAND_INFO.address.postalCode}
             </p>
             <p>India</p>
+            {studioSettings.gstin && <p className="font-medium text-[#111827]">GSTIN: {studioSettings.gstin}</p>}
+            {studioSettings.hsnCode && <p>HSN: {studioSettings.hsnCode}</p>}
             <p className="pt-1 font-medium text-[#111827]">
               Dispatch Date: {formatDate(order.createdAt)}
             </p>

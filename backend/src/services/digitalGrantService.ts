@@ -86,3 +86,18 @@ export const releaseDigitalDownloadsForOrder = async (order: IOrder): Promise<vo
     });
   }
 };
+
+export const revokeDigitalDownloadsForOrder = async (
+  orderId: Types.ObjectId | string,
+  reason = 'Order cancelled and refunded'
+): Promise<void> => {
+  const result = await DownloadGrant.updateMany(
+    { order: orderId, isRevoked: false },
+    { $set: { isRevoked: true, revokeReason: reason } }
+  );
+  if (result.modifiedCount > 0) {
+    await Order.findByIdAndUpdate(orderId, {
+      $set: { digitalFulfillmentStatus: 'revoked' },
+    });
+  }
+};

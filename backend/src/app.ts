@@ -38,6 +38,16 @@ export const createApp = () => {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
+  app.use((req: Request & { requestId?: string }, res, next) => {
+    const rawHeaderId = String(req.headers['x-request-id'] || '')
+      .replace(/[^a-zA-Z0-9._-]/g, '')
+      .slice(0, 64);
+    const requestId = rawHeaderId || crypto.randomUUID();
+    req.requestId = requestId;
+    res.setHeader('X-Request-Id', requestId);
+    next();
+  });
+
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -55,7 +65,9 @@ export const createApp = () => {
       'Authorization',
       'x-guest-session-id',
       'x-razorpay-signature',
+      'x-request-id',
     ],
+    exposedHeaders: ['X-Request-Id'],
     maxAge: 86400,
   };
 

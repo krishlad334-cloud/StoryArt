@@ -10,11 +10,16 @@ const loadedArtworkCache = new Map<string, THREE.Texture>();
 const inflightLoads = new Map<string, Promise<THREE.Texture | null>>();
 const pinnedTextureUrls = new Map<string, number>();
 
-function touchCacheEntry(url: string, tex: THREE.Texture): void {
-  if (loadedArtworkCache.has(url)) {
-    loadedArtworkCache.delete(url);
+function buildCacheKey(url: string, cropOverride?: NormalizedCropRect | null): string {
+  if (!cropOverride) return url;
+  return `${url}|crop:${cropOverride.map((v) => v.toFixed(4)).join(',')}`;
+}
+
+function touchCacheEntry(cacheKey: string, tex: THREE.Texture): void {
+  if (loadedArtworkCache.has(cacheKey)) {
+    loadedArtworkCache.delete(cacheKey);
   }
-  loadedArtworkCache.set(url, tex);
+  loadedArtworkCache.set(cacheKey, tex);
   evictUnusedTextures();
 }
 
@@ -28,23 +33,27 @@ function evictUnusedTextures(): void {
   }
 }
 
-function getCachedTexture(url?: string | null): THREE.Texture | null {
+function getCachedTexture(
+  url?: string | null,
+  cropOverride?: NormalizedCropRect | null
+): THREE.Texture | null {
   if (!url) return null;
-  const cached = loadedArtworkCache.get(url);
+  const key = buildCacheKey(url, cropOverride);
+  const cached = loadedArtworkCache.get(key);
   if (cached) {
-    touchCacheEntry(url, cached);
+    touchCacheEntry(key, cached);
     return cached;
   }
   return null;
 }
 
 /**
- * Extracts only the inner canvas painting rectangle onto an offscreen HTMLCanvasElement
- * when the catalog photo depicts a canvas hung on a mockup wall/sofa background.
+ * Extracts either a normalized crop sub-rectangle or downscales oversized full textures
+ * onto an offscreen canvas so 4K catalog photos never saturate mobile WebGL VRAM.
  */
-function buildCroppedCanvasTexture(
+function buildCanvasTextureFromSource(
   sourceTex: THREE.Texture,
-  cropRect: NormalizedCropRect
+  cropRect: NormalizedCropRect | null
 ): THREE.Texture {
   const img = sourceTex.image as HTMLImageElement | HTMLCanvasElement | undefined;
   const w = img && 'naturalWidth' in img ? img.naturalWidth || img.width : img?.width || 0;
@@ -54,14 +63,20 @@ function buildCroppedCanvasTexture(
     return sourceTex;
   }
 
-  const [x0, y0, x1, y1] = cropRect;
+  const [x0, y0, x1, y1] = cropRect || [0, 0, 1, 1];
   const sx = Math.max(0, Math.round(x0 * w));
   const sy = Math.max(0, Math.round(y0 * h));
   const sw = Math.max(8, Math.round((x1 - x0) * w));
   const sh = Math.max(8, Math.round((y1 - y0) * h));
 
-  const maxDim =
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 640 : 1280;
+  const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+  const maxDim = cropRect ? (isMobile ? 640 : 1280) : isMobile ? 1024 : 1536;
+  const needsCrop = Boolean(cropRect);
+  const needsDownscale = Math.max(sw, sh) > maxDim;
+  if (!needsCrop && !needsDownscale) {
+    return sourceTex;
+  }
+
   const scale = Math.min(1, maxDim / Math.max(sw, sh));
   const outW = Math.max(8, Math.round(sw * scale));
   const outH = Math.max(8, Math.round(sh * scale));
@@ -74,16 +89,16 @@ function buildCroppedCanvasTexture(
 
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
 
-  const cropped = new THREE.CanvasTexture(canvas);
-  cropped.colorSpace = THREE.SRGBColorSpace;
-  cropped.anisotropy = typeof window !== 'undefined' && window.innerWidth < 768 ? 1 : 4;
-  cropped.minFilter = THREE.LinearMipmapLinearFilter;
-  cropped.magFilter = THREE.LinearFilter;
-  cropped.generateMipmaps = true;
-  cropped.needsUpdate = true;
+  const optimized = new THREE.CanvasTexture(canvas);
+  optimized.colorSpace = THREE.SRGBColorSpace;
+  optimized.anisotropy = isMobile ? 1 : 4;
+  optimized.minFilter = THREE.LinearMipmapLinearFilter;
+  optimized.magFilter = THREE.LinearFilter;
+  optimized.generateMipmaps = true;
+  optimized.needsUpdate = true;
 
   sourceTex.dispose();
-  return cropped;
+  return optimized;
 }
 
 function loadImageTextureViaFetchCors(url: string): Promise<THREE.Texture | null> {
@@ -111,27 +126,29 @@ function loadImageTextureViaFetchCors(url: string): Promise<THREE.Texture | null
     .catch(() => null);
 }
 
-function loadTextureSafe(url: string): Promise<THREE.Texture | null> {
+function loadTextureSafe(
+  url: string,
+  cropOverride?: NormalizedCropRect | null
+): Promise<THREE.Texture | null> {
   if (typeof window === 'undefined' || !url) return Promise.resolve(null);
-  const existing = getCachedTexture(url);
+  const cacheKey = buildCacheKey(url, cropOverride);
+  const existing = getCachedTexture(url, cropOverride);
   if (existing) return Promise.resolve(existing);
 
-  const pending = inflightLoads.get(url);
+  const pending = inflightLoads.get(cacheKey);
   if (pending) return pending;
 
-  const cropRect = getSingleArtworkCropRect(url);
+  const cropRect = cropOverride || getSingleArtworkCropRect(url);
   const isCrossOrigin =
     /^https?:\/\//i.test(url) && !url.startsWith(`${window.location.origin}/`);
 
   const finalize = (rawTex: THREE.Texture | null): THREE.Texture | null => {
     if (!rawTex) return null;
     let finalTex: THREE.Texture = rawTex;
-    if (cropRect) {
-      try {
-        finalTex = buildCroppedCanvasTexture(rawTex, cropRect);
-      } catch {
-        finalTex = rawTex;
-      }
+    try {
+      finalTex = buildCanvasTextureFromSource(rawTex, cropRect);
+    } catch {
+      finalTex = rawTex;
     }
     finalTex.colorSpace = THREE.SRGBColorSpace;
     finalTex.anisotropy =
@@ -140,7 +157,7 @@ function loadTextureSafe(url: string): Promise<THREE.Texture | null> {
     finalTex.magFilter = THREE.LinearFilter;
     finalTex.generateMipmaps = true;
     finalTex.needsUpdate = true;
-    touchCacheEntry(url, finalTex);
+    touchCacheEntry(cacheKey, finalTex);
     return finalTex;
   };
 
@@ -157,10 +174,10 @@ function loadTextureSafe(url: string): Promise<THREE.Texture | null> {
           );
         })
   ).finally(() => {
-    inflightLoads.delete(url);
+    inflightLoads.delete(cacheKey);
   });
 
-  inflightLoads.set(url, promise);
+  inflightLoads.set(cacheKey, promise);
   return promise;
 }
 
@@ -170,20 +187,22 @@ function loadTextureSafe(url: string): Promise<THREE.Texture | null> {
  */
 export function preloadArtworkTexture(
   primaryUrl?: string | null,
-  fallbackUrl?: string | null
+  fallbackUrl?: string | null,
+  cropOverride?: NormalizedCropRect | null
 ): void {
   if (typeof window === 'undefined') return;
   const targetUrl = primaryUrl || fallbackUrl;
   if (!targetUrl) return;
-  if (loadedArtworkCache.has(targetUrl) || inflightLoads.has(targetUrl)) {
-    const cached = loadedArtworkCache.get(targetUrl);
-    if (cached) touchCacheEntry(targetUrl, cached);
+  const cacheKey = buildCacheKey(targetUrl, cropOverride);
+  if (loadedArtworkCache.has(cacheKey) || inflightLoads.has(cacheKey)) {
+    const cached = loadedArtworkCache.get(cacheKey);
+    if (cached) touchCacheEntry(cacheKey, cached);
     return;
   }
 
-  void loadTextureSafe(targetUrl).then((tex) => {
+  void loadTextureSafe(targetUrl, cropOverride).then((tex) => {
     if (!tex && fallbackUrl && fallbackUrl !== targetUrl) {
-      void loadTextureSafe(fallbackUrl);
+      void loadTextureSafe(fallbackUrl, cropOverride);
     }
   });
 }
@@ -206,50 +225,57 @@ function unpinUrl(url: string | null): void {
 
 /**
  * Loads product artwork onto a 3D canvas face with CORS support, exact primary-first
- * mockup-free canvas extraction, and bounded LRU cleanup.
+ * mockup-free canvas extraction, optional admin custom crop rect, and bounded LRU cleanup.
  */
-export function useArtworkTexture(primaryUrl: string, fallbackUrl: string): THREE.Texture | null {
-  const urlKey = `${primaryUrl}|${fallbackUrl}`;
+export function useArtworkTexture(
+  primaryUrl: string,
+  fallbackUrl: string,
+  cropOverride?: NormalizedCropRect | null
+): THREE.Texture | null {
+  const cropKey = cropOverride ? cropOverride.map((v) => v.toFixed(4)).join(',') : '';
+  const urlKey = `${primaryUrl}|${fallbackUrl}|${cropKey}`;
   const [loadedState, setLoadedState] = useState<{
     urlKey: string;
     texture: THREE.Texture | null;
   }>(() => ({
     urlKey,
-    texture: getCachedTexture(primaryUrl) || (!primaryUrl ? getCachedTexture(fallbackUrl) : null),
+    texture:
+      getCachedTexture(primaryUrl, cropOverride) ||
+      (!primaryUrl ? getCachedTexture(fallbackUrl, cropOverride) : null),
   }));
 
   useEffect(() => {
     let active = true;
-    let mountedUrl: string | null = null;
+    let mountedKey: string | null = null;
 
-    const primaryCached = getCachedTexture(primaryUrl);
+    const primaryCached = getCachedTexture(primaryUrl, cropOverride);
     if (primaryCached) {
-      mountedUrl = primaryUrl;
-      pinUrl(primaryUrl);
+      mountedKey = buildCacheKey(primaryUrl, cropOverride);
+      pinUrl(mountedKey);
       setLoadedState({ urlKey, texture: primaryCached });
       return () => {
         active = false;
-        unpinUrl(mountedUrl);
+        unpinUrl(mountedKey);
       };
     }
 
     const resolveTex = async () => {
       if (primaryUrl) {
-        const primary = await loadTextureSafe(primaryUrl);
+        const primary = await loadTextureSafe(primaryUrl, cropOverride);
         if (!active) return;
         if (primary) {
-          mountedUrl = primaryUrl;
-          pinUrl(primaryUrl);
+          mountedKey = buildCacheKey(primaryUrl, cropOverride);
+          pinUrl(mountedKey);
           setLoadedState({ urlKey, texture: primary });
           return;
         }
       }
       if (fallbackUrl && fallbackUrl !== primaryUrl) {
-        const fb = await loadTextureSafe(fallbackUrl);
+        const fb = await loadTextureSafe(fallbackUrl, cropOverride);
         if (!active) return;
         if (fb) {
-          mountedUrl = fallbackUrl;
-          pinUrl(fallbackUrl);
+          mountedKey = buildCacheKey(fallbackUrl, cropOverride);
+          pinUrl(mountedKey);
           setLoadedState({ urlKey, texture: fb });
           return;
         }
@@ -262,12 +288,15 @@ export function useArtworkTexture(primaryUrl: string, fallbackUrl: string): THRE
     void resolveTex();
     return () => {
       active = false;
-      unpinUrl(mountedUrl);
+      unpinUrl(mountedKey);
     };
-  }, [urlKey, primaryUrl, fallbackUrl]);
+  }, [urlKey, primaryUrl, fallbackUrl, cropOverride]);
 
   if (loadedState.urlKey === urlKey) {
     return loadedState.texture;
   }
-  return getCachedTexture(primaryUrl) || (!primaryUrl ? getCachedTexture(fallbackUrl) : null);
+  return (
+    getCachedTexture(primaryUrl, cropOverride) ||
+    (!primaryUrl ? getCachedTexture(fallbackUrl, cropOverride) : null)
+  );
 }

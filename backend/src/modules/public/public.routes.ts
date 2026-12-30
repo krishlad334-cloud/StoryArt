@@ -1,8 +1,10 @@
 import crypto from 'crypto';
 import { Router } from 'express';
+import { Types } from 'mongoose';
 import { z } from 'zod';
 import { env, integrationStatus } from '../../config/env';
 import { authenticate } from '../../middlewares/auth';
+import { telemetryRateLimiter } from '../../middlewares/rateLimiter';
 import { validateRequest } from '../../middlewares/validateRequest';
 import { Auction } from '../../models/Auction';
 import { Category } from '../../models/Category';
@@ -121,7 +123,9 @@ router.get(
           .sort({ status: 1, startTime: 1 })
           .limit(3)
           .lean(),
-        Setting.find({ key: { $in: ['brand_name', 'brand_tagline'] } }).lean(),
+        Setting.find({
+          key: { $in: ['brand_name', 'brand_tagline', 'luxury_gallery_curation'] },
+        }).lean(),
       ]);
       const rollerBlindsCat = allCategories.find((c) => c.slug === 'roller-blinds');
       const rollerBlinds = rollerBlindsCat
@@ -154,7 +158,41 @@ router.get(
           !/frame|digital|template/i.test(category.slug)
       );
 
-      const settingMap = new Map(publicSettingDocs.map((s) => [s.key, String(s.value ?? '')]));
+      const settingMap = new Map(publicSettingDocs.map((s) => [s.key, s.value]));
+      const rawCuration = settingMap.get('luxury_gallery_curation') as
+        | {
+            livingRoomProductId?: string | null;
+            bays?: Array<{
+              bayIndex: number;
+              productId?: string | null;
+              customImageUrl?: string | null;
+              customTitle?: string | null;
+              customPrice?: number | null;
+              cropRect?: [number, number, number, number] | null;
+            }>;
+          }
+        | undefined;
+
+      const pinnedIdStrings = new Set<string>();
+      if (rawCuration?.livingRoomProductId && Types.ObjectId.isValid(rawCuration.livingRoomProductId)) {
+        pinnedIdStrings.add(rawCuration.livingRoomProductId);
+      }
+      for (const bay of rawCuration?.bays || []) {
+        if (bay?.productId && Types.ObjectId.isValid(bay.productId)) {
+          pinnedIdStrings.add(bay.productId);
+        }
+      }
+      const curatedGalleryProducts =
+        pinnedIdStrings.size > 0
+          ? await Product.find({
+              _id: { $in: Array.from(pinnedIdStrings).map((id) => new Types.ObjectId(id)) },
+              status: 'published',
+            })
+              .select(CARD_PRODUCT_PROJECTION)
+              .populate('category', 'name slug')
+              .lean()
+          : [];
+
       const canvasCollection = canvasPool.filter(
         (item) =>
           !(
@@ -173,11 +211,18 @@ router.get(
         newArrivals: interleaveCanvasAndRollerBlinds(newArrivals).slice(0, 16),
         limitedEdition,
         canvasCollection,
+        curatedGalleryProducts,
+        galleryCuration: rawCuration
+          ? {
+              livingRoomProductId: rawCuration.livingRoomProductId || null,
+              bays: Array.isArray(rawCuration.bays) ? rawCuration.bays : [],
+            }
+          : null,
         rollerBlinds,
         liveAuctions,
         publicSettings: {
-          brandName: settingMap.get('brand_name') || '',
-          brandTagline: settingMap.get('brand_tagline') || '',
+          brandName: String(settingMap.get('brand_name') || ''),
+          brandTagline: String(settingMap.get('brand_tagline') || ''),
         },
       };
     });
@@ -350,6 +395,36 @@ router.post(
       'Thank you! Your inquiry has been sent to our gallery team.',
       createdNew ? 201 : 200
     );
+  })
+);
+
+const clientErrorSchema = z.object({
+  message: z.string().trim().min(1).max(400),
+  digest: z.string().trim().max(120).optional(),
+  path: z.string().trim().max(240).optional(),
+  source: z.string().trim().max(80).optional(),
+});
+
+router.post(
+  '/telemetry/client-error',
+  telemetryRateLimiter,
+  validateRequest({ body: clientErrorSchema }),
+  asyncHandler(async (req, res) => {
+    if (!env.isTest) {
+      console.error(
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          level: 'error',
+          event: 'frontend_client_error',
+          source: req.body.source || 'error_boundary',
+          path: req.body.path || '/',
+          digest: req.body.digest || null,
+          message: req.body.message,
+          userAgent: String(req.headers['user-agent'] || '').slice(0, 180),
+        })
+      );
+    }
+    return sendSuccess(res, { recorded: true }, 'Client error logged');
   })
 );
 

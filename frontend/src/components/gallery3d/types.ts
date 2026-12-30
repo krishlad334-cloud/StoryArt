@@ -55,15 +55,31 @@ export type GalleryVignetteStyle = 'mattress' | 'daybed' | 'bench';
 
 export interface GalleryBayArtwork {
   key: string;
+  productId?: string;
   slug: string;
   title: string;
   imageUrl: string;
   fallbackUrl: string;
   dimensionsLabel: string | null;
   sellingPrice: number | null;
+  cropRect?: [number, number, number, number] | null;
   position: [number, number, number];
   rotationY: number;
   sizeMeters: [number, number];
+}
+
+export interface GalleryBayOverride {
+  bayIndex: number;
+  productId?: string | null;
+  customImageUrl?: string | null;
+  customTitle?: string | null;
+  customPrice?: number | null;
+  cropRect?: [number, number, number, number] | null;
+}
+
+export interface GalleryCurationConfig {
+  livingRoomProductId?: string | null;
+  bays: GalleryBayOverride[];
 }
 
 export interface GalleryCollectionSection {

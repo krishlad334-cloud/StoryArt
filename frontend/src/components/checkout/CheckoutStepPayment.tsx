@@ -175,6 +175,7 @@ interface Props {
   } | null;
   hasPhysicalItems: boolean;
   codEligible: boolean;
+  codUnavailableReason?: string;
   gatewayConfig?: {
     configured: boolean;
     mode: 'live' | 'test' | 'unconfigured';
@@ -196,6 +197,7 @@ export function CheckoutStepPayment({
   shippingSummary,
   hasPhysicalItems,
   codEligible,
+  codUnavailableReason,
   gatewayConfig,
   hasExistingOrder,
   existingOrderNumber,
@@ -318,7 +320,9 @@ export function CheckoutStepPayment({
     {
       id: 'cod',
       label: 'Cash on Delivery (COD)',
-      sub: codEligible ? 'Pay upon artwork doorstep delivery' : 'Unavailable for digital / auction orders',
+      sub: codEligible
+        ? 'Pay upon artwork doorstep delivery'
+        : codUnavailableReason || 'Unavailable for digital / auction orders',
       icon: Truck,
       disabled: !codEligible || hasExistingOrder,
       active: selection.paymentMethod === 'cod',

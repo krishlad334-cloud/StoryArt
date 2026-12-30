@@ -11,7 +11,7 @@ import { emitToUser } from '../sockets';
 import { generateCode128EmailHtml, generateCode128Png } from '../utils/barcode';
 import { escapeHtml } from '../utils/sanitize';
 import { EmailPayload, sendEmail, wrapStoryArtEmail } from './emailService';
-import { isSafeOrderImageUrl } from './pricingService';
+import { getStudioBillingProfile, isSafeOrderImageUrl } from './pricingService';
 
 export interface PaymentSnapshot {
   paymentMethod?: string;
@@ -221,7 +221,10 @@ export const generateOrderInvoicePdf = async (
   order: IOrder,
   _payment?: PaymentSnapshot | null
 ): Promise<Buffer> => {
-  const { dateLabel, timeLabel } = formatOrderDateTimeIst(order.createdAt || new Date());
+  const [{ dateLabel, timeLabel }, studioProfile] = await Promise.all([
+    Promise.resolve(formatOrderDateTimeIst(order.createdAt || new Date())),
+    getStudioBillingProfile(),
+  ]);
   const orderBarcodePng = generateCode128Png(order.orderNumber, {
     moduleWidth: 2,
     height: 40,
@@ -270,16 +273,16 @@ export const generateOrderInvoicePdf = async (
       .font('Helvetica-Bold')
       .fontSize(16)
       .fillColor('#183D34')
-      .text('STORY ART', pageLeft + (logoPath ? 40 : 0), y + 2);
+      .text(studioProfile.brandName, pageLeft + (logoPath ? 40 : 0), y + 2);
     doc
       .font('Helvetica')
       .fontSize(8)
       .fillColor('#4D5A52')
-      .text('Every Frame Tells a Story · Canvas Art & Fine Decor', pageLeft + (logoPath ? 40 : 0), y + 21);
+      .text(`${studioProfile.legalName} · ${studioProfile.brandTagline}`, pageLeft + (logoPath ? 40 : 0), y + 21);
     doc
       .fontSize(7.5)
       .text(
-        'Office no 11-14, 6th Floor, Aatman Madhuram Arcade-2, Dindoli, Surat, Gujarat 394210 · concierge@storyart.gallery',
+        `${studioProfile.address}${studioProfile.gstin ? ` · GSTIN: ${studioProfile.gstin}` : ''}${studioProfile.hsnCode ? ` · HSN: ${studioProfile.hsnCode}` : ''} · concierge@storyart.gallery`,
         pageLeft,
         y + 38
       );

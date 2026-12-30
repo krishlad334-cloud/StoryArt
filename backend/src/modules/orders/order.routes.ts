@@ -13,7 +13,9 @@ import {
   claimCouponUsageForOrder,
   releaseCouponUsageForOrder,
 } from '../../services/couponService';
+import { revokeDigitalDownloadsForOrder } from '../../services/digitalGrantService';
 import { releaseOrderStock, reserveVariantStock } from '../../services/inventoryService';
+import { dispatchNotification } from '../../services/notificationService';
 import {
   buildOrderPaymentPresentation,
   dispatchOrderConfirmationWithInvoice,
@@ -22,6 +24,9 @@ import {
 } from '../../services/orderInvoiceService';
 import { confirmPaidOrder } from '../../services/orderLifecycleService';
 import { prepareCheckoutItems } from '../../services/orderPreparationService';
+import { getStudioBillingProfile } from '../../services/pricingService';
+import { initiateRazorpayRefund } from '../../services/razorpayService';
+import { User } from '../../models/User';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
@@ -139,6 +144,17 @@ router.post(
         400,
         'COD_NOT_ALLOWED_FOR_DIGITAL'
       );
+    }
+
+    if (paymentMethod === 'cod') {
+      const studioProfile = await getStudioBillingProfile();
+      if (studioProfile.codMaxOrderAmount > 0 && pricing.grandTotal > studioProfile.codMaxOrderAmount) {
+        throw new AppError(
+          `Cash on Delivery is available for orders up to ₹${studioProfile.codMaxOrderAmount.toLocaleString('en-IN')}. Please choose Online Payment (Razorpay / UPI / Card).`,
+          400,
+          'COD_LIMIT_EXCEEDED'
+        );
+      }
     }
 
     if (hasPhysical && !shippingAddress) {
@@ -443,6 +459,7 @@ router.get(
       : await Payment.findOne({ order: order._id }).sort({ createdAt: -1 }).lean();
     const { dateLabel, timeLabel, fullLabel } = formatOrderDateTimeIst(order.createdAt);
     const paymentPresentation = buildOrderPaymentPresentation(order, payment);
+    const studioProfile = await getStudioBillingProfile();
 
     return sendSuccess(res, {
       invoiceNumber: `INV-${order.orderNumber}`,
@@ -451,11 +468,11 @@ router.get(
       orderTime: timeLabel,
       orderDateTime: fullLabel,
       seller: {
-        brand: 'STORY ART Gallery & Framing Atelier',
-        tagline: 'Every Frame Tells a Story',
-        gstin: '27AABCS1429B1Z5',
-        address:
-          'Office no 11-14, 6th Floor, Aatman Madhuram Arcade-2, Dindoli, Surat, Gujarat 394210, India',
+        brand: studioProfile.legalName,
+        tagline: studioProfile.brandTagline,
+        ...(studioProfile.gstin ? { gstin: studioProfile.gstin } : {}),
+        ...(studioProfile.hsnCode ? { hsnCode: studioProfile.hsnCode } : {}),
+        address: studioProfile.address,
       },
       buyer: order.billingAddressSnapshot || order.shippingAddressSnapshot,
       orderNumber: order.orderNumber,
@@ -543,7 +560,88 @@ router.post(
       await releaseCouponUsageForOrder(cancelledOrder._id, cancelledOrder.pricing.couponCode);
     }
 
-    return sendSuccess(res, cancelledOrder, 'Order cancelled successfully');
+    if (cancelledOrder.paymentMethod === 'razorpay' && cancelledOrder.paymentStatus === 'paid') {
+      await revokeDigitalDownloadsForOrder(
+        cancelledOrder._id,
+        `Order ${cancelledOrder.orderNumber} cancelled by customer`
+      );
+      const capturedPayment = await Payment.findOne({
+        order: cancelledOrder._id,
+        gateway: 'razorpay',
+        status: 'captured',
+      });
+      if (capturedPayment) {
+        let refundId: string | undefined;
+        let refundSucceeded = false;
+        if (capturedPayment.gatewayPaymentId) {
+          try {
+            const refundResult = await initiateRazorpayRefund(
+              capturedPayment.gatewayPaymentId,
+              cancelledOrder.pricing.grandTotal,
+              { orderNumber: cancelledOrder.orderNumber, reason }
+            );
+            if (refundResult.configured && refundResult.refundId) {
+              refundId = refundResult.refundId;
+              refundSucceeded = true;
+            }
+          } catch (refundErr) {
+            console.error('[OrderCancel] Razorpay auto-refund failed:', refundErr);
+          }
+        }
+
+        if (refundSucceeded && refundId) {
+          capturedPayment.status = 'refunded';
+          capturedPayment.refundDetails = {
+            refundId,
+            amount: cancelledOrder.pricing.grandTotal,
+            reason,
+            status: 'processed',
+            refundedAt: new Date(),
+          };
+          await capturedPayment.save();
+
+          await Order.findByIdAndUpdate(cancelledOrder._id, {
+            $set: { paymentStatus: 'refunded' },
+            $push: {
+              statusHistory: {
+                status: 'cancelled',
+                note: `Automatic Razorpay refund initiated (Ref: ${refundId})`,
+                updatedBy: req.user!._id,
+                timestamp: new Date(),
+              },
+            },
+          });
+        } else {
+          capturedPayment.refundDetails = {
+            amount: cancelledOrder.pricing.grandTotal,
+            reason,
+            status: 'pending_manual_review',
+          };
+          await capturedPayment.save();
+
+          const superAdmins = await User.find({
+            role: 'super_admin',
+            accountStatus: 'active',
+          })
+            .select('_id')
+            .lean();
+          await Promise.all(
+            superAdmins.map((adminUser) =>
+              dispatchNotification({
+                userId: adminUser._id,
+                type: 'payment',
+                title: `Refund Pending — ${cancelledOrder.orderNumber}`,
+                message: `Paid order ${cancelledOrder.orderNumber} (₹${cancelledOrder.pricing.grandTotal}) was cancelled by the customer and requires refund reconciliation.`,
+                link: '/admin/orders',
+              }).catch(() => undefined)
+            )
+          );
+        }
+      }
+    }
+
+    const latestOrder = (await Order.findById(cancelledOrder._id)) || cancelledOrder;
+    return sendSuccess(res, latestOrder, 'Order cancelled successfully');
   })
 );
 

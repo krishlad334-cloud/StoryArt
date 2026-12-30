@@ -205,6 +205,23 @@ export function resolveFeaturedCanvasProduct(
 export function resolveLivingRoomShowcaseProducts(
   data?: HomepagePayload | null
 ): FeaturedCanvasProduct[] {
+  const pinnedLivingId = data?.galleryCuration?.livingRoomProductId;
+  if (pinnedLivingId) {
+    const searchPool = [
+      ...(data?.curatedGalleryProducts || []),
+      ...(data?.bestsellers || []),
+      ...(data?.featured || []),
+      ...(data?.limitedEdition || []),
+      ...(data?.canvasCollection || []),
+      ...(data?.newArrivals || []),
+    ];
+    const match = searchPool.find((p) => p?._id === pinnedLivingId);
+    if (match) {
+      const mapped = mapProductToFeaturedCanvas(match);
+      if (mapped) return [mapped];
+    }
+  }
+
   const candidates = resolveShowcaseCanvasProducts(data, 24);
   if (candidates.length === 0) return [];
 
@@ -281,10 +298,12 @@ export function resolveGalleryCollections(
     ...(data.bestsellers || []),
     ...(data.limitedEdition || []),
     ...(data.newArrivals || []),
+    ...(data.curatedGalleryProducts || []),
   ];
 
   const seenProdIds = new Set<string>();
   const allCanvasEntries: Array<{ feat: FeaturedCanvasProduct; catSlug: string }> = [];
+  const productById = new Map<string, { feat: FeaturedCanvasProduct; catSlug: string }>();
 
   for (const prod of rawPool) {
     if (!prod?._id || seenProdIds.has(prod._id)) continue;
@@ -295,19 +314,35 @@ export function resolveGalleryCollections(
     if (!feat || !feat.hasProductImage || !feat.imageUrl) continue;
     const catSlug =
       typeof prod.category === 'object' && prod.category?.slug ? prod.category.slug : 'canvas-art';
-    allCanvasEntries.push({ feat, catSlug });
+    const entry = { feat, catSlug };
+    productById.set(prod._id, entry);
+    allCanvasEntries.push(entry);
   }
 
   if (allCanvasEntries.length === 0) {
     return [];
   }
 
+  const RETIRED_GALLERY_BAY_SLUGS = new Set([
+    'botanical-eucalyptus-diptych-canvas',
+    'silver-eucalyptus-brushwork-canvas',
+    'coastal-horizon-tranquility-canvas',
+  ]);
+
   // Keep living-room centerpiece separate when 2+ canvas artworks exist in the catalog
   const centerpiece = resolveLivingRoomShowcaseProducts(data)[0];
   const withoutCenterpiece = centerpiece
     ? allCanvasEntries.filter((entry) => entry.feat.id !== centerpiece.id)
     : allCanvasEntries;
-  const candidateEntries = withoutCenterpiece.length > 0 ? withoutCenterpiece : allCanvasEntries;
+  const curatedPool = withoutCenterpiece.filter(
+    (entry) => !RETIRED_GALLERY_BAY_SLUGS.has(entry.feat.slug)
+  );
+  const candidateEntries =
+    curatedPool.length >= maxItems
+      ? curatedPool
+      : withoutCenterpiece.length > 0
+        ? withoutCenterpiece
+        : allCanvasEntries;
 
   // Prefer named, priced, in-stock Admin artworks ahead of untitled WhatsApp batch filenames
   const rankedEntries = [...candidateEntries].sort((a, b) => {
@@ -325,7 +360,39 @@ export function resolveGalleryCollections(
   const pairCount = Math.max(1, Math.floor((totalCount - 1) / 2));
   const northIndex = pairCount;
 
-  return selected.map(({ feat, catSlug }, index) => {
+  // Pin specific flagship artworks to their curated gallery wall locations when present
+  const pinSlugToIndex = (slug: string, targetIdx: number) => {
+    if (targetIdx < 0 || targetIdx >= selected.length) return;
+    const currentIdx = selected.findIndex((entry) => entry.feat.slug === slug);
+    if (currentIdx === -1 || currentIdx === targetIdx) return;
+    const temp = selected[targetIdx];
+    selected[targetIdx] = selected[currentIdx];
+    selected[currentIdx] = temp;
+  };
+
+  pinSlugToIndex('divine-ganesha-impasto-canvas', northIndex);
+  pinSlugToIndex('royal-peacock-jharokha-canvas', 1);
+  pinSlugToIndex('mothers-warmth-impasto-canvas', Math.max(0, northIndex - 1));
+
+  const bayOverrides = new Map(
+    (data.galleryCuration?.bays || []).map((bay) => [bay.bayIndex, bay])
+  );
+
+  return selected.map((baseEntry, index) => {
+    const override = bayOverrides.get(index);
+    const matchedProd = override?.productId ? productById.get(override.productId) : undefined;
+    const activeEntry = matchedProd || baseEntry;
+    const { feat, catSlug } = activeEntry;
+
+    const customUrl = override?.customImageUrl?.trim()
+      ? resolveImageUrl(override.customImageUrl.trim(), feat.slug)
+      : null;
+    const resolvedTitle = override?.customTitle?.trim() || feat.title;
+    const resolvedPrice =
+      typeof override?.customPrice === 'number' && override.customPrice > 0
+        ? override.customPrice
+        : feat.sellingPrice;
+
     const isFinalNorthBay = totalCount >= 2 && index === northIndex;
     const isWestWall = index < northIndex;
     const chamberZ = isFinalNorthBay
@@ -338,23 +405,26 @@ export function resolveGalleryCollections(
       ? [GALLERY_AXIS_X, 2.38, chamberZ + 0.14]
       : [isWestWall ? GALLERY_WALL_WEST_X : GALLERY_WALL_EAST_X, 2.16, chamberZ];
     const rotationY = isFinalNorthBay ? 0 : isWestWall ? Math.PI / 2 : -Math.PI / 2;
-    const resolvedHref = `/product/${feat.slug}`;
+    const resolvedHref =
+      !matchedProd && customUrl && !override?.productId ? '/shop' : `/product/${feat.slug}`;
 
     const artwork: GalleryBayArtwork = {
-      key: `bay-${feat.id}-canvas`,
+      key: `bay-${index}-${feat.id}`,
+      productId: feat.id,
       slug: feat.slug,
-      title: feat.title,
-      imageUrl: feat.imageUrl || feat.fallbackImageUrl,
+      title: resolvedTitle,
+      imageUrl: customUrl || feat.imageUrl || feat.fallbackImageUrl,
       fallbackUrl: feat.fallbackImageUrl,
       dimensionsLabel: feat.dimensionsLabel,
-      sellingPrice: feat.sellingPrice,
+      sellingPrice: resolvedPrice,
+      cropRect: override?.cropRect ?? null,
       position,
       rotationY,
       sizeMeters: getOrientationSizeMeters(feat.orientation),
     };
 
     return {
-      key: `bay-${feat.id}`,
+      key: `bay-${index}-${feat.id}`,
       name: feat.categoryLabel || 'Canvas Art',
       subtitle: feat.shortDescription || '',
       categorySlug: catSlug,

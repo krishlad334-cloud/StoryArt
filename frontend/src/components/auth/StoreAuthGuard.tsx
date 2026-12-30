@@ -15,6 +15,7 @@ const PUBLIC_STORE_EXACT = new Set([
   '/auction',
   '/contact',
   '/customize',
+  '/track-order',
 ]);
 const PUBLIC_STORE_PREFIXES = ['/policies', '/product', '/auction'];
 
