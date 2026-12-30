@@ -5,12 +5,14 @@ import { MeshReflectorMaterial, RoundedBox } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CanvasFrame3D } from './CanvasFrame3D';
+import { LuxuryFlowerPot } from './LuxuryFlowerPot';
 import {
   getCanvasWeaveTextures,
   getGallerySpotlightBeamTexture,
   getPlasterWallTextures,
   getPolishedConcreteTextures,
   getRedGalleryCarpetTextures,
+  getRugWeaveTextures,
   getSpotlightAirShaftTexture,
   getSpotlightLensHaloTexture,
   getWoodPlankTextures,
@@ -294,6 +296,7 @@ function GalleryTrackSpotPair({
 function GalleryWallSideFurnishing({
   woodMap,
   fabricWeave,
+  rugWeave,
   pillowGeo,
   lowPower,
 }: {
@@ -301,16 +304,55 @@ function GalleryWallSideFurnishing({
   accentTone?: string;
   woodMap: THREE.CanvasTexture;
   fabricWeave: { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture };
+  rugWeave: { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture };
   pillowGeo: THREE.BufferGeometry;
   lowPower: boolean;
 }) {
-  // Unified Multi-Cushion Sculpted Italian Boucle Showroom Sofa placed symmetrically on BOTH walls
+  // Unified Multi-Cushion Sculpted Italian Boucle Showroom Sofa flanked symmetrically by Luxury Flower Pots
   return (
     <group position={[0, 0, 0.56]}>
-      {/* Warm Mitered Walnut & Bronze Plinth Base */}
+      {/* Woven Champagne-Silk Salon Area Rug Beneath Sofa & Flanking Flower Pots */}
+      <group position={[0, 0, -0.02]}>
+        <mesh position={[0, 0.008, 0]} receiveShadow={!lowPower}>
+          <boxGeometry args={[3.94, 0.012, 1.18]} />
+          <meshStandardMaterial
+            map={rugWeave.map}
+            bumpMap={rugWeave.bumpMap}
+            bumpScale={0.005}
+            color="#ECE4D5"
+            roughness={0.94}
+          />
+        </mesh>
+        <mesh position={[0, 0.0145, 0.56]}>
+          <boxGeometry args={[3.88, 0.002, 0.022]} />
+          <meshStandardMaterial color="#C8A658" metalness={0.6} roughness={0.34} />
+        </mesh>
+      </group>
+
+      {/* Realistic Luxury Flower Pots on BOTH Left & Right Sides of the Sofa */}
+      <LuxuryFlowerPot
+        position={[-1.56, 0, -0.08]}
+        scale={1.06}
+        rotationY={0.28}
+        bloomPalette="blush-ivory"
+        lowPower={lowPower}
+      />
+      <LuxuryFlowerPot
+        position={[1.56, 0, -0.08]}
+        scale={1.06}
+        rotationY={-0.28}
+        bloomPalette="champagne-cream"
+        lowPower={lowPower}
+      />
+
+      {/* Warm Mitered Walnut & Brushed-Brass Reveal Plinth Base */}
       <RoundedBox args={[2.34, 0.06, 0.88]} radius={0.015} smoothness={2} position={[0, 0.145, 0]}>
         <meshStandardMaterial map={woodMap} color="#5B422E" roughness={0.56} />
       </RoundedBox>
+      <mesh position={[0, 0.114, 0]}>
+        <boxGeometry args={[2.36, 0.012, 0.9]} />
+        <meshStandardMaterial color="#C9A65B" metalness={0.82} roughness={0.24} envMapIntensity={1.15} />
+      </mesh>
       {/* Brushed Bronze Tapered Architectural Legs */}
       {[-0.98, 0.98].map((lx) =>
         [-0.32, 0.32].map((lz) => (
@@ -423,6 +465,32 @@ function GalleryWallSideFurnishing({
       >
         <meshStandardMaterial color="#CEBFA8" roughness={0.92} />
       </mesh>
+      {/* Designer Camel-Velvet Center Contrast Lumbar Pillow & Draped Cashmere Arm Throw */}
+      <RoundedBox
+        args={[0.48, 0.22, 0.13]}
+        radius={0.045}
+        smoothness={2}
+        position={[0, 0.44, -0.08]}
+        rotation={[-0.12, 0, 0]}
+        castShadow={!lowPower}
+      >
+        <meshStandardMaterial color="#B98D5D" roughness={0.82} />
+      </RoundedBox>
+      <RoundedBox
+        args={[0.22, 0.14, 0.54]}
+        radius={0.045}
+        smoothness={2}
+        position={[-1.08, 0.565, 0.02]}
+        castShadow={!lowPower}
+      >
+        <meshStandardMaterial
+          map={fabricWeave.map}
+          bumpMap={fabricWeave.bumpMap}
+          bumpScale={0.005}
+          color="#CAB89F"
+          roughness={0.94}
+        />
+      </RoundedBox>
     </group>
   );
 }
@@ -446,6 +514,7 @@ export function ArtGalleryScene({
   const museumPlaster = useMemo(() => getPlasterWallTextures(8, 2), []);
   const woodTextures = useMemo(() => getWoodPlankTextures(2, 2), []);
   const fabricWeave = useMemo(() => getCanvasWeaveTextures('#EFE8DB', 8), []);
+  const rugWeave = useMemo(() => getRugWeaveTextures(6, 2), []);
   const beamTex = useMemo(() => getGallerySpotlightBeamTexture(), []);
   const lensHaloTex = useMemo(() => getSpotlightLensHaloTexture(), []);
   const airShaftTex = useMemo(() => getSpotlightAirShaftTexture(), []);
@@ -756,9 +825,29 @@ export function ArtGalleryScene({
                 />
               </mesh>
 
+              {/* Architectural Champagne-Brass & Plaster Bay Pilasters Framing the Exhibition Alcove */}
+              {[-2.44, 2.44].map((px, pIdx) => (
+                <group key={`pilaster-${pIdx}`} position={[px, 2.07, 0.014]}>
+                  <mesh receiveShadow={!lowPower}>
+                    <boxGeometry args={[0.1, 4.02, 0.028]} />
+                    <meshStandardMaterial color="#EAE5DB" roughness={0.82} />
+                  </mesh>
+                  <mesh position={[0, 0, 0.015]}>
+                    <boxGeometry args={[0.016, 4.0, 0.008]} />
+                    <meshStandardMaterial
+                      color="#C8A658"
+                      metalness={0.82}
+                      roughness={0.24}
+                      envMapIntensity={1.15}
+                    />
+                  </mesh>
+                </group>
+              ))}
+
               <GalleryWallSideFurnishing
                 woodMap={woodTextures.map}
                 fabricWeave={fabricWeave}
+                rugWeave={rugWeave}
                 pillowGeo={pillowGeo}
                 lowPower={lowPower}
               />

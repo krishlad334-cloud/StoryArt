@@ -438,6 +438,14 @@ export function LivingRoomShowcase({
       const targetU = Math.max(0, Math.min(totalExperienceUnits, progress * totalExperienceUnits));
       scrollStateRef.current.targetU = targetU;
       const next = computeGalleryExperienceState(targetU, livingCount, galleryCount);
+      if (typeof document !== 'undefined') {
+        const insideGalleryOnly = next.sceneId === 'transition' || next.sceneId === 'art-gallery';
+        if (insideGalleryOnly) {
+          document.documentElement.dataset.galleryImmersive = 'true';
+        } else {
+          delete document.documentElement.dataset.galleryImmersive;
+        }
+      }
       const stateKey = `${next.sceneId}|${next.activeLivingIndex}|${next.activeCollectionIndex}|${next.showProductPanel}|${next.inGalleryStage}`;
       if (stateKey !== lastStateKeyRef.current) {
         lastStateKeyRef.current = stateKey;
