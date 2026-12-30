@@ -68,11 +68,6 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!hasStoredSessionTokens()) {
-      // Warm up backend TLS, instance & DB pool once on initial link open without blocking navigation
-      warmBackendOnce();
-    }
-
     const hydrate = async () => {
       const me = await fetchMe();
       if (me) {
@@ -93,6 +88,21 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       }
     };
     void hydrate();
+
+    if (!hasStoredSessionTokens() && typeof window !== 'undefined') {
+      // Warm up backend TLS & DB pool after critical paint/JS without contending on boot
+      const w = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (w.requestIdleCallback) {
+        const idleId = w.requestIdleCallback(() => warmBackendOnce(), { timeout: 2500 });
+        return () => w.cancelIdleCallback?.(idleId);
+      }
+      const timerId = window.setTimeout(() => warmBackendOnce(), 1800);
+      return () => window.clearTimeout(timerId);
+    }
+    return undefined;
   }, [fetchCart, fetchMe, fetchWishlist]);
 
   // Apply hardware-adaptive performance tier (4GB/lite vs 8GB/standard vs 12GB+/ultra)

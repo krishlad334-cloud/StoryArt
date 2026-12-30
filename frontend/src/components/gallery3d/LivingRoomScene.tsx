@@ -15,6 +15,7 @@ interface LivingRoomSceneProps {
   totalProducts?: number;
   activeCollectionIndex?: number;
   inGalleryStage?: boolean;
+  showGalleryArtworks?: boolean;
   lowPower?: boolean;
   reducedMotion?: boolean;
   showPhase2Canvas?: boolean;
@@ -32,6 +33,7 @@ export function LivingRoomScene({
   totalProducts = 1,
   activeCollectionIndex = -1,
   inGalleryStage = false,
+  showGalleryArtworks = true,
   lowPower = false,
   reducedMotion = false,
   showPhase2Canvas = true,
@@ -107,6 +109,7 @@ export function LivingRoomScene({
           collections={collections}
           activeCollectionIndex={activeCollectionIndex}
           inGalleryStage={inGalleryStage}
+          showArtworks={showGalleryArtworks}
           lowPower={lowPower}
         />
       )}

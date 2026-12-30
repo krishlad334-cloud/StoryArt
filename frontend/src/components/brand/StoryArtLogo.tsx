@@ -21,8 +21,8 @@ export function StoryArtLogo({
         src="/images/brand/storyart-mark.png"
         alt={iconOnly ? 'Story Art Studio Logo' : ''}
         aria-hidden={iconOnly ? undefined : true}
-        width={555}
-        height={290}
+        width={260}
+        height={136}
         sizes="(max-width: 640px) 64px, 96px"
         priority
         className={cn(

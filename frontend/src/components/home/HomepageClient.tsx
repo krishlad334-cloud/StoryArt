@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { apiFetch } from '@/lib/api';
+import { ProductInfoPanel } from '@/components/gallery3d/ProductInfoPanel';
 import {
   resolveGalleryCollections,
   resolveLivingRoomShowcaseProducts,
@@ -25,12 +26,7 @@ const LivingRoomShowcase = dynamic(
   () => import('@/components/gallery3d/LivingRoomShowcase').then((mod) => mod.LivingRoomShowcase),
   {
     ssr: false,
-    loading: () => (
-      <section
-        aria-label="Loading 3D Living Room"
-        className="h-[100dvh] w-full bg-gradient-to-b from-[#ECE4D6] via-[#F2ECE1] to-[#E5DBCA]"
-      />
-    ),
+    loading: () => null,
   }
 );
 
@@ -46,6 +42,11 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   const [loading, setLoading] = useState(initialProducts.length === 0);
   const [error, setError] = useState<string | null>(null);
   const [fetchNonce, setFetchNonce] = useState(0);
+  const [stageMounted, setStageMounted] = useState(false);
+
+  const handleStageMounted = useCallback(() => {
+    setStageMounted(true);
+  }, []);
 
   const retryFetch = useCallback(() => {
     setError(null);
@@ -107,12 +108,36 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   const galleryCollections = useMemo(() => resolveGalleryCollections(data), [data]);
 
   return (
-    <LivingRoomShowcase
-      products={showcaseProducts}
-      collections={galleryCollections}
-      loading={loading}
-      error={error}
-      onRetry={retryFetch}
-    />
+    <div className="relative w-full">
+      {!stageMounted && (
+        <section
+          aria-label="Story Art Studio Living Room Preview"
+          className="pointer-events-none relative h-[100dvh] w-full overflow-hidden bg-gradient-to-b from-[#ECE4D6] via-[#F2ECE1] to-[#E5DBCA]"
+        >
+          <h1 className="sr-only">
+            Story Art Studio — Interactive 3D Living Room &amp; Luxury Canvas Art Gallery
+          </h1>
+          <ProductInfoPanel
+            product={showcaseProducts[0] || null}
+            loading={loading}
+            error={error}
+            onRetry={retryFetch}
+            activeIndex={0}
+            totalCount={showcaseProducts.length}
+            visible
+          />
+        </section>
+      )}
+      <div className={!stageMounted ? 'pointer-events-none absolute inset-0 opacity-0' : undefined}>
+        <LivingRoomShowcase
+          products={showcaseProducts}
+          collections={galleryCollections}
+          loading={loading}
+          error={error}
+          onRetry={retryFetch}
+          onMounted={handleStageMounted}
+        />
+      </div>
+    </div>
   );
 }

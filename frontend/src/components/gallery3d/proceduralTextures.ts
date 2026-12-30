@@ -15,12 +15,26 @@ const textureCache = new Map<string, ProceduralPbrSet>();
 const singleTextureCache = new Map<string, THREE.CanvasTexture>();
 let leafTextureCache: BotanicalLeafTextureSet | null = null;
 
+function isLowSpecClient(): boolean {
+  if (typeof window === 'undefined') return false;
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return (
+    window.innerWidth < 768 ||
+    (typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 4) ||
+    (typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 4)
+  );
+}
+
+function getProceduralSize(desktopSize = 512): number {
+  return isLowSpecClient() ? Math.min(256, desktopSize) : desktopSize;
+}
+
 function configureTexture(
   canvas: HTMLCanvasElement,
   repeatX: number,
   repeatY: number,
   isColor: boolean,
-  anisotropy = 8
+  anisotropy = isLowSpecClient() ? 2 : 4
 ): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
@@ -49,7 +63,8 @@ export function getWoodPlankTextures(repeatX = 5, repeatY = 5): ProceduralPbrSet
   const cached = textureCache.get(key);
   if (cached) return cached;
 
-  const size = 512;
+  const size = getProceduralSize(512);
+  const grainStrokeCount = size < 512 ? 32 : 72;
   const colorCanvas = document.createElement('canvas');
   colorCanvas.width = size;
   colorCanvas.height = size;
@@ -87,7 +102,7 @@ export function getWoodPlankTextures(repeatX = 5, repeatY = 5): ProceduralPbrSet
     bCtx.fillRect(0, y0, size, plankH);
 
     // Organic oak grain waves along plank length
-    for (let s = 0; s < 72; s += 1) {
+    for (let s = 0; s < grainStrokeCount; s += 1) {
       const sy = y0 + rand() * plankH;
       const alpha = 0.035 + rand() * 0.075;
       ctx.strokeStyle =
@@ -157,7 +172,8 @@ export function getPlasterWallTextures(repeatX = 3, repeatY = 2): ProceduralPbrS
   const cached = textureCache.get(key);
   if (cached) return cached;
 
-  const size = 512;
+  const size = getProceduralSize(512);
+  const plasterSpotCount = size < 512 ? 220 : 650;
   const colorCanvas = document.createElement('canvas');
   colorCanvas.width = size;
   colorCanvas.height = size;
@@ -174,7 +190,7 @@ export function getPlasterWallTextures(repeatX = 3, repeatY = 2): ProceduralPbrS
   bCtx.fillRect(0, 0, size, size);
 
   const rand = mulberry32(9012);
-  for (let i = 0; i < 650; i += 1) {
+  for (let i = 0; i < plasterSpotCount; i += 1) {
     const x = rand() * size;
     const y = rand() * size;
     const r = 12 + rand() * 38;
@@ -517,8 +533,9 @@ export function getOutdoorFoliageTexture(): THREE.CanvasTexture {
   const cached = singleTextureCache.get('outdoor-foliage');
   if (cached) return cached;
 
-  const width = 512;
-  const height = 512;
+  const width = getProceduralSize(512);
+  const height = width;
+  const foliageSpotCount = width < 512 ? 85 : 180;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -533,7 +550,7 @@ export function getOutdoorFoliageTexture(): THREE.CanvasTexture {
 
   const rand = mulberry32(8842);
   ctx.filter = 'blur(4px)';
-  for (let i = 0; i < 180; i += 1) {
+  for (let i = 0; i < foliageSpotCount; i += 1) {
     const cx = rand() * width;
     const cy = height * 0.16 + rand() * (height * 0.8);
     const r = 12 + rand() * 34;

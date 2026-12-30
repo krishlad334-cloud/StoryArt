@@ -15,6 +15,7 @@ export function StoreFooter() {
   const user = useStoryArtStore((s) => s.user);
   const pushToast = useStoryArtStore((s) => s.pushToast);
   const isAdminUser = Boolean(user && user.role !== 'customer');
+  const protectedPrefetch = user ? undefined : false;
 
   const isLandingPage = pathname === '/' || pathname === '/landing';
   if (!isLandingPage) {
@@ -70,27 +71,27 @@ export function StoreFooter() {
             </h3>
             <ul className="mt-3 space-y-2 text-sm text-brown-muted sm:mt-4 sm:space-y-2.5">
               <li>
-                <Link href="/shop?category=wall-art" className="hover:text-brown">
+                <Link href="/shop?category=wall-art" prefetch={protectedPrefetch} className="hover:text-brown">
                   Wall Art
                 </Link>
               </li>
               <li>
-                <Link href="/shop?category=canvas-art" className="hover:text-brown">
+                <Link href="/shop?category=canvas-art" prefetch={protectedPrefetch} className="hover:text-brown">
                   Canvas Art
                 </Link>
               </li>
               <li>
-                <Link href="/shop?category=abstract-art" className="hover:text-brown">
+                <Link href="/shop?category=abstract-art" prefetch={protectedPrefetch} className="hover:text-brown">
                   Abstract Canvas
                 </Link>
               </li>
               <li>
-                <Link href="/shop?category=roller-blinds" className="hover:text-brown">
+                <Link href="/shop?category=roller-blinds" prefetch={protectedPrefetch} className="hover:text-brown">
                   Printed Roller Blinds
                 </Link>
               </li>
               <li>
-                <Link href="/auction" className="hover:text-brown">
+                <Link href="/auction" prefetch={protectedPrefetch} className="hover:text-brown">
                   Live Canvas Auctions
                 </Link>
               </li>
@@ -109,7 +110,7 @@ export function StoreFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/contact" className="hover:text-brown">
+                <Link href="/contact" prefetch={protectedPrefetch} className="hover:text-brown">
                   Contact Concierge
                 </Link>
               </li>
@@ -119,7 +120,7 @@ export function StoreFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/track-order" className="hover:text-brown">
+                <Link href="/track-order" prefetch={protectedPrefetch} className="hover:text-brown">
                   Track Order
                 </Link>
               </li>
@@ -175,6 +176,7 @@ export function StoreFooter() {
             <span>Insured Pan-India Delivery · Secure Razorpay Payments</span>
             <Link
               href={isAdminUser ? '/admin/dashboard' : '/admin/login'}
+              prefetch={false}
               className="inline-flex h-9 items-center gap-1.5 rounded-[3px] border border-brown/30 bg-white/80 px-3.5 text-xs font-semibold uppercase tracking-wider text-brown transition-colors hover:border-brown hover:bg-white"
             >
               <ShieldCheck className="h-3.5 w-3.5 text-terracotta" />

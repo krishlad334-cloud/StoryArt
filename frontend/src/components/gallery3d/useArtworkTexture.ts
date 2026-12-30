@@ -76,7 +76,7 @@ function buildCroppedCanvasTexture(
 
   const cropped = new THREE.CanvasTexture(canvas);
   cropped.colorSpace = THREE.SRGBColorSpace;
-  cropped.anisotropy = typeof window !== 'undefined' && window.innerWidth < 768 ? 2 : 8;
+  cropped.anisotropy = typeof window !== 'undefined' && window.innerWidth < 768 ? 1 : 4;
   cropped.minFilter = THREE.LinearMipmapLinearFilter;
   cropped.magFilter = THREE.LinearFilter;
   cropped.generateMipmaps = true;
@@ -87,7 +87,7 @@ function buildCroppedCanvasTexture(
 }
 
 function loadImageTextureViaFetchCors(url: string): Promise<THREE.Texture | null> {
-  return fetch(url, { mode: 'cors', cache: 'no-store' })
+  return fetch(url, { mode: 'cors', cache: 'default' })
     .then((res) => (res.ok ? res.blob() : Promise.reject(new Error('HTTP error'))))
     .then(
       (blob) =>
@@ -135,7 +135,7 @@ function loadTextureSafe(url: string): Promise<THREE.Texture | null> {
     }
     finalTex.colorSpace = THREE.SRGBColorSpace;
     finalTex.anisotropy =
-      typeof window !== 'undefined' && window.innerWidth < 768 ? 2 : 8;
+      typeof window !== 'undefined' && window.innerWidth < 768 ? 1 : 4;
     finalTex.minFilter = THREE.LinearMipmapLinearFilter;
     finalTex.magFilter = THREE.LinearFilter;
     finalTex.generateMipmaps = true;

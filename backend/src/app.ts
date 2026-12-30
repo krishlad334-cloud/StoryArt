@@ -1,6 +1,7 @@
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import cors, { CorsOptions } from 'cors';
+import crypto from 'crypto';
 import express, { Request, Response } from 'express';
 import fs from 'fs/promises';
 import helmet from 'helmet';
@@ -140,10 +141,19 @@ export const createApp = () => {
       return;
     }
 
+    const etag = `"${data.length.toString(16)}-${crypto.createHash('sha1').update(data).digest('hex').slice(0, 16)}"`;
     res.setHeader('Content-Type', detectedMime);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'");
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('ETag', etag);
+
+    const ifNoneMatch = req.headers['if-none-match'];
+    if (ifNoneMatch && (ifNoneMatch === etag || ifNoneMatch.split(',').map((s) => s.trim()).includes(etag))) {
+      res.status(304).end();
+      return;
+    }
+
     res.send(data);
   });
 

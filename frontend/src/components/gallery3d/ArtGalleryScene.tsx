@@ -28,6 +28,7 @@ interface ArtGallerySceneProps {
   collections?: GalleryCollectionSection[];
   activeCollectionIndex?: number;
   inGalleryStage?: boolean;
+  showArtworks?: boolean;
   progressRef?: React.MutableRefObject<number>;
   lowPower?: boolean;
 }
@@ -437,6 +438,7 @@ export function ArtGalleryScene({
   collections = [],
   activeCollectionIndex = 0,
   inGalleryStage = true,
+  showArtworks = true,
   lowPower = false,
 }: ArtGallerySceneProps) {
   const concreteFloor = useMemo(() => getPolishedConcreteTextures(4, 24), []);
@@ -479,8 +481,8 @@ export function ArtGalleryScene({
 
   return (
     <group name="luxury-art-gallery">
-      {/* BASE SATIN CONCRETE FLOOR SLAB (USED ON LITE TIER) */}
-      {lowPower && (
+      {/* BASE SATIN CONCRETE FLOOR SLAB (USED ON LITE TIER OR BEFORE GALLERY STAGE) */}
+      {(lowPower || !showArtworks) && (
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
           position={[-12.25, 0.001, hallCenterZ]}
@@ -499,12 +501,12 @@ export function ArtGalleryScene({
         </mesh>
       )}
 
-      {/* REAL-TIME MIRRORED EPOXY CONCRETE REFLECTIONS (PRE-WARMED AT BOOT, ZERO MID-SCROLL STALL) */}
-      {!lowPower && (
+      {/* REAL-TIME MIRRORED EPOXY CONCRETE REFLECTIONS (MOUNTED ONCE GALLERY ACTIVATES) */}
+      {!lowPower && showArtworks && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-12.25, 0.002, hallCenterZ]}>
           <planeGeometry args={[16.5, hallLengthZ]} />
           <MeshReflectorMaterial
-            resolution={384}
+            resolution={256}
             blur={[0, 0]}
             mirror={0.78}
             mixBlur={0}
@@ -724,7 +726,7 @@ export function ArtGalleryScene({
       />
 
       {/* WINDOWED GALLERY PAINTINGS & LIGHT CONES ALONG U-LOOP CORRIDOR */}
-      {collections.map((collection, colIdx) => {
+      {showArtworks && collections.map((collection, colIdx) => {
         const art = collection.artworks[0];
         if (!art) return null;
         const artZ = art.position[2];

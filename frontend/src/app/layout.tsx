@@ -2,8 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Cormorant_Garamond, Manrope } from 'next/font/google';
 import './globals.css';
 import { AppProviders } from '@/components/providers/AppProviders';
-import { CartDrawer } from '@/components/shop/CartDrawer';
-import { QuickViewModal } from '@/components/shop/QuickViewModal';
+import { GlobalOverlays } from '@/components/providers/GlobalOverlays';
 import { BRAND_INFO, getSiteUrl } from '@/lib/siteConfig';
 
 const cormorantGaramond = Cormorant_Garamond({
@@ -117,8 +116,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-screen bg-ivory text-brown antialiased">
         <AppProviders>
           {children}
-          <CartDrawer />
-          <QuickViewModal />
+          <GlobalOverlays />
         </AppProviders>
       </body>
     </html>

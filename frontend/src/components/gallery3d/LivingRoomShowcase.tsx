@@ -230,6 +230,7 @@ interface LivingRoomShowcaseProps {
   loading: boolean;
   error: string | null;
   onRetry: () => void;
+  onMounted?: () => void;
 }
 
 /**
@@ -245,6 +246,7 @@ export function LivingRoomShowcase({
   loading,
   error,
   onRetry,
+  onMounted,
 }: LivingRoomShowcaseProps) {
   const showcaseItems = useMemo(() => {
     if (products && products.length > 0) return products;
@@ -264,6 +266,7 @@ export function LivingRoomShowcase({
   const [lowPower, setLowPower] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [canvasReady, setCanvasReady] = useState(false);
+  const [galleryWarmed, setGalleryWarmed] = useState(false);
   const [expState, setExpState] = useState<{
     sceneId: GallerySceneId;
     activeLivingIndex: number;
@@ -286,6 +289,10 @@ export function LivingRoomShowcase({
   const safeLivingIdx =
     livingCount > 0 ? Math.min(expState.activeLivingIndex, livingCount - 1) : 0;
   const activeProduct = livingCount > 0 ? showcaseItems[safeLivingIdx] : null;
+
+  useEffect(() => {
+    onMounted?.();
+  }, [onMounted]);
 
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -318,7 +325,34 @@ export function LivingRoomShowcase({
     };
   }, []);
 
-  // Preload adjacent Living Room or Showroom Gallery textures cleanly
+  // Preload adjacent Living Room or Showroom Gallery textures only after first paint settles or scroll starts
+  useEffect(() => {
+    if (!canvasReady || lowPower || expState.inGalleryStage || galleryWarmed) {
+      return undefined;
+    }
+    let timerId: number | null = null;
+    const warmFirstBay = () => {
+      const bay0Art = collections[0]?.artworks[0];
+      if (bay0Art) {
+        preloadArtworkTexture(bay0Art.imageUrl, bay0Art.fallbackUrl);
+      }
+      setGalleryWarmed(true);
+    };
+
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (w.requestIdleCallback) {
+      const idleId = w.requestIdleCallback(warmFirstBay, { timeout: 2400 });
+      return () => w.cancelIdleCallback?.(idleId);
+    }
+    timerId = window.setTimeout(warmFirstBay, 1800);
+    return () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, [canvasReady, lowPower, expState.inGalleryStage, galleryWarmed, collections]);
+
   useEffect(() => {
     if (expState.sceneId === 'living-room') {
       if (livingCount > 1) {
@@ -330,18 +364,12 @@ export function LivingRoomShowcase({
           );
         }
       }
-      for (const bayIdx of [0, 1, 2]) {
-        const bayArt = collections[bayIdx]?.artworks[0];
-        if (bayArt) {
-          preloadArtworkTexture(bayArt.imageUrl, bayArt.fallbackUrl);
-        }
-      }
       return;
     }
 
     if (expState.inGalleryStage && galleryCount > 0) {
       const idx = Math.max(0, expState.activeCollectionIndex);
-      for (const offset of [1, 2, -1]) {
+      for (const offset of [0, 1, 2, -1]) {
         const neighbor = collections[idx + offset]?.artworks[0];
         if (neighbor) {
           preloadArtworkTexture(neighbor.imageUrl, neighbor.fallbackUrl);
@@ -657,7 +685,7 @@ export function LivingRoomShowcase({
               <div className="absolute inset-0 z-10 h-full w-full">
                 <Canvas
                   shadows={!lowPower}
-                  dpr={lowPower ? [1, 1.15] : isMobile ? [1, 1.35] : [1, 1.75]}
+                  dpr={lowPower ? [1, 1.1] : isMobile ? [1, 1.25] : [1, 1.5]}
                   camera={{
                     position: [0.35, isMobile ? 1.44 : 1.48, isMobile ? 9.85 : 7.42],
                     fov: isMobile ? 70 : 46,
@@ -695,6 +723,7 @@ export function LivingRoomShowcase({
                     totalProducts={livingCount}
                     activeCollectionIndex={expState.activeCollectionIndex}
                     inGalleryStage={expState.inGalleryStage}
+                    showGalleryArtworks={expState.sceneId !== 'living-room' || galleryWarmed}
                     lowPower={lowPower}
                     reducedMotion={reducedMotion}
                     showPhase2Canvas
