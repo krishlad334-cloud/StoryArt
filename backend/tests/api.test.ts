@@ -244,21 +244,22 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(adminAllowed.body.data.metrics.totalProducts).toBeGreaterThanOrEqual(10);
   });
 
-  it('Allows public landing APIs while requiring authentication across shop, catalog, cart, orders, auctions, uploads, payments, and contact', async () => {
-    const publicLandingRes = await Promise.all([
+  it('Allows public catalog, homepage & auction browse APIs while requiring authentication for cart, orders, bidding, uploads, payments, and contact', async () => {
+    const publicRes = await Promise.all([
       request(app).get('/api/v1/health'),
       request(app).get('/api/v1/homepage'),
       request(app).get('/api/v1/settings'),
+      request(app).get('/api/v1/products'),
+      request(app).get('/api/v1/categories'),
+      request(app).get('/api/v1/auctions'),
     ]);
-    for (const res of publicLandingRes) {
+    for (const res of publicRes) {
       expect(res.status).toBe(200);
     }
 
     const protectedRequests = await Promise.all([
-      request(app).get('/api/v1/products'),
-      request(app).get('/api/v1/categories'),
-      request(app).get('/api/v1/auctions'),
       request(app).get('/api/v1/cart'),
+      request(app).get('/api/v1/auctions/my-bids'),
       request(app).post('/api/v1/orders').send({}),
       request(app).post('/api/v1/orders/track-lookup').send({ orderNumber: 'SA-ANY', email: 'a@b.com' }),
       request(app).get('/api/v1/payments/config'),

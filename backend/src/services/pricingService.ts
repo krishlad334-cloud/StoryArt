@@ -190,6 +190,8 @@ export const calculateOrderTotals = (params: {
     config: params.config,
   });
 
+  const freeShippingThreshold =
+    params.config?.freeShippingThreshold ?? env.freeShippingThreshold;
   const taxRatePercent = params.config?.taxRatePercent ?? env.taxRatePercent;
   const taxTotal = Math.round((discountedSubtotal * taxRatePercent) / 100);
   const grandTotal = Math.max(0, discountedSubtotal + shippingFee + taxTotal);
@@ -198,6 +200,7 @@ export const calculateOrderTotals = (params: {
     subtotal: params.subtotal,
     discountTotal: params.discountTotal,
     shippingFee,
+    freeShippingThreshold,
     taxRatePercent,
     taxTotal,
     grandTotal,

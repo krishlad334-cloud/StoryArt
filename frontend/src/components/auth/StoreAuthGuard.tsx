@@ -5,8 +5,17 @@ import { usePathname, useRouter } from 'next/navigation';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { useStoryArtStore } from '@/store/useStore';
 
-const PUBLIC_STORE_EXACT = new Set(['/', '/landing', '/about', '/faq']);
-const PUBLIC_STORE_PREFIXES = ['/policies'];
+const PUBLIC_STORE_EXACT = new Set([
+  '/',
+  '/landing',
+  '/about',
+  '/faq',
+  '/shop',
+  '/collections',
+  '/auction',
+  '/contact',
+]);
+const PUBLIC_STORE_PREFIXES = ['/policies', '/product', '/auction'];
 
 function isPublicStorefrontPath(pathname: string): boolean {
   if (PUBLIC_STORE_EXACT.has(pathname)) return true;

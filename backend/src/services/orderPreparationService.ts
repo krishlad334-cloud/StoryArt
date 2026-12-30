@@ -106,9 +106,16 @@ export const prepareCheckoutItems = async (params: {
       throw new AppError(`Variant unavailable for ${product.title}`, 400, 'VARIANT_UNAVAILABLE');
     }
 
-    const baseUnit = variant
-      ? variant.discountPrice ?? variant.price
-      : product.discountPrice ?? product.basePrice;
+    const rawUnitPrice = variant ? variant.price : product.basePrice;
+    const rawDiscountPrice = variant ? variant.discountPrice : product.discountPrice;
+    const safeDiscountPrice =
+      typeof rawDiscountPrice === 'number' &&
+      Number.isFinite(rawDiscountPrice) &&
+      rawDiscountPrice > 0 &&
+      rawDiscountPrice < rawUnitPrice
+        ? rawDiscountPrice
+        : undefined;
+    const baseUnit = safeDiscountPrice ?? rawUnitPrice;
 
     const customExtra = reqItem.customConfig ? calculateCustomFrameExtra(reqItem.customConfig) : 0;
     const effectiveUnitPrice = baseUnit + customExtra;

@@ -1,12 +1,15 @@
 'use client';
 
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { ContactShadows, Environment, Lightformer } from '@react-three/drei';
-import { ArtGalleryScene } from './ArtGalleryScene';
 import { LivingRoomCanvasMount } from './LivingRoomCanvasMount';
 import { RoomEnvironment } from './RoomEnvironment';
 import { SofaModel } from './SofaModel';
 import type { FeaturedCanvasProduct, GalleryCollectionSection } from './types';
+
+const ArtGalleryScene = lazy(() =>
+  import('./ArtGalleryScene').then((mod) => ({ default: mod.ArtGalleryScene }))
+);
 
 interface LivingRoomSceneProps {
   product?: FeaturedCanvasProduct | null;
@@ -103,15 +106,17 @@ export function LivingRoomScene({
         />
       )}
 
-      {/* Phase 5 Luxury 3D Art Gallery Wing */}
-      {collections.length > 0 && (
-        <ArtGalleryScene
-          collections={collections}
-          activeCollectionIndex={activeCollectionIndex}
-          inGalleryStage={inGalleryStage}
-          showArtworks={showGalleryArtworks}
-          lowPower={lowPower}
-        />
+      {/* Phase 5 Luxury 3D Art Gallery Wing (lazy code-split until visitor scrolls or room settles) */}
+      {collections.length > 0 && showGalleryArtworks && (
+        <Suspense fallback={null}>
+          <ArtGalleryScene
+            collections={collections}
+            activeCollectionIndex={activeCollectionIndex}
+            inGalleryStage={inGalleryStage}
+            showArtworks={showGalleryArtworks}
+            lowPower={lowPower}
+          />
+        </Suspense>
       )}
     </group>
   );

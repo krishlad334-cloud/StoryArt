@@ -12,6 +12,7 @@ import {
   getCanvasArtworkImageUrl,
   getCanvasCategoryLabel,
   isRollerBlindProduct,
+  resolveProductPrice,
 } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { Product } from '@/types';
@@ -32,8 +33,10 @@ export function ProductCard({ product }: { product: Product }) {
   const secondaryImageUrl = product.images[1]?.url
     ? getCanvasArtworkImageUrl(product.slug, product.images[1].url)
     : null;
-  const activePrice = product.discountPrice ?? product.basePrice;
-  const hasDiscount = Boolean(product.discountPrice && product.discountPrice < product.basePrice);
+  const { sellingPrice: activePrice, originalPrice, hasDiscount } = resolveProductPrice(
+    product.basePrice,
+    product.discountPrice
+  );
   const isLandscape = product.orientation === 'landscape';
   const cardBadgeClass =
     'px-2 py-0.5 text-[9px] font-semibold leading-tight tracking-[0.12em] shadow-xs sm:px-2.5 sm:text-[10px]';
@@ -219,9 +222,9 @@ export function ProductCard({ product }: { product: Product }) {
             <span className="text-sm font-semibold tabular-nums text-brown sm:text-[15px]">
               {formatINR(activePrice)}
             </span>
-            {hasDiscount && (
+            {hasDiscount && originalPrice !== null && (
               <span className="text-[11px] text-brown-soft line-through tabular-nums sm:text-xs">
-                {formatINR(product.basePrice)}
+                {formatINR(originalPrice)}
               </span>
             )}
           </div>

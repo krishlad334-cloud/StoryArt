@@ -58,6 +58,10 @@ export function GalleryOverlayHud({
           <span className="font-serif text-lg font-semibold leading-none tracking-[0.02em] tabular-nums text-[#183D34] sm:text-xl">
             {formatINR(price)}
           </span>
+          <ArrowUpRight
+            className="h-3.5 w-3.5 text-[#28594B]/70 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#183D34]"
+            aria-hidden="true"
+          />
           <span
             className="h-px w-6 bg-[#B89B66] transition-all group-hover:w-8"
             aria-hidden="true"

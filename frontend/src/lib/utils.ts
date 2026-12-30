@@ -104,6 +104,27 @@ export function formatINR(amount: number): string {
   }).format(Number.isFinite(amount) ? amount : 0);
 }
 
+/** Resolves effective selling price while guarding against invalid discountPrice >= basePrice. */
+export function resolveProductPrice(
+  basePrice?: number | null,
+  discountPrice?: number | null
+): { sellingPrice: number; originalPrice: number | null; hasDiscount: boolean } {
+  const safeBase =
+    typeof basePrice === 'number' && Number.isFinite(basePrice) && basePrice > 0 ? basePrice : 0;
+  const validDiscount =
+    typeof discountPrice === 'number' &&
+    Number.isFinite(discountPrice) &&
+    discountPrice > 0 &&
+    (safeBase === 0 || discountPrice < safeBase);
+  const sellingPrice = validDiscount ? (discountPrice as number) : safeBase;
+  const hasDiscount = Boolean(validDiscount && safeBase > sellingPrice);
+  return {
+    sellingPrice,
+    originalPrice: hasDiscount ? safeBase : null,
+    hasDiscount,
+  };
+}
+
 export function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return '0 KB';
   const units = ['B', 'KB', 'MB', 'GB'];

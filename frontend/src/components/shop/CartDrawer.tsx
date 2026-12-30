@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Minus, Plus, ShoppingBag, Trash2, X, ArrowRight } from 'lucide-react';
+import { FreeShippingProgress } from './FreeShippingProgress';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { Button } from '@/components/ui/primitives';
 import {
@@ -160,6 +161,13 @@ export function CartDrawer() {
 
             {cart.items.length > 0 && (
               <div className="safe-pb border-t border-border bg-white p-6">
+                <FreeShippingProgress
+                  subtotal={cart.pricing.subtotal}
+                  discountTotal={cart.pricing.discountTotal}
+                  shippingFee={cart.pricing.shippingFee}
+                  freeShippingThreshold={cart.pricing.freeShippingThreshold}
+                  hasPhysicalItems={cart.hasPhysicalItems}
+                />
                 <div className="space-y-1.5 text-sm">
                   <div className="flex justify-between text-brown-muted">
                     <span>Subtotal</span>

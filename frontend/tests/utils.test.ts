@@ -19,6 +19,7 @@ import {
   resolveBackendUrl,
   resolveImageUrl,
   resolveLocalhostUrl,
+  resolveProductPrice,
 } from '../src/lib/utils';
 
 describe('STORY ART Frontend Utilities', () => {
@@ -223,6 +224,24 @@ describe('STORY ART Frontend Utilities', () => {
         value: prevNav,
       });
     }
+  });
+
+  it('guards against discount prices higher than or equal to base price', () => {
+    expect(resolveProductPrice(4990, 5000)).toEqual({
+      sellingPrice: 4990,
+      originalPrice: null,
+      hasDiscount: false,
+    });
+    expect(resolveProductPrice(6490, 5490)).toEqual({
+      sellingPrice: 5490,
+      originalPrice: 6490,
+      hasDiscount: true,
+    });
+    expect(resolveProductPrice(4690, null)).toEqual({
+      sellingPrice: 4690,
+      originalPrice: null,
+      hasDiscount: false,
+    });
   });
 });
 

@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { authenticate } from '../../middlewares/auth';
 import { Category } from '../../models/Category';
 import { Product } from '../../models/Product';
 import { AppError } from '../../utils/AppError';
@@ -9,7 +8,6 @@ import { canvasProductFilter, getCanvasCategoryIds } from '../../utils/canvasCat
 import { getOrSetCache } from '../../utils/memoryCache';
 
 const router = Router();
-router.use(authenticate);
 
 router.get(
   '/',
@@ -33,7 +31,7 @@ router.get(
           !/frame|digital|template/i.test(category.slug)
       );
     });
-    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
     return sendSuccess(res, visibleCategories);
   })
 );
@@ -77,7 +75,7 @@ router.get(
       throw new AppError('Category not found', 404, 'CATEGORY_NOT_FOUND');
     }
 
-    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
     return sendSuccess(res, data);
   })
 );

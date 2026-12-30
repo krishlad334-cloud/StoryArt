@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Minus, Plus, ShoppingBag, Tag, Trash2, ArrowRight, X } from 'lucide-react';
+import { FreeShippingProgress } from '@/components/shop/FreeShippingProgress';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import {
@@ -152,6 +153,15 @@ export default function CartPage() {
           <aside className="lg:col-span-4">
             <div className="sticky top-28 rounded-[4px] border border-border bg-white p-6 shadow-card">
               <h2 className="font-serif text-2xl font-medium text-brown">Order Summary</h2>
+              <div className="mt-4">
+                <FreeShippingProgress
+                  subtotal={cart.pricing.subtotal}
+                  discountTotal={cart.pricing.discountTotal}
+                  shippingFee={cart.pricing.shippingFee}
+                  freeShippingThreshold={cart.pricing.freeShippingThreshold}
+                  hasPhysicalItems={cart.hasPhysicalItems}
+                />
+              </div>
 
               {/* Coupon Form */}
               <form onSubmit={handleApplyCoupon} className="mt-5 flex gap-2">

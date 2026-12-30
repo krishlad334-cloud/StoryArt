@@ -97,6 +97,7 @@ export const hydrateCartSummary = async (
         subtotal: 0,
         discountTotal: 0,
         shippingFee: 0,
+        freeShippingThreshold: runtimePricing.freeShippingThreshold,
         taxRatePercent: runtimePricing.taxRatePercent,
         taxTotal: 0,
         grandTotal: 0,

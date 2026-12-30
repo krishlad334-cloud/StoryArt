@@ -111,7 +111,17 @@ export function StoreHeader() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  prefetch={user ? undefined : false}
+                  prefetch={
+                    user ||
+                    link.href === '/' ||
+                    link.href.startsWith('/shop') ||
+                    link.href === '/collections' ||
+                    link.href === '/auction' ||
+                    link.href === '/about' ||
+                    link.href === '/contact'
+                      ? undefined
+                      : false
+                  }
                   className={cn(
                     'relative whitespace-nowrap py-1 text-[13px] font-medium tracking-[0.02em] transition-colors',
                     active
@@ -196,7 +206,6 @@ export function StoreHeader() {
 
             <Link
               href="/shop"
-              prefetch={user ? undefined : false}
               className="ml-1.5 hidden items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-brown/40 px-3 py-2 text-xs font-medium text-brown transition-colors hover:border-brown hover:bg-champagne/60 lg:inline-flex xl:px-3.5"
             >
               <span>Shop Canvas Art</span>

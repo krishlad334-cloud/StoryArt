@@ -31,6 +31,7 @@ const emptyCart: CartSummary = {
     subtotal: 0,
     discountTotal: 0,
     shippingFee: 0,
+    freeShippingThreshold: 2500,
     taxRatePercent: 12,
     taxTotal: 0,
     grandTotal: 0,

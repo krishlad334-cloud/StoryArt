@@ -98,6 +98,11 @@ export interface Product {
   ratingAvg: number;
   ratingCount: number;
   soldCount: number;
+  seo?: {
+    title?: string;
+    description?: string;
+    keywords?: string[];
+  };
 }
 
 export interface CustomFrameConfig {
@@ -142,6 +147,7 @@ export interface CartSummary {
     subtotal: number;
     discountTotal: number;
     shippingFee: number;
+    freeShippingThreshold?: number;
     taxRatePercent: number;
     taxTotal: number;
     grandTotal: number;
@@ -247,6 +253,7 @@ export interface OrderRecord {
     discountTotal: number;
     couponCode?: string;
     shippingFee: number;
+    freeShippingThreshold?: number;
     taxRatePercent: number;
     taxTotal: number;
     grandTotal: number;

@@ -12,6 +12,7 @@ import {
   getCanvasArtworkImageUrl,
   getCanvasProductDescription,
   getCanvasVariantLabel,
+  resolveProductPrice,
 } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 
@@ -38,9 +39,9 @@ export function QuickViewModal() {
 
   const activeVariant =
     product.variants.find((v) => v._id === selectedVariantId) || product.variants[0];
-  const price = activeVariant
-    ? activeVariant.discountPrice ?? activeVariant.price
-    : product.discountPrice ?? product.basePrice;
+  const { sellingPrice: price } = activeVariant
+    ? resolveProductPrice(activeVariant.price, activeVariant.discountPrice)
+    : resolveProductPrice(product.basePrice, product.discountPrice);
 
   const handleAdd = async () => {
     if (!user) {

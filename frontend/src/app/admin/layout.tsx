@@ -336,9 +336,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <div className="hidden truncate text-[10px] uppercase tracking-[0.2em] text-brown-muted lg:block">
                   Story Art Admin
                 </div>
-                <div className="truncate font-serif text-base font-medium text-brown sm:text-xl">
+                <h1 className="truncate font-serif text-base font-medium text-brown sm:text-xl">
                   {pageTitle}
-                </div>
+                </h1>
               </div>
             </div>
 

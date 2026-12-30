@@ -71,27 +71,27 @@ export function StoreFooter() {
             </h3>
             <ul className="mt-3 space-y-2 text-sm text-brown-muted sm:mt-4 sm:space-y-2.5">
               <li>
-                <Link href="/shop?category=wall-art" prefetch={protectedPrefetch} className="hover:text-brown">
+                <Link href="/shop?category=wall-art" className="hover:text-brown">
                   Wall Art
                 </Link>
               </li>
               <li>
-                <Link href="/shop?category=canvas-art" prefetch={protectedPrefetch} className="hover:text-brown">
+                <Link href="/shop?category=canvas-art" className="hover:text-brown">
                   Canvas Art
                 </Link>
               </li>
               <li>
-                <Link href="/shop?category=abstract-art" prefetch={protectedPrefetch} className="hover:text-brown">
+                <Link href="/shop?category=abstract-art" className="hover:text-brown">
                   Abstract Canvas
                 </Link>
               </li>
               <li>
-                <Link href="/shop?category=roller-blinds" prefetch={protectedPrefetch} className="hover:text-brown">
+                <Link href="/shop?category=roller-blinds" className="hover:text-brown">
                   Printed Roller Blinds
                 </Link>
               </li>
               <li>
-                <Link href="/auction" prefetch={protectedPrefetch} className="hover:text-brown">
+                <Link href="/auction" className="hover:text-brown">
                   Live Canvas Auctions
                 </Link>
               </li>
@@ -110,7 +110,7 @@ export function StoreFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/contact" prefetch={protectedPrefetch} className="hover:text-brown">
+                <Link href="/contact" className="hover:text-brown">
                   Contact Concierge
                 </Link>
               </li>

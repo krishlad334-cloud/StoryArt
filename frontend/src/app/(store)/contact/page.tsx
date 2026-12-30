@@ -1,13 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Mail, MapPin, Phone, CheckCircle2 } from 'lucide-react';
 import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Button, Input, Textarea } from '@/components/ui/primitives';
 import { apiFetch } from '@/lib/api';
+import { BRAND_INFO } from '@/lib/siteConfig';
 import { useStoryArtStore } from '@/store/useStore';
 
 export default function ContactPage() {
+  const router = useRouter();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -17,10 +20,20 @@ export default function ContactPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
+  const user = useStoryArtStore((s) => s.user);
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      pushToast({
+        title: 'Sign in required',
+        description: 'Please sign in to send an inquiry to our gallery curators.',
+        variant: 'default',
+      });
+      router.push('/login?redirect=%2Fcontact');
+      return;
+    }
     setSubmitting(true);
     try {
       await apiFetch('/contact', {
@@ -74,14 +87,14 @@ export default function ContactPage() {
               <Mail className="mt-0.5 h-5 w-5 text-terracotta" />
               <div>
                 <div className="font-semibold">Email</div>
-                <div className="text-brown-muted">storyart777@gmail.com</div>
+                <div className="text-brown-muted">{BRAND_INFO.email}</div>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <Phone className="mt-0.5 h-5 w-5 text-terracotta" />
               <div>
                 <div className="font-semibold">Atelier Telephone</div>
-                <div className="text-brown-muted">+91 99244 40196 (WhatsApp)</div>
+                <div className="text-brown-muted">{BRAND_INFO.phone} (WhatsApp)</div>
               </div>
             </div>
           </div>

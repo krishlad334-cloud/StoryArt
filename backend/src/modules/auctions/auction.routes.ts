@@ -17,7 +17,6 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { addressInputSchema } from '../../validators/commerce.validators';
 
 const router = Router();
-router.use(authenticate);
 
 const placeBidSchema = z.object({
   amount: z.number().positive(),

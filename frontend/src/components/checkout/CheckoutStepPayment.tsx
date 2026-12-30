@@ -46,7 +46,7 @@ export const INITIAL_PAYMENT_SELECTION: PaymentSelectionState = {
   cardName: '',
   cardExpiry: '',
   cardCvv: '',
-  enterCardInPopup: false,
+  enterCardInPopup: true,
   bankCode: 'HDFC',
   walletCode: 'amazonpay',
 };

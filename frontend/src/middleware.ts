@@ -5,8 +5,17 @@ const SESSION_REFRESH_COOKIE = 'story_art_session_refresh';
 const SESSION_ROLE_COOKIE = 'story_art_session_role';
 
 const PUBLIC_AUTH_ROUTES = ['/login', '/register', '/forgot-password', '/reset-password', '/admin/login'];
-const PUBLIC_STORE_EXACT = new Set(['/', '/landing', '/about', '/faq']);
-const PUBLIC_STORE_PREFIXES = ['/policies'];
+const PUBLIC_STORE_EXACT = new Set([
+  '/',
+  '/landing',
+  '/about',
+  '/faq',
+  '/shop',
+  '/collections',
+  '/auction',
+  '/contact',
+]);
+const PUBLIC_STORE_PREFIXES = ['/policies', '/product', '/auction'];
 const PUBLIC_ASSET_PREFIXES = ['/_next', '/api', '/images', '/uploads'];
 const PUBLIC_EXACT_PATHS = new Set([
   '/favicon.ico',
