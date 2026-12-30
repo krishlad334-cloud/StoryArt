@@ -11,7 +11,7 @@ import { SafeImage } from '@/components/ui/SafeImage';
 import { detectDevicePerformanceTier } from '@/lib/devicePerformance';
 import { GalleryFallbackShowcase } from './GalleryFallbackShowcase';
 import { ProductInfoPanel } from './ProductInfoPanel';
-import { buildShowcaseArtworksFromHomepage, GALLERY_COLLECTION_SPOTS } from './showcaseCatalog';
+import { buildShowcaseArtworksFromHomepage, resolveGalleryCollections } from './showcaseCatalog';
 import type { GallerySceneId } from './types';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -113,6 +113,10 @@ export function ScrollAnimationController({
     () => buildShowcaseArtworksFromHomepage(homepageData),
     [homepageData]
   );
+  const collectionSpots = useMemo(
+    () => resolveGalleryCollections(homepageData),
+    [homepageData]
+  );
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -212,15 +216,26 @@ export function ScrollAnimationController({
   };
 
   if (renderMode === 'fallback') {
-    return <GalleryFallbackShowcase artworks={artworks} />;
+    return (
+      <GalleryFallbackShowcase
+        artworks={artworks}
+        categories={homepageData?.categories || []}
+      />
+    );
   }
 
   const activeArtwork = artworks[activeProductIdx] || artworks[0];
-  const activeCollection =
-    GALLERY_COLLECTION_SPOTS[activeCollectionIdx] || GALLERY_COLLECTION_SPOTS[0];
+  const activeCollection = collectionSpots[activeCollectionIdx] || collectionSpots[0];
 
   return (
-    <CanvasErrorBoundary fallback={<GalleryFallbackShowcase artworks={artworks} />}>
+    <CanvasErrorBoundary
+      fallback={
+        <GalleryFallbackShowcase
+          artworks={artworks}
+          categories={homepageData?.categories || []}
+        />
+      }
+    >
       <section
         ref={wrapperRef}
         data-testid="storyart-3d-gallery-stage"
@@ -327,6 +342,7 @@ export function ScrollAnimationController({
         />
 
         {/* Scene 3 Luxury Art Gallery Collection Label */}
+        {activeCollection && (
         <div
           aria-hidden={!scene3BadgeVisible}
           className={`pointer-events-none absolute inset-x-3 bottom-[144px] z-30 flex justify-center transition-all duration-500 sm:bottom-8 ${
@@ -341,10 +357,10 @@ export function ScrollAnimationController({
             <div className="min-w-0">
               <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#28594B]">
                 <Compass className="h-3 w-3 text-[#B89B66]" />
-                Curated Wing 0{activeCollectionIdx + 1} / 0{GALLERY_COLLECTION_SPOTS.length}
+                Curated Wing 0{activeCollectionIdx + 1} / {String(collectionSpots.length).padStart(2, '0')}
               </p>
               <p className="mt-0.5 font-serif text-xl font-medium text-[#183D34] sm:text-2xl">
-                {activeCollection.label}
+                {activeCollection.name}
               </p>
               <p className="truncate text-xs text-[#4D5A52]">{activeCollection.subtitle}</p>
             </div>
@@ -357,6 +373,7 @@ export function ScrollAnimationController({
             </Link>
           </div>
         </div>
+        )}
 
         {/* Scene 4 Grand Exhibition Atrium Finale Overlay */}
         <div

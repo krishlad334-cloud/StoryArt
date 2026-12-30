@@ -21,12 +21,12 @@ function createAuctionForm() {
     productId: '',
     title: '',
     description: '',
-    artist: 'Story Art Atelier',
+    artist: '',
     medium: '',
     dimensions: '',
     startingBid: '',
     reservePrice: '',
-    minimumIncrement: '500',
+    minimumIncrement: '',
     startTime: getLocalDateTimeValue(),
     durationDays: 7,
     antiSnipingEnabled: true,
@@ -170,7 +170,7 @@ export default function AdminAuctionsPage() {
       productId: resolvedProductId,
       title: auction.title,
       description: auction.description || productObj?.description || '',
-      artist: auction.artworkDetails?.artist || 'Story Art Atelier',
+      artist: auction.artworkDetails?.artist || '',
       medium: auction.artworkDetails?.medium || 'Canvas',
       dimensions: auction.artworkDetails?.dimensions || '',
       startingBid: String(auction.startingBid),
@@ -330,6 +330,7 @@ export default function AdminAuctionsPage() {
                 min={100}
                 step={1}
                 required
+                placeholder="e.g. 500"
                 value={form.minimumIncrement}
                 onChange={(e) => setForm({ ...form, minimumIncrement: e.target.value })}
               />

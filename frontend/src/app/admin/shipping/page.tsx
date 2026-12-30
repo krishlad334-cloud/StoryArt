@@ -21,6 +21,7 @@ export default function AdminShippingPage() {
   const [courier, setCourier] = useState('');
   const [status, setStatus] = useState('in_transit');
   const [orderStatus, setOrderStatus] = useState('shipped');
+  const [location, setLocation] = useState('');
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const load = useCallback(() => {
@@ -50,7 +51,7 @@ export default function AdminShippingPage() {
           awbNumber: awb,
           currentStatus: status,
           orderFulfillmentStatus: orderStatus,
-          location: 'Surat Hub',
+          location: location.trim(),
           description: `Courier ${courier} · AWB ${awb} · ${status}`,
         }),
       });
@@ -71,7 +72,7 @@ export default function AdminShippingPage() {
       {editing && (
         <form
           onSubmit={handleUpdate}
-          className="grid gap-3 rounded-[4px] border border-terracotta bg-white p-5 shadow-card sm:grid-cols-5"
+          className="grid gap-3 rounded-[4px] border border-terracotta bg-white p-5 shadow-card sm:grid-cols-6"
         >
           <Input
             placeholder="Courier Name"
@@ -83,6 +84,12 @@ export default function AdminShippingPage() {
             placeholder="Shipment Status"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
+          />
+          <Input
+            required
+            placeholder="Transit Hub / City"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
           />
           <GallerySelect
             value={orderStatus}

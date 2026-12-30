@@ -22,6 +22,7 @@ import {
   getTotalExperienceUnits,
 } from './scrollProgressMath';
 import { preloadArtworkTexture } from './useArtworkTexture';
+import type { HomepageSection } from '@/types';
 import type { FeaturedCanvasProduct, GalleryCollectionSection, GallerySceneId } from './types';
 
 interface ErrorBoundaryState {
@@ -193,15 +194,21 @@ function LivingRoomFallbackContent({
       data-testid="living-room-fallback"
       className="relative h-full w-full overflow-hidden bg-[#EFE8DC]"
     >
-      <SafeImage
-        src="/images/hero-gallery.jpg"
-        fallbackSrc="/images/canvas-earth-horizon.jpg"
-        alt="Story Art Studio sunlit cream living room showroom"
-        width={1440}
-        height={880}
-        className="h-full w-full object-cover"
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#102C25]/45 via-transparent to-transparent" />
+      {product?.imageUrl ? (
+        <>
+          <SafeImage
+            src={product.imageUrl}
+            fallbackSrc={product.fallbackImageUrl}
+            alt={product.title}
+            width={1440}
+            height={880}
+            className="h-full w-full object-cover opacity-35"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#102C25]/45 via-transparent to-transparent" />
+        </>
+      ) : (
+        <div className="absolute inset-0 bg-gradient-to-b from-[#ECE4D6] via-[#F2ECE1] to-[#E5DBCA]" />
+      )}
       <ProductInfoPanel
         product={product}
         loading={loading}
@@ -227,6 +234,8 @@ interface LivingRoomShowcaseProps {
   products?: FeaturedCanvasProduct[];
   collections?: GalleryCollectionSection[];
   product?: FeaturedCanvasProduct | null;
+  brandName?: string;
+  sections?: HomepageSection[];
   loading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -243,6 +252,8 @@ export function LivingRoomShowcase({
   products,
   collections = [],
   product = null,
+  brandName,
+  sections = [],
   loading,
   error,
   onRetry,
@@ -756,6 +767,8 @@ export function LivingRoomShowcase({
           sceneId={expState.sceneId}
           collections={collections}
           activeCollectionIndex={expState.activeCollectionIndex}
+          brandName={brandName}
+          sections={sections}
           onBackToLivingRoom={() => handleSelectSlot(0)}
         />
       </section>

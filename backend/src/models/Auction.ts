@@ -55,7 +55,7 @@ const auctionSchema = new Schema<IAuction>(
     product: { type: Schema.Types.ObjectId, ref: 'Product', default: null, index: true },
     description: { type: String, required: true },
     artworkDetails: {
-      artist: { type: String, default: 'Story Art Atelier' },
+      artist: { type: String, default: '' },
       medium: { type: String, default: 'Canvas' },
       dimensions: { type: String, default: '' },
       yearCreated: { type: String, default: '' },

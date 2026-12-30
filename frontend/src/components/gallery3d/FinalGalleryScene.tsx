@@ -109,7 +109,7 @@ export function FinalGalleryScene({
           <group position={[0, 0.04, 0]}>
             <CanvasFrame3D
               artworkUrl={primary.imageUrl}
-              fallbackUrl="/images/showcase/portrait-gold-onyx-wave.jpg"
+              fallbackUrl={primary.fallbackUrl}
               widthMeters={1.76}
               heightMeters={2.05}
               frameTone="charcoal"
@@ -121,7 +121,7 @@ export function FinalGalleryScene({
         {leftWork && (
           <group position={[-2.18, 0.04, 0]}>
             <CanvasFrame3D
-              artworkUrl="/images/showcase/portrait-golden-tree.jpg"
+              artworkUrl={leftWork.imageUrl}
               fallbackUrl={leftWork.fallbackUrl}
               widthMeters={1.65}
               heightMeters={2.05}
@@ -134,7 +134,7 @@ export function FinalGalleryScene({
         {rightWork && (
           <group position={[2.18, 0.04, 0]}>
             <CanvasFrame3D
-              artworkUrl="/images/showcase/portrait-riverside-gold.jpg"
+              artworkUrl={rightWork.imageUrl}
               fallbackUrl={rightWork.fallbackUrl}
               widthMeters={1.65}
               heightMeters={2.05}

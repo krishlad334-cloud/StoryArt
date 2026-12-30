@@ -10,20 +10,12 @@ import { resolveImageUrl } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { Category } from '@/types';
 
-const CATEGORY_PRESET_IMAGES = [
-  { label: 'Earth Horizon Canvas', url: '/images/canvas-earth-horizon.jpg' },
-  { label: 'Living Room Canvas', url: '/images/canvas-art/wall-art-living-room.jpg' },
-  { label: 'Terracotta Impasto', url: '/images/impasto-terracotta-oak.jpg' },
-  { label: 'Eucalyptus Diptych', url: '/images/canvas-art/eucalyptus-diptych-canvas.jpg' },
-  { label: 'Emerald Roller Blind', url: '/images/roller-blinds/emerald-leaf-trellis-blind.jpg' },
-];
-
 export default function AdminCategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [displayOrder, setDisplayOrder] = useState(0);
-  const [image, setImage] = useState('/images/canvas-earth-horizon.jpg');
+  const [image, setImage] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const pushToast = useStoryArtStore((s) => s.pushToast);
@@ -49,7 +41,7 @@ export default function AdminCategoriesPage() {
     setName('');
     setDescription('');
     setDisplayOrder(0);
-    setImage('/images/canvas-earth-horizon.jpg');
+    setImage('');
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -84,7 +76,7 @@ export default function AdminCategoriesPage() {
         name: name.trim(),
         description: description.trim(),
         displayOrder: Number(displayOrder),
-        image: image.trim() || '/images/canvas-earth-horizon.jpg',
+        image: image.trim(),
       };
       if (editingId) {
         await apiFetch(`/admin/categories/${editingId}`, {
@@ -115,7 +107,7 @@ export default function AdminCategoriesPage() {
     setName(cat.name);
     setDescription(cat.description || '');
     setDisplayOrder(cat.displayOrder || 0);
-    setImage(cat.image || '/images/canvas-earth-horizon.jpg');
+    setImage(cat.image || '');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -216,20 +208,24 @@ export default function AdminCategoriesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
-          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[3px] border border-border bg-ivory">
-            <Image
-              src={resolveImageUrl(image)}
-              alt="Category preview"
-              width={40}
-              height={40}
-              unoptimized
-              className="h-full w-full object-cover"
-            />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[3px] border border-border bg-ivory">
+            {image.trim() ? (
+              <Image
+                src={resolveImageUrl(image)}
+                alt="Category preview"
+                width={40}
+                height={40}
+                unoptimized
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <ImagePlus className="h-4 w-4 text-brown-muted" />
+            )}
           </div>
           <Input
             value={image}
             onChange={(e) => setImage(e.target.value)}
-            placeholder="Category image URL"
+            placeholder="Category image URL (or click Upload)"
             className="min-w-[200px] flex-1"
           />
           <label className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[3px] border border-border bg-ivory px-3 font-medium text-brown hover:bg-champagne/40">
@@ -237,18 +233,6 @@ export default function AdminCategoriesPage() {
             <span>{uploading ? 'Uploading...' : 'Upload'}</span>
             <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
           </label>
-          <div className="flex w-full flex-wrap gap-1.5 pt-1">
-            {CATEGORY_PRESET_IMAGES.map((preset) => (
-              <button
-                key={preset.url}
-                type="button"
-                onClick={() => setImage(preset.url)}
-                className="rounded-[3px] border border-border bg-ivory px-2 py-1 text-[11px] text-brown hover:bg-champagne/50"
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
         </div>
       </form>
 

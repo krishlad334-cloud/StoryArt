@@ -24,7 +24,6 @@ import { recalculateProductRating } from '../reviews/review.routes';
 
 const router = Router();
 router.use(requireAdmin);
-const REPORT_EMAIL_RECIPIENT = 'storyart777@gmail.com';
 
 const createReportWorkbook = (
   type: string,
@@ -621,7 +620,7 @@ router.post(
   '/reports/email',
   requirePermission('reports:read'),
   validateRequest({ body: reportEmailBodySchema }),
-  asyncHandler(async (req, res) => {
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
     const type = String(req.query.type || 'sales');
     const format = String(req.query.format || 'xlsx').toLowerCase();
     if (!REPORT_TYPES.includes(type as (typeof REPORT_TYPES)[number])) {
@@ -631,7 +630,10 @@ router.post(
       throw new AppError('Report format must be csv or xlsx', 400, 'INVALID_REPORT_FORMAT');
     }
 
-    const recipient = req.body?.recipientEmail || REPORT_EMAIL_RECIPIENT;
+    const recipient = String(req.body?.recipientEmail || req.user?.email || '').trim();
+    if (!recipient) {
+      throw new AppError('Provide a recipient email address', 400, 'RECIPIENT_EMAIL_REQUIRED');
+    }
     const dataset = await buildReportDataset(type, {
       startDate: req.query.startDate,
       endDate: req.query.endDate,

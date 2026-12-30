@@ -20,6 +20,10 @@ export interface HomepagePayload {
   canvasCollection?: Product[];
   rollerBlinds?: Product[];
   liveAuctions: Auction[];
+  publicSettings?: {
+    brandName?: string;
+    brandTagline?: string;
+  };
 }
 
 const LivingRoomShowcase = dynamic(
@@ -55,9 +59,9 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
   }, []);
 
   useEffect(() => {
-    if (initialProducts.length > 0 && fetchNonce === 0) {
+    const backgroundOnly = initialProducts.length > 0 && fetchNonce === 0;
+    if (backgroundOnly) {
       setLoading(false);
-      return undefined;
     }
 
     let active = true;
@@ -65,7 +69,7 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
 
     const loadCatalog = async (attempt = 0) => {
       try {
-        if (active && attempt === 0) {
+        if (active && attempt === 0 && !backgroundOnly) {
           setLoading(true);
           setError(null);
         }
@@ -75,11 +79,11 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
           setData(res.data);
           setError(null);
           setLoading(false);
-        } else {
+        } else if (!backgroundOnly) {
           setLoading(false);
         }
       } catch (err) {
-        if (!active) return;
+        if (!active || backgroundOnly) return;
         if (attempt < RETRY_DELAYS_MS.length) {
           retryTimer = setTimeout(() => void loadCatalog(attempt + 1), RETRY_DELAYS_MS[attempt]);
         } else {
@@ -132,6 +136,8 @@ export function HomepageClient({ initialData }: { initialData: HomepagePayload }
         <LivingRoomShowcase
           products={showcaseProducts}
           collections={galleryCollections}
+          brandName={data.publicSettings?.brandName}
+          sections={data.sections}
           loading={loading}
           error={error}
           onRetry={retryFetch}

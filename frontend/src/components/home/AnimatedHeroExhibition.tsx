@@ -15,29 +15,6 @@ interface HeroSlide {
   credit: string;
 }
 
-const DEFAULT_HERO_SLIDES: HeroSlide[] = [
-  {
-    src: '/images/hero-gallery.jpg',
-    title: 'Story Art Studio — Unframed Canvas Wall Art Collection',
-    credit: 'Story Art Studio · Surat Atelier',
-  },
-  {
-    src: '/images/canvas-art/wall-art-living-room.jpg',
-    title: 'Architectural Living Space Canvas Diptych',
-    credit: 'Gallery-wrapped unframed canvas',
-  },
-  {
-    src: '/images/canvas-art/travertine-arches-canvas.jpg',
-    title: 'Travertine Arches Impasto Canvas Art',
-    credit: 'Linen-textured studio canvas',
-  },
-  {
-    src: '/images/canvas-art/eucalyptus-diptych-canvas.jpg',
-    title: 'Quiet Botanical Canvas Diptych',
-    credit: 'Story Art canvas for calm interiors',
-  },
-];
-
 export function ScrollProgressHairline() {
   const barRef = useRef<HTMLDivElement>(null);
 
@@ -97,19 +74,17 @@ export function AnimatedHeroExhibition({
   const primaryCtaLink = section.content?.primaryCtaLink || '/shop';
   const primaryImg = section.content?.heroImage;
 
-  const slides = useMemo(() => {
-    if (!primaryImg) return DEFAULT_HERO_SLIDES;
+  const slides = useMemo<HeroSlide[]>(() => {
+    if (!primaryImg) return [];
     const normalizedPrimary = resolveImageUrl(primaryImg);
-    const withoutDuplicate = DEFAULT_HERO_SLIDES.filter((s) => s.src !== normalizedPrimary);
     return [
       {
         src: normalizedPrimary,
-        title: section.content?.heroCaption || 'Atelier Exhibition',
-        credit: 'Story Art Curated Gallery',
+        title: section.content?.heroCaption || heroTitle,
+        credit: section.content?.eyebrow || 'Story Art Studio',
       },
-      ...withoutDuplicate,
     ];
-  }, [primaryImg, section.content?.heroCaption]);
+  }, [primaryImg, section.content?.heroCaption, section.content?.eyebrow, heroTitle]);
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [perfTier, setPerfTier] = useState<DevicePerformanceTier>('standard');

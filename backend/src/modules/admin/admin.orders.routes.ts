@@ -8,7 +8,7 @@ import { Shipment } from '../../models/Shipment';
 import { User } from '../../models/User';
 import { recordAuditLog } from '../../services/auditService';
 import { releaseCouponUsageForOrder } from '../../services/couponService';
-import { releaseOrderStock } from '../../services/inventoryService';
+import { finalizeOrderStock, releaseOrderStock } from '../../services/inventoryService';
 import { dispatchNotification } from '../../services/notificationService';
 import { generateOrderInvoicePdf } from '../../services/orderInvoiceService';
 import { assertValidOrderStatusTransition } from '../../services/orderLifecycleService';
@@ -175,6 +175,15 @@ router.patch(
 
     const previousStatus = order.fulfillmentStatus;
     order.fulfillmentStatus = nextStatus;
+
+    if (nextStatus === 'delivered' && order.paymentMethod === 'cod' && order.paymentStatus !== 'paid') {
+      order.paymentStatus = 'paid';
+      await Payment.findOneAndUpdate(
+        { order: order._id },
+        { $set: { status: 'captured', paidAt: new Date() } }
+      );
+      await finalizeOrderStock(order, req.user!._id);
+    }
 
     if (nextStatus === 'cancelled' || nextStatus === 'returned') {
       await releaseOrderStock(

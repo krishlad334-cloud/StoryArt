@@ -36,8 +36,8 @@ export default function AdminInventoryPage() {
   const [logs, setLogs] = useState<InventoryLogRow[]>([]);
   const [lowOnly, setLowOnly] = useState(false);
   const [adjusting, setAdjusting] = useState<InventoryRow | null>(null);
-  const [delta, setDelta] = useState('5');
-  const [note, setNote] = useState('Atelier restock');
+  const [delta, setDelta] = useState('');
+  const [note, setNote] = useState('');
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const load = useCallback(() => {
@@ -77,6 +77,8 @@ export default function AdminInventoryPage() {
         }),
       });
       setAdjusting(null);
+      setDelta('');
+      setNote('');
       load();
       pushToast({ title: 'Inventory updated', variant: 'success' });
     } catch (err) {
@@ -121,7 +123,13 @@ export default function AdminInventoryPage() {
           </div>
           <div className="w-32">
             <label className="mb-1 block text-xs text-brown-muted">Delta (+/-)</label>
-            <Input type="number" required value={delta} onChange={(e) => setDelta(e.target.value)} />
+            <Input
+              type="number"
+              required
+              placeholder="e.g. 5"
+              value={delta}
+              onChange={(e) => setDelta(e.target.value)}
+            />
           </div>
           <Button type="submit" size="sm">
             Apply

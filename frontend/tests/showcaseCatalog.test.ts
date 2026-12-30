@@ -300,18 +300,33 @@ describe('Phase 5 artwork crop isolation, gallery collections & camera spline', 
     expect(livingList[0].slug).toBe('majestic-mountain-sunset-5-piece-canvas-wall-art');
   });
 
-  it('resolves all 15 luxury showroom bays with crops & computes reversible single-canvas states', () => {
+  it('resolves all 15 luxury showroom bays from real DB products & returns [] when catalog is empty', () => {
+    const centerpiece = makeBaseProduct({
+      _id: 'center-5p',
+      title: 'Majestic Mountain Sunset – 5-Piece Canvas Wall Art',
+      slug: 'majestic-mountain-sunset-5-piece-canvas-wall-art',
+    });
+    const galleryWorks = Array.from({ length: 15 }, (_, i) =>
+      makeBaseProduct({
+        _id: `bay-prod-${i + 1}`,
+        title: `Curated Gallery Canvas ${i + 1}`,
+        slug: `curated-gallery-canvas-${i + 1}`,
+        images: [
+          {
+            url: `/uploads/story-art/gallery/artwork-${i + 1}.jpg`,
+            alt: `Curated Gallery Canvas ${i + 1}`,
+            isPrimary: true,
+          },
+        ],
+      })
+    );
     const payload: HomepagePayload = {
       sections: [],
       categories: [
         { _id: 'c1', name: 'Abstract Canvas', slug: 'abstract-art', displayOrder: 1, isActive: true },
-        { _id: 'c2', name: 'Nature Art', slug: 'nature-art', displayOrder: 2, isActive: true },
-        { _id: 'c3', name: 'Modern Art', slug: 'modern-art', displayOrder: 3, isActive: true },
-        { _id: 'c4', name: 'Limited Edition', slug: 'limited-edition', displayOrder: 4, isActive: true },
-        { _id: 'c5', name: 'Vintage Art', slug: 'vintage-art', displayOrder: 5, isActive: true },
-        { _id: 'c6', name: 'Premium Collection', slug: 'premium-collection', displayOrder: 6, isActive: true },
       ],
-      bestsellers: [makeBaseProduct()],
+      canvasCollection: galleryWorks,
+      bestsellers: [centerpiece],
       featured: [],
       newArrivals: [],
       limitedEdition: [],
@@ -320,9 +335,11 @@ describe('Phase 5 artwork crop isolation, gallery collections & camera spline', 
 
     const collections = resolveGalleryCollections(payload);
     expect(collections).toHaveLength(15);
-    expect(collections[0].artworks[0].imageUrl).toBe('/images/showroom/01-rose-crimson-impasto.jpg');
-    expect(collections[7].artworks[0].imageUrl).toBe('/images/showroom/15-mewar-jharokha-peacock.jpg');
-    expect(collections[14].artworks[0].imageUrl).toBe('/images/showroom/14-glacial-mountain-mist.jpg');
+    expect(collections[0].artworks[0].title).toBe('Curated Gallery Canvas 1');
+    expect(collections[0].artworks[0].imageUrl).toMatch(
+      /\/uploads\/story-art\/gallery\/artwork-1\.jpg$/
+    );
+    expect(collections[14].artworks[0].title).toBe('Curated Gallery Canvas 15');
     // Verify U-shaped continuous perimeter walk: West wall 0..6, North center 7, East wall back 8..14
     expect(collections[0].artworks[0].rotationY).toBeGreaterThan(0);
     expect(collections[6].artworks[0].rotationY).toBeGreaterThan(0);
@@ -330,15 +347,15 @@ describe('Phase 5 artwork crop isolation, gallery collections & camera spline', 
     expect(collections[8].artworks[0].rotationY).toBeLessThan(0);
     expect(collections[14].artworks[0].rotationY).toBeLessThan(0);
 
-    for (const col of collections) {
+    for (let i = 0; i < collections.length; i += 1) {
+      const col = collections[i];
       expect(col.artworks).toHaveLength(1);
-      expect(getSingleArtworkCropRect(col.artworks[0].imageUrl)).not.toBeNull();
       expect(col.artworks[0].sellingPrice).toBe(2499);
-      expect(col.artworks[0].slug).toBe('golden-abstract-horizon');
-      expect(col.href).toBe('/product/golden-abstract-horizon');
+      expect(col.artworks[0].slug).toBe(`curated-gallery-canvas-${i + 1}`);
+      expect(col.href).toBe(`/product/curated-gallery-canvas-${i + 1}`);
     }
 
-    // Empty catalog returns null prices rather than inventing fake amounts
+    // Empty catalog returns [] rather than inventing static paintings or fake prices
     const emptyGallery = resolveGalleryCollections({
       sections: [],
       categories: [],
@@ -346,10 +363,10 @@ describe('Phase 5 artwork crop isolation, gallery collections & camera spline', 
       featured: [],
       limitedEdition: [],
       newArrivals: [],
+      canvasCollection: [],
       liveAuctions: [],
     });
-    expect(emptyGallery).toHaveLength(15);
-    expect(emptyGallery.every((c) => c.artworks[0].sellingPrice === null)).toBe(true);
+    expect(emptyGallery).toEqual([]);
 
     const livingCount = 1;
     const galleryCount = collections.length;

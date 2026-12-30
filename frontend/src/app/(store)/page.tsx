@@ -11,7 +11,7 @@ import {
 } from '@/lib/siteConfig';
 import { resolveImageUrl } from '@/lib/utils';
 
-export const revalidate = 60;
+export const revalidate = 10;
 
 export const metadata: Metadata = {
   title: {
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 async function getHomepageData(): Promise<HomepagePayload> {
   try {
     const res = await fetch(`${API_BASE_URL}/homepage`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 10 },
       signal: AbortSignal.timeout(3500),
     });
     if (res.ok) {
@@ -34,7 +34,7 @@ async function getHomepageData(): Promise<HomepagePayload> {
       if (json.data) return json.data;
     }
   } catch {
-    // Fallback to curated studio showcase if backend is waking up; client hydrates cleanly
+    // Fallback to empty payload while client syncs with backend
   }
   return {
     sections: [],
@@ -43,6 +43,7 @@ async function getHomepageData(): Promise<HomepagePayload> {
     bestsellers: [],
     newArrivals: [],
     limitedEdition: [],
+    canvasCollection: [],
     liveAuctions: [],
   };
 }

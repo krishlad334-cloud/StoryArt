@@ -9,6 +9,7 @@ import { AuditLog } from '../../models/AuditLog';
 import { Category } from '../../models/Category';
 import { ContactInquiry } from '../../models/Engagement';
 import { MediaAsset } from '../../models/MediaAsset';
+import { Types } from 'mongoose';
 import { Order } from '../../models/Order';
 import { Product } from '../../models/Product';
 import { Setting } from '../../models/Setting';
@@ -153,7 +154,7 @@ router.get(
                 },
               ],
               salesChart: [
-                { $match: { fulfillmentStatus: { $ne: 'cancelled' } } },
+                { $match: { fulfillmentStatus: { $nin: ['cancelled', 'returned', 'refunded'] } } },
                 {
                   $group: {
                     _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
@@ -219,13 +220,32 @@ router.get(
           .sort({ createdAt: -1 })
           .limit(6)
           .lean(),
-        Product.find(publishedCanvasFilter)
-          .select('title slug soldCount basePrice discountPrice images')
-          .sort({ soldCount: -1 })
-          .limit(5)
-          .lean(),
         Order.aggregate([
-          { $match: { ...dateMatch, fulfillmentStatus: { $ne: 'cancelled' } } },
+          {
+            $match: {
+              ...dateMatch,
+              fulfillmentStatus: { $nin: ['cancelled', 'returned', 'refunded'] },
+            },
+          },
+          { $unwind: '$items' },
+          {
+            $group: {
+              _id: '$items.product',
+              title: { $first: '$items.title' },
+              soldCount: { $sum: '$items.quantity' },
+              revenue: { $sum: '$items.lineTotal' },
+            },
+          },
+          { $sort: { soldCount: -1, revenue: -1 } },
+          { $limit: 5 },
+        ]),
+        Order.aggregate([
+          {
+            $match: {
+              ...dateMatch,
+              fulfillmentStatus: { $nin: ['cancelled', 'returned', 'refunded'] },
+            },
+          },
           { $unwind: '$items' },
           {
             $lookup: {
@@ -260,6 +280,31 @@ router.get(
         revenue: c.revenue,
       }));
 
+      const bestsellerRows = bestsellers as Array<{
+        _id: Types.ObjectId | string | null;
+        title?: string;
+        soldCount: number;
+        revenue: number;
+      }>;
+      const bestsellerIds = bestsellerRows.map((b) => b._id).filter(Boolean);
+      const bestsellerProducts = bestsellerIds.length
+        ? await Product.find({ _id: { $in: bestsellerIds } })
+            .select('title basePrice discountPrice')
+            .lean()
+        : [];
+      const prodById = new Map(bestsellerProducts.map((p) => [String(p._id), p]));
+
+      const hydratedBestsellers = bestsellerRows.map((row) => {
+        const matched = row._id ? prodById.get(String(row._id)) : undefined;
+        return {
+          _id: row._id ? String(row._id) : row.title || 'item',
+          title: matched?.title || row.title || 'Canvas Artwork',
+          soldCount: row.soldCount || 0,
+          basePrice: matched?.basePrice ?? Math.round((row.revenue || 0) / Math.max(1, row.soldCount || 1)),
+          discountPrice: matched?.discountPrice,
+        };
+      });
+
       const orderSummary = orderDashboardFacet[0]?.summary?.[0] || {};
       const salesChartRaw = orderDashboardFacet[0]?.salesChart || [];
       const productCounts = productDashboardFacet[0]?.counts?.[0] || {};
@@ -287,7 +332,7 @@ router.get(
         },
         recentOrders,
         recentCustomers,
-        bestsellers,
+        bestsellers: hydratedBestsellers,
         salesChart: salesChartRaw.map((d: { _id: string; orders: number; revenue: number }) => ({
           date: d._id,
           orders: d.orders,
@@ -298,10 +343,7 @@ router.get(
       };
     };
 
-    const payload = isCustomRange
-      ? await computeDashboard()
-      : await getOrSetCache(cacheKey, 45_000, computeDashboard);
-
+    const payload = await computeDashboard();
     return sendSuccess(res, payload);
   })
 );

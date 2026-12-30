@@ -7,18 +7,22 @@ import { ArrowRight, ArrowUpRight, Loader2, ShoppingBag, Sparkles } from 'lucide
 import { SafeImage } from '@/components/ui/SafeImage';
 import { formatINR } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
-import { GALLERY_COLLECTION_SPOTS } from './showcaseCatalog';
+import type { Category } from '@/types';
 import type { ShowcaseArtwork } from './types';
 
 interface GalleryFallbackShowcaseProps {
   artworks: ShowcaseArtwork[];
+  categories?: Category[];
 }
 
 /**
  * Lightweight architectural fallback rendered when prefers-reduced-motion is active,
  * WebGL is unavailable, or the visitor toggles reduced 3D mode on low-memory devices.
  */
-export function GalleryFallbackShowcase({ artworks }: GalleryFallbackShowcaseProps) {
+export function GalleryFallbackShowcase({
+  artworks,
+  categories = [],
+}: GalleryFallbackShowcaseProps) {
   const router = useRouter();
   const [activeIdx, setActiveIdx] = useState(0);
   const [addingKey, setAddingKey] = useState<string | null>(null);
@@ -26,7 +30,29 @@ export function GalleryFallbackShowcase({ artworks }: GalleryFallbackShowcasePro
   const addToCart = useStoryArtStore((s) => s.addToCart);
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
-  const active = artworks[activeIdx] || artworks[0];
+  const active = artworks[activeIdx] || artworks[0] || null;
+  if (!active) {
+    return (
+      <div
+        data-testid="storyart-3d-fallback-stage"
+        className="flex min-h-[70vh] flex-col items-center justify-center bg-ivory px-4 text-center"
+      >
+        <h1 className="font-serif text-3xl font-medium text-brown sm:text-4xl">
+          Story Art Studio
+        </h1>
+        <p className="mt-2 max-w-md text-sm text-brown-muted">
+          No published canvas artworks are currently in the showcase. Visit our catalog to explore available works.
+        </p>
+        <Link
+          href="/shop"
+          className="mt-6 inline-flex items-center gap-2 rounded-[2px] bg-brown px-6 py-3 text-xs font-semibold uppercase tracking-[0.1em] text-ivory hover:bg-brown-deep"
+        >
+          Shop Canvas Art <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+    );
+  }
+
   const viewHref = active.productId
     ? `/product/${active.slug}`
     : `/shop?search=${encodeURIComponent(active.title)}`;
@@ -200,34 +226,38 @@ export function GalleryFallbackShowcase({ artworks }: GalleryFallbackShowcasePro
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {GALLERY_COLLECTION_SPOTS.map((col) => (
-              <Link
-                key={col.key}
-                href={col.href}
-                className="group overflow-hidden rounded-[3px] border border-border bg-ivory/40 shadow-card"
-              >
-                <div className="aspect-[4/3] overflow-hidden bg-champagne/30">
-                  <SafeImage
-                    src={col.imageUrl}
-                    fallbackSrc={col.fallbackUrl}
-                    alt={`${col.label} — Story Art Studio`}
-                    width={600}
-                    height={450}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                </div>
-                <div className="p-3.5">
-                  <h3 className="font-serif text-lg font-medium text-brown group-hover:text-terracotta">
-                    {col.label}
-                  </h3>
-                  <p className="mt-1 line-clamp-2 text-xs text-brown-muted">{col.subtitle}</p>
-                </div>
-              </Link>
-            ))}
-          </div>
+          {categories.length > 0 && (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              {categories.slice(0, 5).map((cat) => (
+                <Link
+                  key={cat._id}
+                  href={`/shop?category=${encodeURIComponent(cat.slug)}`}
+                  className="group overflow-hidden rounded-[3px] border border-border bg-ivory/40 shadow-card"
+                >
+                  <div className="aspect-[4/3] overflow-hidden bg-champagne/30">
+                    <SafeImage
+                      src={cat.image || '/images/canvas-earth-horizon.jpg'}
+                      fallbackSeed={cat.slug || cat.name}
+                      alt={`${cat.name} — Story Art Studio`}
+                      width={600}
+                      height={450}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="p-3.5">
+                    <h3 className="font-serif text-lg font-medium text-brown group-hover:text-terracotta">
+                      {cat.name}
+                    </h3>
+                    {cat.description && (
+                      <p className="mt-1 line-clamp-2 text-xs text-brown-muted">{cat.description}</p>
+                    )}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </div>

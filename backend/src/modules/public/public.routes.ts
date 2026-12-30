@@ -49,53 +49,80 @@ const newsletterSchema = z.object({
 router.get(
   '/homepage',
   asyncHandler(async (_req, res) => {
-    const payload = await getOrSetCache('homepage:v1', 20_000, async () => {
+    const payload = await getOrSetCache('homepage:v1', 15_000, async () => {
       await processAuctionLifecycle().catch(() => undefined);
       const canvasCategoryIds = await getCanvasCategoryIds();
-      const [sections, allCategories, featured, bestsellers, newArrivals, limitedEdition, liveAuctions] =
-        await Promise.all([
-          HomepageSection.find()
-            .select('_id sectionKey sectionType title subtitle content displayOrder isVisible')
-            .sort({ displayOrder: 1 })
-            .lean(),
-          Category.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),
-          Product.find(
-            canvasProductFilter({ status: 'published', isFeatured: true }, canvasCategoryIds)
+      const [
+        sections,
+        allCategories,
+        featured,
+        bestsellers,
+        newArrivals,
+        limitedEdition,
+        canvasPool,
+        liveAuctions,
+        publicSettingDocs,
+      ] = await Promise.all([
+        HomepageSection.find()
+          .select('_id sectionKey sectionType title subtitle content displayOrder isVisible')
+          .sort({ displayOrder: 1 })
+          .lean(),
+        Category.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),
+        Product.find(
+          canvasProductFilter({ status: 'published', isFeatured: true }, canvasCategoryIds)
+        )
+          .select(CARD_PRODUCT_PROJECTION)
+          .populate('category', 'name slug')
+          .sort({ createdAt: -1 })
+          .limit(24)
+          .lean(),
+        Product.find(
+          canvasProductFilter({ status: 'published', isBestseller: true }, canvasCategoryIds)
+        )
+          .select(CARD_PRODUCT_PROJECTION)
+          .populate('category', 'name slug')
+          .sort({ soldCount: -1, createdAt: -1 })
+          .limit(24)
+          .lean(),
+        Product.find(
+          canvasProductFilter({ status: 'published', isNewArrival: true }, canvasCategoryIds)
+        )
+          .select(CARD_PRODUCT_PROJECTION)
+          .populate('category', 'name slug')
+          .sort({ createdAt: -1 })
+          .limit(32)
+          .lean(),
+        Product.find(
+          canvasProductFilter({ status: 'published', isLimitedEdition: true }, canvasCategoryIds)
+        )
+          .select(CARD_PRODUCT_PROJECTION)
+          .populate('category', 'name slug')
+          .sort({ createdAt: -1 })
+          .limit(12)
+          .lean(),
+        Product.find(
+          canvasProductFilter(
+            {
+              status: 'published',
+              tags: { $nin: ['roller-blinds'] },
+              slug: { $not: /roller-blind/i },
+            },
+            canvasCategoryIds
           )
-            .select(CARD_PRODUCT_PROJECTION)
-            .populate('category', 'name slug')
-            .limit(16)
-            .lean(),
-          Product.find(
-            canvasProductFilter({ status: 'published', isBestseller: true }, canvasCategoryIds)
-          )
-            .select(CARD_PRODUCT_PROJECTION)
-            .populate('category', 'name slug')
-            .sort({ soldCount: -1 })
-            .limit(16)
-            .lean(),
-          Product.find(
-            canvasProductFilter({ status: 'published', isNewArrival: true }, canvasCategoryIds)
-          )
-            .select(CARD_PRODUCT_PROJECTION)
-            .populate('category', 'name slug')
-            .sort({ createdAt: -1 })
-            .limit(24)
-            .lean(),
-          Product.find(
-            canvasProductFilter({ status: 'published', isLimitedEdition: true }, canvasCategoryIds)
-          )
-            .select(CARD_PRODUCT_PROJECTION)
-            .populate('category', 'name slug')
-            .limit(6)
-            .lean(),
-          Auction.find({ status: { $in: ['live', 'scheduled'] } })
-            .populate('product', 'title slug basePrice images availableSizes materials')
-            .select('-reservePrice')
-            .sort({ status: 1, startTime: 1 })
-            .limit(3)
-            .lean(),
-        ]);
+        )
+          .select(CARD_PRODUCT_PROJECTION)
+          .populate('category', 'name slug')
+          .sort({ createdAt: -1 })
+          .limit(60)
+          .lean(),
+        Auction.find({ status: { $in: ['live', 'scheduled'] } })
+          .populate('product', 'title slug basePrice images availableSizes materials')
+          .select('-reservePrice')
+          .sort({ status: 1, startTime: 1 })
+          .limit(3)
+          .lean(),
+        Setting.find({ key: { $in: ['brand_name', 'brand_tagline'] } }).lean(),
+      ]);
       const rollerBlindsCat = allCategories.find((c) => c.slug === 'roller-blinds');
       const rollerBlinds = rollerBlindsCat
         ? await Product.find(
@@ -127,15 +154,31 @@ router.get(
           !/frame|digital|template/i.test(category.slug)
       );
 
+      const settingMap = new Map(publicSettingDocs.map((s) => [s.key, String(s.value ?? '')]));
+      const canvasCollection = canvasPool.filter(
+        (item) =>
+          !(
+            typeof item.category === 'object' &&
+            item.category !== null &&
+            'slug' in item.category &&
+            (item.category as { slug?: string }).slug === 'roller-blinds'
+          )
+      );
+
       return {
         sections,
         categories,
-        featured: interleaveCanvasAndRollerBlinds(featured).slice(0, 8),
-        bestsellers: interleaveCanvasAndRollerBlinds(bestsellers).slice(0, 8),
-        newArrivals: interleaveCanvasAndRollerBlinds(newArrivals).slice(0, 12),
+        featured: interleaveCanvasAndRollerBlinds(featured).slice(0, 12),
+        bestsellers: interleaveCanvasAndRollerBlinds(bestsellers).slice(0, 12),
+        newArrivals: interleaveCanvasAndRollerBlinds(newArrivals).slice(0, 16),
         limitedEdition,
+        canvasCollection,
         rollerBlinds,
         liveAuctions,
+        publicSettings: {
+          brandName: settingMap.get('brand_name') || '',
+          brandTagline: settingMap.get('brand_tagline') || '',
+        },
       };
     });
 

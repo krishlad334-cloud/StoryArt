@@ -23,26 +23,6 @@ import {
 } from '@/lib/utils';
 import { Auction, HomepageSection } from '@/types';
 
-const FALLBACK_PILLARS = [
-  { title: 'A canvas-first finish', description: 'Every artwork is presented as canvas, without an external picture frame.' },
-  { title: 'Colour with character', description: 'Curated artwork brings expressive detail and warmth to your walls.' },
-  { title: 'Made for your space', description: 'Choose a canvas size that feels right for your room and the art you love.' },
-  { title: 'Packed with care', description: 'Your artwork is prepared thoughtfully for its journey home.' },
-];
-
-const FALLBACK_QUOTES = [
-  { quote: 'The canvas brought just the right warmth and colour to our living space.', author: 'Story Art customer', location: 'Mumbai' },
-  { quote: 'The artwork feels considered and looks lovely above our reading nook.', author: 'Story Art customer', location: 'Bengaluru' },
-  { quote: 'A beautiful way to make a quiet corner feel like our own.', author: 'Story Art customer', location: 'Pune' },
-];
-
-const FALLBACK_SOCIAL_IMAGES = [
-  { src: '/images/impasto-terracotta-oak.jpg', caption: 'Terracotta, texture, and warm light' },
-  { src: '/images/canvas-earth-horizon.jpg', caption: 'Earth tones on gallery-wrapped canvas' },
-  { src: '/images/canvas-art/eucalyptus-diptych-canvas.jpg', caption: 'A quiet botanical canvas study' },
-  { src: '/images/canvas-art/wildflower-meadow-canvas.jpg', caption: 'Soft colour inspired by the outdoors' },
-];
-
 export function CountdownClock({ endTime }: { endTime: string }) {
   const [remaining, setRemaining] = useState({ days: 0, hours: 0, mins: 0, secs: 0 });
 
@@ -461,7 +441,8 @@ export function AuctionHighlightSection({
  * Editorial left-title + 2x2 numbered hairline grid mirroring StoryArt's signature "I · WHAT WE CREATE" layout.
  */
 export function WhyChooseUsSection({ section }: { section: HomepageSection }) {
-  const pillars = section.content?.pillars?.length ? section.content.pillars : FALLBACK_PILLARS;
+  const pillars = section.content?.pillars || [];
+  if (pillars.length === 0 && !section.title) return null;
   return (
     <section
       id="atelier-standards"
@@ -511,7 +492,8 @@ export function WhyChooseUsSection({ section }: { section: HomepageSection }) {
 }
 
 export function TestimonialsSection({ section }: { section: HomepageSection }) {
-  const quotes = section.content?.quotes?.length ? section.content.quotes : FALLBACK_QUOTES;
+  const quotes = section.content?.quotes || [];
+  if (quotes.length === 0) return null;
   return (
     <section key={section.sectionKey} data-reveal className="editorial-dashed-divider py-16 sm:py-20">
       <div className="gallery-container">
@@ -543,7 +525,8 @@ export function TestimonialsSection({ section }: { section: HomepageSection }) {
 }
 
 export function SocialGallerySection({ section }: { section: HomepageSection }) {
-  const images = section.content?.images?.length ? section.content.images : FALLBACK_SOCIAL_IMAGES;
+  const images = section.content?.images || [];
+  if (images.length === 0) return null;
   return (
     <section
       key={section.sectionKey}

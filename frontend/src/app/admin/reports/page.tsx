@@ -42,9 +42,7 @@ export default function AdminReportsPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [rowSearch, setRowSearch] = useState('');
-  const [recipientEmail, setRecipientEmail] = useState(
-    user?.email || 'storyart777@gmail.com'
-  );
+  const [recipientEmail, setRecipientEmail] = useState(user?.email || '');
   const [downloading, setDownloading] = useState<'csv' | 'xlsx' | 'email' | null>(null);
   const [loading, setLoading] = useState(false);
   const [dataset, setDataset] = useState<{

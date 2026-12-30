@@ -253,7 +253,7 @@ function AdminCustomersContent() {
             ))}
             {customers.length === 0 && (
               <div className="rounded-[4px] border border-border bg-white p-6 text-center text-xs text-brown-muted">
-                No matching collectors found.
+                No registered customers yet.
               </div>
             )}
           </div>
@@ -299,6 +299,13 @@ function AdminCustomersContent() {
                     </td>
                   </tr>
                 ))}
+                {customers.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-8 text-center text-brown-muted">
+                      No registered customers yet.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

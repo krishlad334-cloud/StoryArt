@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
   Gavel,
   IndianRupee,
   Package,
+  RefreshCw,
   ShoppingBag,
   Users,
 } from 'lucide-react';
@@ -72,22 +73,55 @@ export default function AdminDashboardPage() {
   const [endDate, setEndDate] = useState('');
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    setLoading(true);
-    setError('');
-    const params = new URLSearchParams({ range });
-    if (range === 'custom' && startDate) params.set('startDate', startDate);
-    if (range === 'custom' && endDate) params.set('endDate', endDate);
+  const loadDashboard = useCallback(
+    (silent = false) => {
+      if (silent) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setError('');
+      const params = new URLSearchParams({ range });
+      if (range === 'custom' && startDate) params.set('startDate', startDate);
+      if (range === 'custom' && endDate) params.set('endDate', endDate);
 
-    apiFetch<DashboardData>(`/admin/dashboard?${params.toString()}`)
-      .then((res) => setData(res.data))
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : 'Unable to load dashboard analytics');
-      })
-      .finally(() => setLoading(false));
+      apiFetch<DashboardData>(`/admin/dashboard?${params.toString()}`)
+        .then((res) => setData(res.data))
+        .catch((err) => {
+          setError(err instanceof Error ? err.message : 'Unable to load dashboard analytics');
+        })
+        .finally(() => {
+          setLoading(false);
+          setRefreshing(false);
+        });
+    },
+    [range, startDate, endDate]
+  );
+
+  useEffect(() => {
+    loadDashboard(Boolean(data));
+    // Intentionally omit `data` so range/date filters trigger clean live fetch
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range, startDate, endDate]);
+
+  useEffect(() => {
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') {
+        loadDashboard(true);
+      }
+    };
+    window.addEventListener('focus', refreshIfVisible);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    const timer = window.setInterval(refreshIfVisible, 30_000);
+    return () => {
+      window.removeEventListener('focus', refreshIfVisible);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+      window.clearInterval(timer);
+    };
+  }, [loadDashboard]);
 
   if (loading && !data) {
     return (
@@ -165,6 +199,16 @@ export default function AdminDashboardPage() {
             </div>
           )}
         </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={refreshing}
+          onClick={() => loadDashboard(true)}
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          <span>{refreshing ? 'Syncing...' : 'Refresh'}</span>
+        </Button>
       </div>
 
       {/* KPI Cards */}
@@ -311,40 +355,44 @@ export default function AdminDashboardPage() {
               <span>Status</span>
             </div>
             <div className="divide-y divide-border/70">
-              {data.recentOrders.map((o) => (
-                <div
-                  key={o._id}
-                  className="flex flex-col gap-1.5 py-3 sm:grid sm:grid-cols-[1.3fr_1.4fr_0.9fr_0.8fr_1fr] sm:items-center sm:gap-2"
-                >
-                  <div className="flex items-center justify-between sm:block">
-                    <span className="font-semibold text-brown">{o.orderNumber}</span>
-                    <span className="font-medium tabular-nums sm:hidden">
-                      {formatINR(o.pricing.grandTotal)}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-[minmax(0,1fr)_82px_88px] items-center gap-2 text-brown-muted sm:contents">
-                    <span className="truncate">{o.user?.name || o.guestEmail || 'Guest'}</span>
-                    <span className="hidden font-medium tabular-nums text-brown sm:inline">
-                      {formatINR(o.pricing.grandTotal)}
-                    </span>
-                    <span className="flex justify-center sm:justify-start">
-                      <Badge
-                        variant={getPaymentStatusBadgeVariant(o.paymentStatus)}
-                        className="w-[78px] justify-center text-[10px]"
+              {data.recentOrders.length === 0 ? (
+                <p className="py-6 text-sm text-brown-muted">No orders recorded yet.</p>
+              ) : (
+                data.recentOrders.map((o) => (
+                  <div
+                    key={o._id}
+                    className="flex flex-col gap-1.5 py-3 sm:grid sm:grid-cols-[1.3fr_1.4fr_0.9fr_0.8fr_1fr] sm:items-center sm:gap-2"
+                  >
+                    <div className="flex items-center justify-between sm:block">
+                      <span className="font-semibold text-brown">{o.orderNumber}</span>
+                      <span className="font-medium tabular-nums sm:hidden">
+                        {formatINR(o.pricing.grandTotal)}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-[minmax(0,1fr)_82px_88px] items-center gap-2 text-brown-muted sm:contents">
+                      <span className="truncate">{o.user?.name || o.guestEmail || 'Guest'}</span>
+                      <span className="hidden font-medium tabular-nums text-brown sm:inline">
+                        {formatINR(o.pricing.grandTotal)}
+                      </span>
+                      <span className="flex justify-center sm:justify-start">
+                        <Badge
+                          variant={getPaymentStatusBadgeVariant(o.paymentStatus)}
+                          className="w-[78px] justify-center text-[10px]"
+                        >
+                          {o.paymentStatus}
+                        </Badge>
+                      </span>
+                      <span
+                        className={`truncate text-right text-[11px] sm:text-left sm:text-xs ${getFulfillmentStatusTextClass(
+                          o.fulfillmentStatus
+                        )}`}
                       >
-                        {o.paymentStatus}
-                      </Badge>
-                    </span>
-                    <span
-                      className={`truncate text-right text-[11px] sm:text-left sm:text-xs ${getFulfillmentStatusTextClass(
-                        o.fulfillmentStatus
-                      )}`}
-                    >
-                      {formatStatusLabel(o.fulfillmentStatus)}
-                    </span>
+                        {formatStatusLabel(o.fulfillmentStatus)}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -352,17 +400,21 @@ export default function AdminDashboardPage() {
         <div className="rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6 lg:col-span-4">
           <h2 className="font-serif text-xl font-medium text-brown sm:text-2xl">Best-Selling Works</h2>
           <div className="mt-4 space-y-3">
-            {data.bestsellers.map((p) => (
-              <div key={p._id} className="flex items-center justify-between border-b border-border/60 pb-2.5 text-xs">
-                <div className="min-w-0 pr-2">
-                  <div className="truncate font-medium text-brown">{p.title}</div>
-                  <div className="text-brown-muted">{p.soldCount} sold</div>
+            {data.bestsellers.length === 0 ? (
+              <p className="py-4 text-xs text-brown-muted">No product sales recorded in this period.</p>
+            ) : (
+              data.bestsellers.map((p) => (
+                <div key={p._id} className="flex items-center justify-between border-b border-border/60 pb-2.5 text-xs">
+                  <div className="min-w-0 pr-2">
+                    <div className="truncate font-medium text-brown">{p.title}</div>
+                    <div className="text-brown-muted">{p.soldCount} sold</div>
+                  </div>
+                  <span className="font-semibold tabular-nums">
+                    {formatINR(p.discountPrice ?? p.basePrice)}
+                  </span>
                 </div>
-                <span className="font-semibold tabular-nums">
-                  {formatINR(p.discountPrice ?? p.basePrice)}
-                </span>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>

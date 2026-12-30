@@ -1084,10 +1084,10 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       .set('Cookie', adminCookie);
 
     expect(res.status).toBe(200);
-    expect(res.body.data.recipient).toBe('storyart777@gmail.com');
+    expect(res.body.data.recipient).toBe('admin@storyart.gallery');
     expect(sendEmailSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        to: 'storyart777@gmail.com',
+        to: 'admin@storyart.gallery',
         attachments: [
           expect.objectContaining({
             filename: 'story-art-payments-report.xlsx',

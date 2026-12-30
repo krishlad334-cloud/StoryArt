@@ -26,8 +26,8 @@ export default function AdminCouponsPage() {
   const [code, setCode] = useState('');
   const [description, setDescription] = useState('');
   const [discountType, setDiscountType] = useState<'percentage' | 'fixed'>('percentage');
-  const [discountValue, setDiscountValue] = useState(15);
-  const [minCartValue, setMinCartValue] = useState(2000);
+  const [discountValue, setDiscountValue] = useState('');
+  const [minCartValue, setMinCartValue] = useState('');
   const [expiryDate, setExpiryDate] = useState(
     new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
   );
@@ -59,13 +59,15 @@ export default function AdminCouponsPage() {
           description,
           discountType,
           discountValue: Number(discountValue),
-          minCartValue: Number(minCartValue),
+          minCartValue: Number(minCartValue || 0),
           startDate: new Date().toISOString(),
           expiryDate: new Date(expiryDate).toISOString(),
         }),
       });
       setCode('');
       setDescription('');
+      setDiscountValue('');
+      setMinCartValue('');
       load();
       pushToast({ title: 'Coupon created', variant: 'success' });
     } catch (err) {
@@ -150,18 +152,18 @@ export default function AdminCouponsPage() {
             type="number"
             required
             aria-label="Discount Value"
-            placeholder="Value"
+            placeholder="Value (e.g. 15)"
             value={discountValue}
-            onChange={(e) => setDiscountValue(Number(e.target.value))}
+            onChange={(e) => setDiscountValue(e.target.value)}
           />
         </div>
         <div className="lg:col-span-1">
           <Input
             type="number"
             aria-label="Minimum Cart"
-            placeholder="Min ₹"
+            placeholder="Min ₹ (0)"
             value={minCartValue}
-            onChange={(e) => setMinCartValue(Number(e.target.value))}
+            onChange={(e) => setMinCartValue(e.target.value)}
           />
         </div>
         <div className="lg:col-span-2">

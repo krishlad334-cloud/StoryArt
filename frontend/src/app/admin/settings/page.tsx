@@ -26,13 +26,14 @@ export default function AdminSettingsPage() {
     Array<{ _id: string; name: string; email: string; role: string }>
   >([]);
   const [platformSettings, setPlatformSettings] = useState({
-    brand_name: 'STORY ART',
-    brand_tagline: 'Canvas art for walls with a story.',
-    tax_rate_percent: '12',
-    free_shipping_threshold: '2999',
-    default_shipping_fee: '199',
-    auction_payment_deadline_hours: '24',
+    brand_name: '',
+    brand_tagline: '',
+    tax_rate_percent: '',
+    free_shipping_threshold: '',
+    default_shipping_fee: '',
+    auction_payment_deadline_hours: '',
   });
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [savingPlatform, setSavingPlatform] = useState(false);
   const [auditLogs, setAuditLogs] = useState<
     Array<{ _id: string; action: string; resourceType: string; actorRole: string; createdAt: string; actor?: { email: string } }>
@@ -47,7 +48,7 @@ export default function AdminSettingsPage() {
   const [newStaff, setNewStaff] = useState({
     name: '',
     email: '',
-    mobile: '+91 98000 00000',
+    mobile: '',
     password: '',
     role: 'product_manager',
   });
@@ -77,20 +78,18 @@ export default function AdminSettingsPage() {
       }>('/admin/settings')
         .then((res) => {
           const list = res.data.settings || [];
-          if (list.length === 0) return;
           const map = new Map(list.map((item) => [item.key, String(item.value ?? '')]));
-          setPlatformSettings((prev) => ({
-            brand_name: map.get('brand_name') ?? prev.brand_name,
-            brand_tagline: map.get('brand_tagline') ?? prev.brand_tagline,
-            tax_rate_percent: map.get('tax_rate_percent') ?? prev.tax_rate_percent,
-            free_shipping_threshold:
-              map.get('free_shipping_threshold') ?? prev.free_shipping_threshold,
-            default_shipping_fee: map.get('default_shipping_fee') ?? prev.default_shipping_fee,
-            auction_payment_deadline_hours:
-              map.get('auction_payment_deadline_hours') ?? prev.auction_payment_deadline_hours,
-          }));
+          setPlatformSettings({
+            brand_name: map.get('brand_name') ?? '',
+            brand_tagline: map.get('brand_tagline') ?? '',
+            tax_rate_percent: map.get('tax_rate_percent') ?? '',
+            free_shipping_threshold: map.get('free_shipping_threshold') ?? '',
+            default_shipping_fee: map.get('default_shipping_fee') ?? '',
+            auction_payment_deadline_hours: map.get('auction_payment_deadline_hours') ?? '',
+          });
+          setSettingsLoaded(true);
         })
-        .catch(() => undefined);
+        .catch(() => setSettingsLoaded(true));
     }
     if (canReadDigitalAssets) {
       apiFetch<{ assets: typeof assets; grants: typeof grants }>('/admin/digital-assets')
@@ -453,7 +452,7 @@ export default function AdminSettingsPage() {
             <Button
               type="submit"
               size="sm"
-              disabled={savingPlatform || user?.role !== 'super_admin'}
+              disabled={savingPlatform || !settingsLoaded || user?.role !== 'super_admin'}
             >
               {savingPlatform ? 'Saving Storefront Rules...' : 'Save Storefront Settings'}
             </Button>
@@ -538,7 +537,7 @@ export default function AdminSettingsPage() {
               <KeyRound className="h-5 w-5 text-terracotta" /> Admin Roles &amp; Staff Permissions
             </h2>
 
-            <form onSubmit={handleAddStaff} className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-5">
+            <form onSubmit={handleAddStaff} className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-6">
               <Input
                 required
                 placeholder="Staff Name"
@@ -551,6 +550,14 @@ export default function AdminSettingsPage() {
                 placeholder="Staff Email"
                 value={newStaff.email}
                 onChange={(e) => setNewStaff({ ...newStaff, email: e.target.value })}
+              />
+              <Input
+                type="tel"
+                required
+                minLength={8}
+                placeholder="Mobile (+91 ...)"
+                value={newStaff.mobile}
+                onChange={(e) => setNewStaff({ ...newStaff, mobile: e.target.value })}
               />
               <Input
                 type="password"

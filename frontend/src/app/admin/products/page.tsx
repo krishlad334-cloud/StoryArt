@@ -63,29 +63,6 @@ const CANVAS_ORIENTATION_OPTIONS: Array<'portrait' | 'landscape' | 'square' | 'p
   'panoramic',
 ];
 
-const STUDIO_CANVAS_PRESETS = [
-  { label: 'Coastal Horizon', url: '/images/canvas-art/coastal-horizon-canvas.jpg' },
-  { label: 'Eucalyptus Diptych', url: '/images/canvas-art/eucalyptus-diptych-canvas.jpg' },
-  { label: 'Emerald & Ochre', url: '/images/canvas-art/ochre-forest-abstract-canvas.jpg' },
-  { label: 'Travertine Arches', url: '/images/canvas-art/travertine-arches-canvas.jpg' },
-  { label: 'Misty Valleys', url: '/images/canvas-art/emerald-mist-valleys-canvas.jpg' },
-  { label: 'Sumi Minimalist', url: '/images/canvas-art/ink-minimalist-canvas.jpg' },
-  { label: 'Bauhaus Study', url: '/images/canvas-art/bauhaus-gallery-canvas.jpg' },
-  { label: 'Wildflower Meadow', url: '/images/canvas-art/wildflower-meadow-canvas.jpg' },
-  { label: 'Seascape Bench', url: '/images/canvas-art/seascape-bench-canvas.jpg' },
-  { label: 'Tuscan Triptych', url: '/images/canvas-art/tuscan-triptych-canvas.jpg' },
-  { label: 'Alpine Sunset 5-Panel', url: '/images/canvas-art/alpine-sunset-five-panel.jpeg' },
-  { label: 'Golden Hour Duo', url: '/images/canvas-art/golden-hour-canvas-duo.jpeg' },
-  { label: 'Emerald Leaf Blind', url: '/images/roller-blinds/emerald-leaf-trellis-blind.jpg' },
-  { label: 'Kyoto Ginkgo Blind', url: '/images/roller-blinds/sage-ginkgo-fan-blind.jpg' },
-  { label: 'Terracotta Arch Blind', url: '/images/roller-blinds/terracotta-arch-bauhaus-blind.jpg' },
-  { label: 'Indigo Leaf Blind', url: '/images/roller-blinds/indigo-shibori-leaf-blind.jpg' },
-  { label: 'Jaipur Lotus Blind', url: '/images/roller-blinds/jaipur-marigold-block-blind.jpg' },
-  { label: 'Nordic Olive Blind', url: '/images/roller-blinds/nordic-olive-chevron-blind.jpg' },
-  { label: 'Charcoal Deco Blind', url: '/images/roller-blinds/charcoal-art-deco-scallop-blind.jpg' },
-  { label: 'Sienna Palm Blind', url: '/images/roller-blinds/botanical-palm-terracotta-blind.jpg' },
-];
-
 interface EditableVariant {
   _id?: string;
   sku: string;
@@ -94,9 +71,9 @@ interface EditableVariant {
   color: string;
   material: string;
   orientation: 'portrait' | 'landscape' | 'square' | 'panoramic';
-  price: number;
+  price: number | '';
   discountPrice: string;
-  availableStock: number;
+  availableStock: number | '';
   isActive: boolean;
 }
 
@@ -123,11 +100,8 @@ export default function AdminProductsPage() {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [newImageUrl, setNewImageUrl] = useState('');
-  const [galleryPickerOpen, setGalleryPickerOpen] = useState(false);
 
-  const [images, setImages] = useState<EditableImage[]>([
-    { url: '/images/canvas-art/coastal-horizon-canvas.jpg', alt: '', isPrimary: true },
-  ]);
+  const [images, setImages] = useState<EditableImage[]>([]);
   const [variants, setVariants] = useState<EditableVariant[]>([]);
 
   const [form, setForm] = useState({
@@ -137,11 +111,11 @@ export default function AdminProductsPage() {
     productType: 'physical' as 'physical' | 'digital' | 'customizable',
     category: '',
     orientation: 'portrait' as 'portrait' | 'landscape' | 'square' | 'panoramic',
-    deliveryEstimateDays: '4-6 business days',
-    basePrice: 4990,
+    deliveryEstimateDays: '',
+    basePrice: '' as number | '',
     discountPrice: '',
     sku: '',
-    tagsInput: 'canvas',
+    tagsInput: '',
     isFeatured: false,
     isBestseller: false,
     isNewArrival: true,
@@ -195,8 +169,12 @@ export default function AdminProductsPage() {
       .catch(() => undefined);
   }, [loadData]);
 
-  const buildDefaultVariant = (baseSku: string, basePrice: number, discount: string): EditableVariant => ({
-    sku: `${baseSku}-V1`,
+  const buildDefaultVariant = (
+    baseSku: string,
+    basePrice: number | '',
+    discount: string
+  ): EditableVariant => ({
+    sku: baseSku ? `${baseSku}-V1` : '',
     label: '18×24 in · Gallery Wrap',
     size: '18x24 in',
     color: 'Warm Ivory',
@@ -204,19 +182,15 @@ export default function AdminProductsPage() {
     orientation: 'portrait',
     price: basePrice,
     discountPrice: discount,
-    availableStock: 15,
+    availableStock: '',
     isActive: true,
   });
 
   const openCreate = () => {
-    const nextSku = `SA-CAN-${Date.now().toString().slice(-4)}`;
     setEditingId(null);
-    setImages([
-      { url: '/images/canvas-art/coastal-horizon-canvas.jpg', alt: 'Canvas Artwork', isPrimary: true },
-    ]);
-    setVariants([buildDefaultVariant(nextSku, 4990, '')]);
+    setImages([]);
+    setVariants([buildDefaultVariant('', '', '')]);
     setNewImageUrl('');
-    setGalleryPickerOpen(false);
     setForm({
       title: '',
       shortDescription: '',
@@ -224,11 +198,11 @@ export default function AdminProductsPage() {
       productType: 'physical',
       category: categories[0]?._id || '',
       orientation: 'portrait',
-      deliveryEstimateDays: '4-6 business days',
-      basePrice: 4990,
+      deliveryEstimateDays: '',
+      basePrice: '',
       discountPrice: '',
-      sku: nextSku,
-      tagsInput: 'canvas',
+      sku: '',
+      tagsInput: '',
       isFeatured: false,
       isBestseller: false,
       isNewArrival: true,
@@ -247,7 +221,7 @@ export default function AdminProductsPage() {
             alt: img.alt || p.title,
             isPrimary: Boolean(img.isPrimary ?? idx === 0),
           }))
-        : [{ url: '/images/canvas-art/coastal-horizon-canvas.jpg', alt: p.title, isPrimary: true }];
+        : [];
     if (!mappedImages.some((i) => i.isPrimary) && mappedImages[0]) {
       mappedImages[0].isPrimary = true;
     }
@@ -271,7 +245,6 @@ export default function AdminProductsPage() {
         : [buildDefaultVariant(p.sku, p.basePrice, p.discountPrice ? String(p.discountPrice) : '')];
     setVariants(mappedVariants);
     setNewImageUrl('');
-    setGalleryPickerOpen(false);
 
     setForm({
       title: p.title,
@@ -280,7 +253,7 @@ export default function AdminProductsPage() {
       productType: p.productType,
       category: typeof p.category === 'object' ? p.category._id : p.category,
       orientation: p.orientation || 'portrait',
-      deliveryEstimateDays: p.deliveryEstimateDays || '5-7 business days',
+      deliveryEstimateDays: p.deliveryEstimateDays || '',
       basePrice: p.basePrice,
       discountPrice: p.discountPrice ? String(p.discountPrice) : '',
       sku: p.sku,
@@ -386,15 +359,15 @@ export default function AdminProductsPage() {
     setVariants((prev) => [
       ...prev,
       {
-        sku: `${form.sku || 'SA-CAN'}-V${nextIdx}`,
+        sku: form.sku ? `${form.sku}-V${nextIdx}` : '',
         label: `${nextSize.replace('x', '×')} · Gallery Wrap`,
         size: nextSize,
         color: prev[0]?.color || 'Warm Ivory',
         material: prev[0]?.material || 'Belgian Linen Canvas',
         orientation: form.orientation,
-        price: Number(form.basePrice) + nextIdx * 1200,
+        price: Number(form.basePrice) || '',
         discountPrice: '',
-        availableStock: 10,
+        availableStock: prev[0]?.availableStock ?? '',
         isActive: true,
       },
     ]);
@@ -425,11 +398,37 @@ export default function AdminProductsPage() {
     if (images.length === 0 || variants.length === 0) {
       pushToast({
         title: 'Missing media or variants',
-        description: 'Ensure at least one artwork image and one size variant are configured.',
+        description: 'Upload or add at least one artwork image and one size variant.',
         variant: 'error',
       });
       return;
     }
+
+    if (form.basePrice === '' || Number(form.basePrice) <= 0) {
+      pushToast({
+        title: 'Valid base price required',
+        description: 'Enter a base price greater than ₹0.',
+        variant: 'error',
+      });
+      return;
+    }
+
+    const baseSku = form.sku.trim();
+    const serializedVariants = variants.map((v, idx) => ({
+      ...(v._id ? { _id: v._id } : {}),
+      sku: (v.sku || (baseSku ? `${baseSku}-V${idx + 1}` : '')).trim(),
+      label: (v.label || `${v.size.replace('x', '×')} · Gallery Wrap`).trim(),
+      size: v.size,
+      color: v.color,
+      material: v.material,
+      orientation: v.orientation || form.orientation,
+      price: Number(v.price === '' ? form.basePrice : v.price),
+      ...(v.discountPrice ? { discountPrice: Number(v.discountPrice) } : v._id ? { discountPrice: null } : {}),
+      availableStock: Math.max(0, Number(v.availableStock || 0)),
+      totalStock: Math.max(0, Number(v.availableStock || 0)),
+      isActive: v.isActive,
+      image: images.find((i) => i.isPrimary)?.url || images[0]?.url,
+    }));
 
     setSaving(true);
     try {
@@ -438,22 +437,6 @@ export default function AdminProductsPage() {
         ...images.filter((i) => i.url === primaryUrl).map((i) => ({ ...i, alt: i.alt || form.title, isPrimary: true })),
         ...images.filter((i) => i.url !== primaryUrl).map((i) => ({ ...i, alt: i.alt || form.title, isPrimary: false })),
       ];
-
-      const serializedVariants = variants.map((v, idx) => ({
-        ...(v._id ? { _id: v._id } : {}),
-        sku: (v.sku || `${form.sku}-V${idx + 1}`).trim(),
-        label: (v.label || `${v.size.replace('x', '×')} · Gallery Wrap`).trim(),
-        size: v.size,
-        color: v.color,
-        material: v.material,
-        orientation: v.orientation || form.orientation,
-        price: Number(v.price),
-        ...(v.discountPrice ? { discountPrice: Number(v.discountPrice) } : v._id ? { discountPrice: null } : {}),
-        availableStock: Math.max(0, Number(v.availableStock)),
-        totalStock: Math.max(0, Number(v.availableStock)),
-        isActive: v.isActive,
-        image: primaryUrl,
-      }));
 
       const parsedTags = Array.from(
         new Set([
@@ -937,9 +920,15 @@ export default function AdminProductsPage() {
                   <Input
                     type="number"
                     required
-                    min={0}
+                    min={1}
+                    placeholder="e.g. 4990"
                     value={form.basePrice}
-                    onChange={(e) => setForm({ ...form, basePrice: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        basePrice: e.target.value === '' ? '' : Number(e.target.value),
+                      })
+                    }
                   />
                 </div>
                 <div>
@@ -947,6 +936,7 @@ export default function AdminProductsPage() {
                   <Input
                     type="number"
                     min={0}
+                    placeholder="Optional"
                     value={form.discountPrice}
                     onChange={(e) => setForm({ ...form, discountPrice: e.target.value })}
                   />
@@ -954,6 +944,7 @@ export default function AdminProductsPage() {
                 <div>
                   <label className="mb-1 block font-medium text-brown">Delivery Estimate</label>
                   <Input
+                    placeholder="e.g. 4-6 business days"
                     value={form.deliveryEstimateDays}
                     onChange={(e) => setForm({ ...form, deliveryEstimateDays: e.target.value })}
                   />
@@ -986,19 +977,11 @@ export default function AdminProductsPage() {
                       Canvas Artwork Images ({images.length})
                     </h3>
                     <p className="text-[11px] text-brown-muted">
-                      Add primary &amp; angle gallery photos, upload files (compressed WebP/JPG up
-                      to 5 MB), or select from the Studio Canvas Library.
+                      Upload primary &amp; angle gallery photos (compressed WebP/JPG up to 5 MB) or
+                      paste an image URL.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setGalleryPickerOpen((v) => !v)}
-                    >
-                      {galleryPickerOpen ? 'Hide Studio Library' : 'Studio Canvas Library'}
-                    </Button>
                     <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[3px] border border-brown bg-white px-3 text-[11px] font-medium text-brown hover:bg-champagne/40">
                       <Upload className="h-3.5 w-3.5" />
                       {uploading ? 'Uploading...' : 'Upload Image(s)'}
@@ -1013,34 +996,11 @@ export default function AdminProductsPage() {
                   </div>
                 </div>
 
-                {galleryPickerOpen && (
-                  <div className="grid grid-cols-3 gap-2 rounded-[3px] border border-border bg-white p-3 sm:grid-cols-6">
-                    {STUDIO_CANVAS_PRESETS.map((preset) => (
-                      <button
-                        key={preset.url}
-                        type="button"
-                        onClick={() => handleAddImageUrl(preset.url)}
-                        className="group overflow-hidden rounded-[2px] border border-border text-left hover:border-brown"
-                      >
-                        <SafeImage
-                          src={preset.url}
-                          fallbackSrc={preset.url}
-                          alt={preset.label}
-                          className="h-16 w-full object-cover transition-transform group-hover:scale-105"
-                        />
-                        <span className="block truncate px-1.5 py-1 text-[10px] font-medium text-brown">
-                          + {preset.label}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Input
                     value={newImageUrl}
                     onChange={(e) => setNewImageUrl(e.target.value)}
-                    placeholder="Paste image URL (e.g., /images/canvas-art/coastal-horizon-canvas.jpg)"
+                    placeholder="Paste image URL (https://... or /uploads/...)"
                     className="flex-1 bg-white"
                   />
                   <Button
@@ -1201,8 +1161,13 @@ export default function AdminProductsPage() {
                             type="number"
                             required
                             min={0}
+                            placeholder="e.g. 4990"
                             value={v.price}
-                            onChange={(e) => updateVariant(idx, { price: Number(e.target.value) })}
+                            onChange={(e) =>
+                              updateVariant(idx, {
+                                price: e.target.value === '' ? '' : Number(e.target.value),
+                              })
+                            }
                           />
                         </div>
                         <div>
@@ -1220,9 +1185,13 @@ export default function AdminProductsPage() {
                             type="number"
                             required
                             min={0}
+                            placeholder="e.g. 10"
                             value={v.availableStock}
                             onChange={(e) =>
-                              updateVariant(idx, { availableStock: Number(e.target.value) })
+                              updateVariant(idx, {
+                                availableStock:
+                                  e.target.value === '' ? '' : Number(e.target.value),
+                              })
                             }
                           />
                         </div>

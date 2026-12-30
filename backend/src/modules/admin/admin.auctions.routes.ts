@@ -139,7 +139,7 @@ router.post(
       mainImage: mainImage.url,
       galleryImages: productImages.map((image) => image.url),
       artworkDetails: {
-        artist: req.body.artworkDetails?.artist || 'Story Art Atelier',
+        artist: req.body.artworkDetails?.artist || '',
         medium: req.body.artworkDetails?.medium || product.materials[0] || 'Canvas',
         dimensions:
           req.body.artworkDetails?.dimensions ||

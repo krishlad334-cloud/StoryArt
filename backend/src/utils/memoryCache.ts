@@ -70,6 +70,7 @@ export function invalidateAllPublicCatalogCache(): void {
     'products:',
     'auctions:',
     'canvas-cat-ids',
-    'settings:'
+    'settings:',
+    'admin:dashboard:'
   );
 }

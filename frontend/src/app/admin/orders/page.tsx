@@ -176,6 +176,11 @@ export default function AdminOrdersPage() {
             <span>Fulfillment</span>
           </div>
           <div className="divide-y divide-border/70">
+            {orders.length === 0 && (
+              <div className="p-6 text-center text-xs text-brown-muted">
+                No orders recorded yet.
+              </div>
+            )}
             {orders.map((o) => {
               const previewItems = o.items.slice(0, 2);
               const extraItemsCount = Math.max(0, o.items.length - previewItems.length);

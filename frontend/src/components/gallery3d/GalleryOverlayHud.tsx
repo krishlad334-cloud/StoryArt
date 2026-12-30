@@ -4,12 +4,15 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowUpRight, Sparkles } from 'lucide-react';
 import { formatINR } from '@/lib/utils';
+import type { HomepageSection } from '@/types';
 import type { GalleryCollectionSection, GallerySceneId } from './types';
 
 interface GalleryOverlayHudProps {
   sceneId: GallerySceneId;
   collections?: GalleryCollectionSection[];
   activeCollectionIndex?: number;
+  brandName?: string;
+  sections?: HomepageSection[];
   onSelectCollection?: (index: number) => void;
   onBackToLivingRoom: () => void;
 }
@@ -24,6 +27,8 @@ export function GalleryOverlayHud({
   sceneId,
   collections = [],
   activeCollectionIndex = -1,
+  brandName,
+  sections = [],
   onBackToLivingRoom,
 }: GalleryOverlayHudProps) {
   if (sceneId === 'art-gallery' && activeCollectionIndex >= 0) {
@@ -75,6 +80,16 @@ export function GalleryOverlayHud({
     return null;
   }
 
+  const finaleSection = sections.find(
+    (sec) =>
+      sec.isVisible &&
+      (sec.sectionKey === 'final_gallery' || sec.sectionType === 'hero')
+  );
+  const finaleHeading = finaleSection?.title?.trim() || 'Art That Defines Your Space';
+  const finaleSubtitle =
+    finaleSection?.subtitle?.trim() || 'Find the perfect canvas to bring your walls to life.';
+  const finaleEyebrow = brandName?.trim() ? `${brandName.trim()} Gallery` : 'Story Art Studio Gallery';
+
   return (
     <section
       data-testid="final-gallery-section"
@@ -84,13 +99,13 @@ export function GalleryOverlayHud({
       <div className="pointer-events-auto w-full rounded-[6px] border border-[#D8CEBC]/95 bg-[#FBF8F1]/95 px-3 py-2.5 text-left shadow-[0_14px_38px_-10px_rgba(16,44,37,0.24)] backdrop-blur-md md:rounded-[4px] md:p-5">
         <p className="inline-flex items-center gap-1.5 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-[#28594B] md:text-[10px] md:tracking-[0.2em]">
           <Sparkles className="h-3 w-3 shrink-0" />
-          <span>Story Art Studio Gallery</span>
+          <span>{finaleEyebrow}</span>
         </p>
         <h1 className="mt-1 font-serif text-xl font-medium leading-[1.12] text-[#183D34] md:mt-1.5 md:text-2xl lg:text-[28px]">
-          Art That Defines Your Space
+          {finaleHeading}
         </h1>
         <p className="mt-1 text-[11px] leading-relaxed text-[#4D5A52] md:mt-1.5 md:text-xs">
-          Find the perfect canvas to bring your walls to life.
+          {finaleSubtitle}
         </p>
 
         <div className="mt-2.5 grid grid-cols-2 gap-2 md:mt-4 md:gap-2.5">

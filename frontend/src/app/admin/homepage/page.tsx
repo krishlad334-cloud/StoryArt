@@ -18,16 +18,6 @@ import { resolveImageUrl } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { HomepageSection, HomepageSectionContent } from '@/types';
 
-const SECTION_PRESET_IMAGES = [
-  { label: 'Sunlit Living Diptych', url: '/images/hero-gallery.jpg' },
-  { label: 'Canvas Wall Sanctuary', url: '/images/canvas-art/wall-art-living-room.jpg' },
-  { label: 'Terracotta Impasto', url: '/images/impasto-terracotta-oak.jpg' },
-  { label: 'Earth Horizon Canvas', url: '/images/canvas-earth-horizon.jpg' },
-  { label: 'Eucalyptus Diptych', url: '/images/canvas-art/eucalyptus-diptych-canvas.jpg' },
-  { label: 'Wildflower Meadow', url: '/images/canvas-art/wildflower-meadow-canvas.jpg' },
-  { label: 'Emerald Roller Blind', url: '/images/roller-blinds/emerald-leaf-trellis-blind.jpg' },
-];
-
 const CONTENT_EDITOR_TYPES = new Set([
   'announcement',
   'hero',
@@ -46,6 +36,15 @@ export default function AdminHomepagePage() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [creating, setCreating] = useState(false);
+  const [newSection, setNewSection] = useState({
+    sectionKey: '',
+    sectionType: 'hero',
+    title: '',
+    subtitle: '',
+    displayOrder: 0,
+    isVisible: true,
+  });
   const pushToast = useStoryArtStore((s) => s.pushToast);
 
   const load = useCallback(() => {
@@ -132,6 +131,58 @@ export default function AdminHomepagePage() {
     }
   };
 
+  const handleCreateSection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSection.sectionKey.trim()) return;
+    setCreating(true);
+    try {
+      await apiFetch('/admin/homepage', {
+        method: 'POST',
+        body: JSON.stringify({
+          sectionKey: newSection.sectionKey.trim(),
+          sectionType: newSection.sectionType,
+          title: newSection.title.trim(),
+          subtitle: newSection.subtitle.trim(),
+          displayOrder: Number(newSection.displayOrder) || 0,
+          isVisible: newSection.isVisible,
+        }),
+      });
+      setNewSection({
+        sectionKey: '',
+        sectionType: 'hero',
+        title: '',
+        subtitle: '',
+        displayOrder: sections.length + 1,
+        isVisible: true,
+      });
+      load();
+      pushToast({ title: 'Homepage section created', variant: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Create failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleDeleteSection = async (sec: HomepageSection) => {
+    if (!window.confirm(`Delete homepage section "${sec.sectionKey}"?`)) return;
+    try {
+      await apiFetch(`/admin/homepage/${sec._id}`, { method: 'DELETE' });
+      load();
+      pushToast({ title: 'Section deleted', variant: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Delete failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    }
+  };
+
   const visibleCount = sections.filter((s) => s.isVisible).length;
 
   return (
@@ -151,6 +202,49 @@ export default function AdminHomepagePage() {
           </Button>
         </Link>
       </div>
+
+      <form
+        onSubmit={handleCreateSection}
+        className="grid gap-3 rounded-[4px] border border-border bg-white p-4 text-xs shadow-card sm:grid-cols-6 sm:items-end"
+      >
+        <div>
+          <label className="mb-1 block font-medium text-brown">Section Key *</label>
+          <Input
+            required
+            placeholder="e.g. final_gallery"
+            value={newSection.sectionKey}
+            onChange={(e) => setNewSection((p) => ({ ...p, sectionKey: e.target.value }))}
+          />
+        </div>
+        <div>
+          <label className="mb-1 block font-medium text-brown">Type *</label>
+          <Input
+            required
+            placeholder="hero / announcement"
+            value={newSection.sectionType}
+            onChange={(e) => setNewSection((p) => ({ ...p, sectionType: e.target.value }))}
+          />
+        </div>
+        <div>
+          <label className="mb-1 block font-medium text-brown">Heading</label>
+          <Input
+            placeholder="Section heading"
+            value={newSection.title}
+            onChange={(e) => setNewSection((p) => ({ ...p, title: e.target.value }))}
+          />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="mb-1 block font-medium text-brown">Subtitle</label>
+          <Input
+            placeholder="Section subtitle"
+            value={newSection.subtitle}
+            onChange={(e) => setNewSection((p) => ({ ...p, subtitle: e.target.value }))}
+          />
+        </div>
+        <Button type="submit" size="sm" disabled={creating}>
+          <Plus className="h-3.5 w-3.5" /> {creating ? 'Adding...' : 'Add Section'}
+        </Button>
+      </form>
 
       {sections.map((sec) => {
         const hasContentEditor = CONTENT_EDITOR_TYPES.has(sec.sectionType);
@@ -211,6 +305,15 @@ export default function AdminHomepagePage() {
                   onClick={() => void handleSave(sec)}
                 >
                   <Save className="h-3.5 w-3.5" /> {savingId === sec._id ? 'Saving...' : 'Save'}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  onClick={() => void handleDeleteSection(sec)}
+                  aria-label={`Delete ${sec.sectionKey}`}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>
             </div>
@@ -292,7 +395,7 @@ export default function AdminHomepagePage() {
                           <Input
                             value={String(sec.content?.heroImage || '')}
                             onChange={(e) => updateContent(sec._id, { heroImage: e.target.value })}
-                            placeholder="/images/hero-gallery.jpg"
+                            placeholder="https://... or /uploads/..."
                           />
                           <label className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-xs font-medium text-brown hover:bg-champagne/40">
                             <ImagePlus className="h-3.5 w-3.5" />
@@ -319,18 +422,6 @@ export default function AdminHomepagePage() {
                           onChange={(e) => updateContent(sec._id, { heroCaption: e.target.value })}
                         />
                       </div>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {SECTION_PRESET_IMAGES.map((preset) => (
-                        <button
-                          key={preset.url}
-                          type="button"
-                          onClick={() => updateContent(sec._id, { heroImage: preset.url })}
-                          className="rounded-[3px] border border-border bg-white px-2.5 py-1 text-[11px] text-brown hover:bg-champagne/50"
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
                     </div>
                   </div>
                 )}
