@@ -11,7 +11,7 @@ import {
 } from '@/lib/siteConfig';
 import { resolveImageUrl } from '@/lib/utils';
 
-export const revalidate = 10;
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: {
@@ -26,8 +26,8 @@ export const metadata: Metadata = {
 async function getHomepageData(): Promise<HomepagePayload> {
   try {
     const res = await fetch(`${API_BASE_URL}/homepage`, {
-      next: { revalidate: 10 },
-      signal: AbortSignal.timeout(3500),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(4000),
     });
     if (res.ok) {
       const json = (await res.json()) as { data?: HomepagePayload };

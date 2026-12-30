@@ -302,7 +302,11 @@ export function resolveGalleryCollections(
   ];
 
   const seenProdIds = new Set<string>();
-  const allCanvasEntries: Array<{ feat: FeaturedCanvasProduct; catSlug: string }> = [];
+  const allCanvasEntries: Array<{
+    feat: FeaturedCanvasProduct;
+    catSlug: string;
+    isFeatured: boolean;
+  }> = [];
   const productById = new Map<string, { feat: FeaturedCanvasProduct; catSlug: string }>();
 
   for (const prod of rawPool) {
@@ -314,8 +318,8 @@ export function resolveGalleryCollections(
     if (!feat || !feat.hasProductImage || !feat.imageUrl) continue;
     const catSlug =
       typeof prod.category === 'object' && prod.category?.slug ? prod.category.slug : 'canvas-art';
-    const entry = { feat, catSlug };
-    productById.set(prod._id, entry);
+    const entry = { feat, catSlug, isFeatured: Boolean(prod.isFeatured) };
+    productById.set(prod._id, { feat, catSlug });
     allCanvasEntries.push(entry);
   }
 
@@ -344,7 +348,7 @@ export function resolveGalleryCollections(
         ? withoutCenterpiece
         : allCanvasEntries;
 
-  // Prefer named, priced, in-stock Admin artworks ahead of untitled WhatsApp batch filenames
+  // Match Admin curation ordering identically: named artworks -> priced -> featured -> pool order
   const rankedEntries = [...candidateEntries].sort((a, b) => {
     const aWhatsApp = /^whatsapp\s+image/i.test(a.feat.title) ? 1 : 0;
     const bWhatsApp = /^whatsapp\s+image/i.test(b.feat.title) ? 1 : 0;
@@ -352,7 +356,9 @@ export function resolveGalleryCollections(
 
     const aPriced = a.feat.sellingPrice !== null && a.feat.sellingPrice > 0 ? 0 : 1;
     const bPriced = b.feat.sellingPrice !== null && b.feat.sellingPrice > 0 ? 0 : 1;
-    return aPriced - bPriced;
+    if (aPriced !== bPriced) return aPriced - bPriced;
+
+    return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
   });
 
   const selected = rankedEntries.slice(0, maxItems);

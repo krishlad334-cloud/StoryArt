@@ -526,5 +526,42 @@ describe('Phase 5 artwork crop isolation, gallery collections & camera spline', 
     expect(bays[7].artworks[0].imageUrl).toBe('/images/canvas-art/royal-peacock-jharokha-canvas.jpg');
     expect(bays[7].artworks[0].cropRect).toEqual([0.281, 0.071, 0.579, 0.518]);
     expect(bays[7].href).toBe('/product/custom-pinned-heritage-artwork');
+
+    // Prioritizes isFeatured artworks ahead of non-featured artworks consistently between Admin and Storefront
+    const livingCenterpiece = makeBaseProduct({
+      _id: 'living-cp',
+      title: 'Majestic Mountain Sunset – 5-Piece Canvas Wall Art',
+      slug: 'majestic-mountain-sunset-5-piece-canvas-wall-art',
+      isFeatured: true,
+    });
+    const mixedFeaturedPool: Product[] = [
+      makeBaseProduct({
+        _id: 'nonfeat-new',
+        title: 'Unfeatured Recent Study',
+        slug: 'unfeatured-recent-study',
+        isFeatured: false,
+      }),
+      makeBaseProduct({
+        _id: 'feat-curated',
+        title: 'Featured Curated Study',
+        slug: 'featured-curated-study',
+        isFeatured: true,
+      }),
+    ];
+    const mixedCols = resolveGalleryCollections(
+      {
+        sections: [],
+        categories: [],
+        canvasCollection: [livingCenterpiece, ...mixedFeaturedPool],
+        featured: [livingCenterpiece, mixedFeaturedPool[1]],
+        bestsellers: [livingCenterpiece],
+        newArrivals: [],
+        limitedEdition: [],
+        liveAuctions: [],
+      },
+      15
+    );
+    expect(mixedCols[0].artworks[0].slug).toBe('featured-curated-study');
+    expect(mixedCols[1].artworks[0].slug).toBe('unfeatured-recent-study');
   });
 });

@@ -2617,7 +2617,7 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       });
     expect(badUrlRes.status).toBe(400);
 
-    // Save curated living room + Center Wall bay 7 override
+    // Save curated living room + Center Wall bay 7 override (normalizes internal origin upload URLs)
     const saveRes = await request(app)
       .put('/api/v1/admin/gallery-curation')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -2627,7 +2627,7 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
           {
             bayIndex: 7,
             productId: chosenCenter._id,
-            customImageUrl: '/images/canvas-art/divine-ganesha-impasto-canvas.jpg',
+            customImageUrl: 'https://api.storyart.studio/uploads/story-art/gallery/custom-test.jpg',
             customTitle: 'Curated Centerpiece Override',
             customPrice: 6490,
             cropRect: [0.18, 0.22, 0.824, 0.65],
@@ -2637,11 +2637,21 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
     expect(saveRes.status).toBe(200);
     expect(saveRes.body.data.livingRoomProductId).toBe(chosenLiving._id);
     expect(saveRes.body.data.bays).toHaveLength(1);
+    expect(saveRes.body.data.bays[0].customImageUrl).toBe('/uploads/story-art/gallery/custom-test.jpg');
 
     const hpRes = await request(app).get('/api/v1/homepage');
     expect(hpRes.status).toBe(200);
+    expect(hpRes.headers['cache-control']).toContain('no-store');
     expect(hpRes.body.data.galleryCuration.livingRoomProductId).toBe(chosenLiving._id);
     expect(hpRes.body.data.galleryCuration.bays[0].customTitle).toBe('Curated Centerpiece Override');
+    expect(hpRes.body.data.galleryCuration.bays[0].customImageUrl).toBe(
+      '/uploads/story-art/gallery/custom-test.jpg'
+    );
+    const hpCanvasIds = (hpRes.body.data.canvasCollection as Array<{ _id: string }>).map((p) =>
+      String(p._id)
+    );
+    const adminCatalogIds = catalog.map((p) => String(p._id));
+    expect(hpCanvasIds).toEqual(adminCatalogIds);
     expect(
       (hpRes.body.data.curatedGalleryProducts as Array<{ _id: string }>).some(
         (p) => String(p._id) === String(chosenCenter._id)

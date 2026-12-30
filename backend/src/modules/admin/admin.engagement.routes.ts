@@ -338,6 +338,15 @@ router.get(
   })
 );
 
+const normalizeInternalUploadPath = (rawUrl?: string | null): string | null => {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return null;
+  const uploadMatch = trimmed.match(
+    /^https?:\/\/(?:localhost|127\.0\.0\.1|storyart-backend\.onrender\.com|api\.storyart\.studio)(?::\d+)?(\/uploads\/.+)$/i
+  );
+  return uploadMatch?.[1] || trimmed;
+};
+
 router.put(
   '/gallery-curation',
   requirePermission('homepage:write'),
@@ -345,12 +354,13 @@ router.put(
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const { livingRoomProductId, bays } = req.body as z.infer<typeof galleryCurationSchema>;
 
+    let validLivingRoomId: string | null = livingRoomProductId || null;
     const productIdsToCheck: string[] = [];
-    if (livingRoomProductId) {
-      if (!Types.ObjectId.isValid(livingRoomProductId)) {
+    if (validLivingRoomId) {
+      if (!Types.ObjectId.isValid(validLivingRoomId)) {
         throw new AppError('Invalid living room centerpiece product ID', 400, 'INVALID_PRODUCT_ID');
       }
-      productIdsToCheck.push(livingRoomProductId);
+      productIdsToCheck.push(validLivingRoomId);
     }
 
     const dedupedByBay = new Map<number, z.infer<typeof galleryBayOverrideSchema>>();
@@ -361,9 +371,10 @@ router.put(
         }
         productIdsToCheck.push(bay.productId);
       }
+      const normalizedImageUrl = normalizeInternalUploadPath(bay.customImageUrl);
       const hasAnyValue = Boolean(
         bay.productId ||
-          (bay.customImageUrl && bay.customImageUrl.trim()) ||
+          normalizedImageUrl ||
           (bay.customTitle && bay.customTitle.trim()) ||
           bay.customPrice ||
           bay.cropRect
@@ -372,7 +383,7 @@ router.put(
         dedupedByBay.set(bay.bayIndex, {
           bayIndex: bay.bayIndex,
           productId: bay.productId || null,
-          customImageUrl: bay.customImageUrl?.trim() || null,
+          customImageUrl: normalizedImageUrl,
           customTitle: bay.customTitle?.trim() || null,
           customPrice: bay.customPrice ?? null,
           cropRect: bay.cropRect ?? null,
@@ -380,23 +391,34 @@ router.put(
       }
     }
 
+    const publishedIds = new Set<string>();
     if (productIdsToCheck.length > 0) {
       const uniqueIds = Array.from(new Set(productIdsToCheck));
-      const foundCount = await Product.countDocuments({
+      const foundProducts = await Product.find({
         _id: { $in: uniqueIds.map((id) => new Types.ObjectId(id)) },
         status: 'published',
-      });
-      if (foundCount !== uniqueIds.length) {
-        throw new AppError(
-          'One or more selected gallery artworks do not exist or are not published',
-          400,
-          'INVALID_GALLERY_PRODUCT'
-        );
+      })
+        .select('_id')
+        .lean();
+      for (const doc of foundProducts) {
+        publishedIds.add(String(doc._id));
+      }
+      if (validLivingRoomId && !publishedIds.has(validLivingRoomId)) {
+        validLivingRoomId = null;
+      }
+      for (const [idx, bay] of dedupedByBay.entries()) {
+        if (bay.productId && !publishedIds.has(bay.productId)) {
+          if (!bay.customImageUrl && !bay.customTitle && !bay.customPrice) {
+            dedupedByBay.delete(idx);
+          } else {
+            bay.productId = null;
+          }
+        }
       }
     }
 
     const sanitizedValue = {
-      livingRoomProductId: livingRoomProductId || null,
+      livingRoomProductId: validLivingRoomId,
       bays: Array.from(dedupedByBay.values()).sort((a, b) => a.bayIndex - b.bayIndex),
     };
 

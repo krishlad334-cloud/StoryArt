@@ -106,6 +106,7 @@ router.get(
           canvasProductFilter(
             {
               status: 'published',
+              productType: 'physical',
               tags: { $nin: ['roller-blinds'] },
               slug: { $not: /roller-blind/i },
             },
@@ -114,8 +115,8 @@ router.get(
         )
           .select(CARD_PRODUCT_PROJECTION)
           .populate('category', 'name slug')
-          .sort({ createdAt: -1 })
-          .limit(60)
+          .sort({ isFeatured: -1, createdAt: -1 })
+          .limit(200)
           .lean(),
         Auction.find({ status: { $in: ['live', 'scheduled'] } })
           .populate('product', 'title slug basePrice images availableSizes materials')
@@ -227,7 +228,7 @@ router.get(
       };
     });
 
-    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     return sendSuccess(res, payload);
   })
 );
@@ -241,7 +242,7 @@ router.get(
       }).lean()
     );
 
-    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     return sendSuccess(res, {
       settings: publicSettings,
       integrations: {

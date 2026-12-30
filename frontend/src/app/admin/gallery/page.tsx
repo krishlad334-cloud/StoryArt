@@ -47,8 +47,8 @@ function extractFallbackCanvasProducts(
   homepage?: HomepagePayload | null
 ): Product[] {
   const rawPool = [
-    ...(adminProds || []),
     ...(homepage?.canvasCollection || []),
+    ...(adminProds || []),
     ...(homepage?.featured || []),
     ...(homepage?.bestsellers || []),
     ...(homepage?.newArrivals || []),
@@ -75,7 +75,43 @@ function extractFallbackCanvasProducts(
     }
     filtered.push(prod);
   }
-  return filtered;
+  return filtered.sort((a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0));
+}
+
+async function compressGalleryPhotoIfLarge(file: File): Promise<File> {
+  if (typeof document === 'undefined' || file.size <= 2.5 * 1024 * 1024) {
+    return file;
+  }
+  try {
+    const imgUrl = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Image load failed'));
+      el.src = imgUrl;
+    });
+    URL.revokeObjectURL(imgUrl);
+
+    const maxDim = 2048;
+    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const width = Math.max(64, Math.round((img.naturalWidth || 1024) * scale));
+    const height = Math.max(64, Math.round((img.naturalHeight || 1024) * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.9)
+    );
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
 }
 
 export default function AdminGalleryCurationPage() {
@@ -124,7 +160,9 @@ export default function AdminGalleryCurationPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const res = await apiFetch<CurationApiResponse>('/admin/gallery-curation');
+      const res = await apiFetch<CurationApiResponse>('/admin/gallery-curation', {
+        cache: 'no-store',
+      });
       if (!mountedRef.current) return;
       setUsingSettingsFallback(false);
       applyServerState(res.data);
@@ -132,8 +170,10 @@ export default function AdminGalleryCurationPage() {
       // If connected API does not yet expose /admin/gallery-curation (404), fall back cleanly to existing routes
       const [hpRes, settingsRes, adminProdsRes] = await Promise.allSettled([
         apiFetch<HomepagePayload>('/homepage', { cache: 'no-store' }),
-        apiFetch<{ settings?: Array<{ key: string; value: unknown }> }>('/admin/settings'),
-        apiFetch<Product[]>('/admin/products?limit=200'),
+        apiFetch<{ settings?: Array<{ key: string; value: unknown }> }>('/admin/settings', {
+          cache: 'no-store',
+        }),
+        apiFetch<Product[]>('/admin/products?limit=200', { cache: 'no-store' }),
       ]);
       if (!mountedRef.current) return;
 
@@ -214,11 +254,11 @@ export default function AdminGalleryCurationPage() {
 
     if (!usingSettingsFallback) {
       try {
-        await apiFetch('/admin/gallery-curation', {
+        const res = await apiFetch<GalleryCurationConfig>('/admin/gallery-curation', {
           method: 'PUT',
           body: JSON.stringify(payload),
         });
-        return;
+        return res.data;
       } catch (err) {
         const status =
           typeof err === 'object' && err !== null && 'status' in err
@@ -244,14 +284,16 @@ export default function AdminGalleryCurationPage() {
         ],
       }),
     });
+    return payload;
   };
 
   const handleReplacePhoto = async (bayIndex: number, file?: File) => {
     if (!file || !canWrite) return;
     setBusySlot(bayIndex);
     try {
+      const readyFile = await compressGalleryPhotoIfLarge(file);
       const fd = new FormData();
-      fd.append('image', file);
+      fd.append('image', readyFile);
       fd.append('folder', 'story-art/gallery');
       const uploadRes = await apiFetch<{ url: string }>('/uploads/admin-media', {
         method: 'POST',
@@ -272,42 +314,25 @@ export default function AdminGalleryCurationPage() {
           : bay
       );
 
-      await persistBays(nextBays);
-      setBayOverrides(nextBays);
+      const saved = await persistBays(nextBays);
+      const byBay = new Map((saved?.bays || nextBays).map((b) => [b.bayIndex, b]));
+      setBayOverrides(
+        Array.from({ length: TOTAL_BAYS }, (_, idx) => ({
+          ...emptyBayOverride(idx),
+          ...(byBay.get(idx) || {}),
+          bayIndex: idx,
+        }))
+      );
 
       const wall = getWallLabel(bayIndex);
       pushToast({
-        title: `${wall.label} photo updated!`,
-        description: 'Live 3D Luxury Gallery now displays your new image.',
+        title: `${wall.label} photo updated & saved!`,
+        description: 'Live 3D Luxury Gallery now displays your new image permanently.',
         variant: 'success',
       });
     } catch (err) {
       pushToast({
         title: 'Failed to replace photo',
-        description: err instanceof Error ? err.message : undefined,
-        variant: 'error',
-      });
-    } finally {
-      setBusySlot(null);
-    }
-  };
-
-  const handleRestoreSlot = async (bayIndex: number) => {
-    if (!canWrite) return;
-    setBusySlot(bayIndex);
-    try {
-      const nextBays = bayOverrides.map((bay) =>
-        bay.bayIndex === bayIndex ? emptyBayOverride(bayIndex) : bay
-      );
-      await persistBays(nextBays);
-      setBayOverrides(nextBays);
-      pushToast({
-        title: `${getWallLabel(bayIndex).label} restored to default`,
-        variant: 'success',
-      });
-    } catch (err) {
-      pushToast({
-        title: 'Could not restore photo',
         description: err instanceof Error ? err.message : undefined,
         variant: 'error',
       });
@@ -437,7 +462,7 @@ export default function AdminGalleryCurationPage() {
                   </div>
 
                   {canWrite && (
-                    <div className="mt-3 flex items-center gap-2">
+                    <div className="mt-3 flex items-center">
                       <label
                         className={`inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[3px] bg-brown px-3 text-xs font-medium text-white transition-colors hover:bg-brown-deep ${
                           isBusy ? 'pointer-events-none opacity-65' : ''
@@ -461,20 +486,6 @@ export default function AdminGalleryCurationPage() {
                           }}
                         />
                       </label>
-
-                      {isReplaced && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={isBusy}
-                          onClick={() => void handleRestoreSlot(idx)}
-                          title="Restore original gallery photo"
-                          aria-label={`Restore original photo for ${wall.label}`}
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
                     </div>
                   )}
                 </div>
