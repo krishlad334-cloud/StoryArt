@@ -231,11 +231,23 @@ function LoginForm() {
           )}
         </form>
 
-        <div className="mt-6 border-t border-border pt-5 text-center text-xs text-brown-muted">
-          New to STORY ART?{' '}
-          <Link href="/register" className="font-semibold text-brown underline">
-            Create a Collector Account
-          </Link>
+        <div className="mt-6 space-y-3 border-t border-border pt-5 text-center text-xs text-brown-muted">
+          <p>
+            New to STORY ART?{' '}
+            <Link href="/register" className="font-semibold text-brown underline">
+              Create a Collector Account
+            </Link>
+          </p>
+          <p>
+            <Link
+              href="/admin/login"
+              prefetch={false}
+              className="inline-flex items-center gap-1.5 font-medium text-brown-muted transition-colors hover:text-brown"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-terracotta" />
+              <span>Admin Portal Login</span>
+            </Link>
+          </p>
         </div>
       </div>
     </div>

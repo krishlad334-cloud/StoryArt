@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ExternalLink, Loader2, RefreshCw, RotateCcw, Upload } from 'lucide-react';
+import { ExternalLink, Loader2, RefreshCw, Upload } from 'lucide-react';
 import { resolveGalleryCollections } from '@/components/gallery3d/showcaseCatalog';
 import type { GalleryBayOverride, GalleryCurationConfig } from '@/components/gallery3d/types';
 import type { HomepagePayload } from '@/components/home/HomepageClient';
@@ -125,7 +125,6 @@ export default function AdminGalleryCurationPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [usingSettingsFallback, setUsingSettingsFallback] = useState(false);
   const [busySlot, setBusySlot] = useState<number | null>(null);
-  const [resettingAll, setResettingAll] = useState(false);
 
   const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
   const [livingRoomProductId, setLivingRoomProductId] = useState<string | null>(null);
@@ -341,28 +340,6 @@ export default function AdminGalleryCurationPage() {
     }
   };
 
-  const handleResetAll = async () => {
-    if (!canWrite) return;
-    setResettingAll(true);
-    try {
-      const cleared = Array.from({ length: TOTAL_BAYS }, (_, i) => emptyBayOverride(i));
-      await persistBays(cleared, null);
-      setLivingRoomProductId(null);
-      setBayOverrides(cleared);
-      pushToast({ title: 'All gallery photos restored to defaults', variant: 'success' });
-    } catch (err) {
-      pushToast({
-        title: 'Reset failed',
-        description: err instanceof Error ? err.message : undefined,
-        variant: 'error',
-      });
-    } finally {
-      setResettingAll(false);
-    }
-  };
-
-  const replacedCount = bayOverrides.filter((b) => Boolean(b.customImageUrl)).length;
-
   if (loading) {
     return (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -383,22 +360,6 @@ export default function AdminGalleryCurationPage() {
         <h2 className="font-serif text-2xl font-medium text-brown">Luxury Gallery Images</h2>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {replacedCount > 0 && canWrite && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={resettingAll}
-              onClick={handleResetAll}
-            >
-              {resettingAll ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <RotateCcw className="h-3.5 w-3.5" />
-              )}
-              Restore All ({replacedCount})
-            </Button>
-          )}
           <Link href="/" target="_blank">
             <Button type="button" size="sm" variant="outline">
               <ExternalLink className="h-3.5 w-3.5" /> View Live Gallery

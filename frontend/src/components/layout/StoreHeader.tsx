@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   Heart,
   Search,
+  ShieldCheck,
   ShoppingBag,
   User as UserIcon,
   X,
@@ -63,6 +64,10 @@ export function StoreHeader() {
   const setCartDrawerOpen = useStoryArtStore((s) => s.setCartDrawerOpen);
 
   const totalItems = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+  const isAdminUser =
+    user?.role === 'super_admin' ||
+    user?.role === 'product_manager' ||
+    user?.role === 'order_manager';
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -184,6 +189,16 @@ export function StoreHeader() {
               aria-label={user ? 'My Account' : 'Sign In'}
             >
               <UserIcon className="h-[18px] w-[18px]" />
+            </Link>
+
+            <Link
+              href={isAdminUser ? '/admin/dashboard' : '/admin/login'}
+              prefetch={false}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[3px] text-brown transition-colors hover:bg-champagne/60 min-[360px]:h-9 min-[360px]:w-9 sm:h-10 sm:w-10"
+              aria-label={isAdminUser ? 'Admin Dashboard' : 'Admin Portal Login'}
+              title={isAdminUser ? 'Admin Dashboard' : 'Admin Portal Login'}
+            >
+              <ShieldCheck className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
             </Link>
 
             <button
