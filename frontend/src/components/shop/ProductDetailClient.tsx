@@ -426,9 +426,9 @@ export function ProductDetailClient({
         </nav>
 
         {/* Product Primary Grid */}
-        <div className="grid gap-10 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Gallery */}
-          <div className="lg:col-span-7">
+          <div className="min-w-0 lg:col-span-7">
             <div
               onClick={() => setZoomed((z) => !z)}
               onMouseMove={handleMouseMoveZoom}
@@ -489,7 +489,7 @@ export function ProductDetailClient({
           </div>
 
           {/* Specifications & Actions */}
-          <div className="lg:col-span-5">
+          <div className="min-w-0 lg:col-span-5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="champagne">Canvas art</Badge>
               {product.isLimitedEdition && <Badge variant="default">Limited Edition</Badge>}
@@ -532,7 +532,7 @@ export function ProductDetailClient({
                   </span>
                   <span className="text-brown-muted">SKU: {activeVariant?.sku || product.sku}</span>
                 </div>
-                <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {product.variants.map((v) => {
                     const selected = v._id === activeVariant?._id;
                     const { sellingPrice: vSellingPrice } = resolveProductPrice(
@@ -544,17 +544,17 @@ export function ProductDetailClient({
                         key={v._id}
                         type="button"
                         onClick={() => setSelectedVariantId(v._id)}
-                        className={`flex flex-col items-start rounded-[3px] border p-3 text-left transition-colors ${
+                        className={`flex min-w-0 w-full flex-col items-start rounded-[3px] border p-3 text-left transition-colors ${
                           selected
                             ? 'border-brown bg-champagne/40'
                             : 'border-border bg-white hover:border-brown/40'
                         }`}
                       >
-                        <div className="flex w-full items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-brown">
+                        <div className="flex w-full min-w-0 items-center justify-between gap-2">
+                          <span className="min-w-0 break-words text-xs font-semibold text-brown">
                             {v.label || `${v.size} · Gallery-wrapped canvas`}
                           </span>
-                          {selected && <Check className="h-3.5 w-3.5 text-terracotta" />}
+                          {selected && <Check className="h-3.5 w-3.5 shrink-0 text-terracotta" />}
                         </div>
                         <span className="mt-1 text-xs text-brown-muted">
                           {formatINR(vSellingPrice)} ·{' '}
@@ -608,24 +608,24 @@ export function ProductDetailClient({
             {/* Quantity & CTA Buttons */}
             <div className="mt-6 space-y-3 border-t border-border pt-6">
               <>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2 sm:gap-3">
                     {product.productType !== 'digital' && (
-                      <div className="inline-flex h-12 items-center rounded-[3px] border border-border bg-white">
+                      <div className="inline-flex h-11 shrink-0 items-center rounded-[3px] border border-border bg-white sm:h-12">
                         <button
                           type="button"
                           onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                          className="flex h-full w-10 items-center justify-center text-brown hover:bg-champagne/40"
+                          className="flex h-full w-8 items-center justify-center text-brown hover:bg-champagne/40 sm:w-10"
                           aria-label="Decrease quantity"
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
-                        <span className="w-10 text-center text-sm font-semibold tabular-nums">
+                        <span className="w-7 text-center text-sm font-semibold tabular-nums sm:w-10">
                           {quantity}
                         </span>
                         <button
                           type="button"
                           onClick={() => setQuantity((q) => Math.min(availableStock, q + 1))}
-                          className="flex h-full w-10 items-center justify-center text-brown hover:bg-champagne/40"
+                          className="flex h-full w-8 items-center justify-center text-brown hover:bg-champagne/40 sm:w-10"
                           aria-label="Increase quantity"
                         >
                           <Plus className="h-3.5 w-3.5" />
@@ -637,9 +637,9 @@ export function ProductDetailClient({
                       onClick={() => void handleAdd(false)}
                       disabled={adding || availableStock <= 0}
                       size="lg"
-                      className="flex-1 whitespace-nowrap px-4 sm:px-6"
+                      className="h-11 min-w-0 flex-1 whitespace-nowrap px-2.5 text-xs sm:h-12 sm:px-6 sm:text-sm"
                     >
-                      <ShoppingBag className="h-4 w-4" />
+                      <ShoppingBag className="h-4 w-4 shrink-0" />
                       {availableStock <= 0
                         ? 'Out of Stock'
                         : adding
@@ -658,7 +658,7 @@ export function ProductDetailClient({
                         void toggleWishlist(product._id);
                       }}
                       aria-label="Save to wishlist"
-                      className="flex h-12 w-12 items-center justify-center rounded-[3px] border border-border bg-white text-brown hover:border-brown"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[3px] border border-border bg-white text-brown hover:border-brown sm:h-12 sm:w-12"
                     >
                       <Heart
                         className={`h-5 w-5 ${

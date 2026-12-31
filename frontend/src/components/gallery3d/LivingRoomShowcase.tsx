@@ -411,7 +411,7 @@ export function LivingRoomShowcase({
 
     if (expState.sceneId === 'final-showcase') {
       document.documentElement.dataset.mobileShowroomDock = 'finale';
-    } else if (expState.showProductPanel && renderMode !== 'pending') {
+    } else if (expState.showProductPanel) {
       document.documentElement.dataset.mobileShowroomDock = 'product';
     } else {
       delete document.documentElement.dataset.mobileShowroomDock;
@@ -421,7 +421,7 @@ export function LivingRoomShowcase({
       delete document.documentElement.dataset.galleryImmersive;
       delete document.documentElement.dataset.mobileShowroomDock;
     };
-  }, [expState.sceneId, expState.showProductPanel, renderMode]);
+  }, [expState.sceneId, expState.showProductPanel]);
 
   // Synchronize ScrollTrigger across Living Room -> Portal -> Gallery -> Final Hall
   useEffect(() => {

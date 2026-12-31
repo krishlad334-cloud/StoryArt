@@ -625,7 +625,7 @@ export default function AdminProductsPage() {
       </div>
 
       <div className="rounded-[4px] border border-border bg-white shadow-card text-xs">
-        <div className="hidden grid-cols-[2.2fr_0.9fr_0.7fr_0.8fr_0.7fr_0.9fr_132px] items-center gap-3 border-b border-border bg-ivory/70 px-4 py-3 font-semibold text-brown-muted md:grid">
+        <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,0.9fr)_46px_64px_54px_80px_118px] items-center gap-2.5 border-b border-border bg-ivory/70 px-4 py-3 font-semibold text-brown-muted md:grid lg:grid-cols-[2.2fr_0.9fr_0.7fr_0.8fr_0.7fr_0.9fr_132px] lg:gap-3">
           <span>Artwork</span>
           <span>SKU</span>
           <span>Sizes</span>
@@ -641,9 +641,9 @@ export default function AdminProductsPage() {
             return (
               <div
                 key={p._id}
-                className="flex flex-col gap-3 p-4 md:grid md:grid-cols-[2.2fr_0.9fr_0.7fr_0.8fr_0.7fr_0.9fr_132px] md:items-center md:gap-3 md:py-3"
+                className="flex flex-col gap-3 p-4 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,0.9fr)_46px_64px_54px_80px_118px] md:items-center md:gap-2.5 md:py-3 lg:grid-cols-[2.2fr_0.9fr_0.7fr_0.8fr_0.7fr_0.9fr_132px] lg:gap-3"
               >
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <SafeImage
                       src={getCanvasArtworkImageUrl(p.slug, p.images[0]?.url)}
@@ -669,7 +669,7 @@ export default function AdminProductsPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] text-brown-muted md:contents md:text-xs md:text-brown">
-                  <span className="font-mono">{p.sku}</span>
+                  <span className="min-w-0 truncate font-mono" title={p.sku}>{p.sku}</span>
                   <span>{p.variants.length || 1} var</span>
                   <span className="font-semibold tabular-nums text-brown">
                     {formatINR(p.discountPrice ?? p.basePrice)}
