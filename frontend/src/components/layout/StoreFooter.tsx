@@ -169,9 +169,8 @@ export function StoreFooter() {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 text-center text-xs text-brown-muted sm:mt-12 md:flex-row md:text-left">
+        <div className="mt-8 flex items-center justify-center border-t border-border pt-6 text-center text-xs text-brown-muted sm:mt-12">
           <p>© {new Date().getFullYear()} Story Art Studio (STORY ART Canvas Gallery). All rights reserved.</p>
-          <span>Insured Pan-India Delivery · Secure Razorpay Payments</span>
         </div>
       </div>
     </footer>

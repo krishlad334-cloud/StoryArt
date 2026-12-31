@@ -64,7 +64,7 @@ export const wrapStoryArtEmail = (
           : ''
       }
       <div style="margin-top:32px;padding-top:20px;border-top:1px solid #E8D8C5;font-family:Arial,sans-serif;font-size:12px;color:#8D7B6E;text-align:center;">
-        Story Art Studio &middot; Pan-India Insured Delivery
+        Story Art Studio
       </div>
     </div>
   </div>`;
