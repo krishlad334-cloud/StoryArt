@@ -884,11 +884,11 @@ export function ProductDetailClient({
 
         {/* Related & Recently Viewed */}
         {related.length > 0 && (
-          <section className="mt-16 border-t border-border pt-12">
-            <h2 className="mb-8 font-serif text-3xl font-medium text-brown">
+          <section className="mt-12 border-t border-border pt-8 sm:mt-16 sm:pt-12">
+            <h2 className="mb-5 font-serif text-2xl font-medium text-brown sm:mb-8 sm:text-3xl">
               Pair With Curated Works
             </h2>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 md:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-6 md:grid-cols-4">
               {related.map((p) => (
                 <ProductCard key={p._id} product={p} />
               ))}
@@ -897,9 +897,11 @@ export function ProductDetailClient({
         )}
 
         {recentlyViewed.filter((r) => r._id !== product._id).length > 0 && (
-          <section className="mt-14 border-t border-border pt-10">
-            <h2 className="mb-6 font-serif text-2xl font-medium text-brown">Recently Viewed</h2>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 md:grid-cols-4">
+          <section className="mt-10 border-t border-border pt-8 sm:mt-14 sm:pt-10">
+            <h2 className="mb-4 font-serif text-xl font-medium text-brown sm:mb-6 sm:text-2xl">
+              Recently Viewed
+            </h2>
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-6 md:grid-cols-4">
               {recentlyViewed
                 .filter((r) => r._id !== product._id)
                 .slice(0, 4)

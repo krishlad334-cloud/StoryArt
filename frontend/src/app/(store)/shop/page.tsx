@@ -383,17 +383,17 @@ function ShopContent() {
   const isRollerBlindsCategory = category === 'roller-blinds';
 
   return (
-    <div className="gallery-container py-10 sm:py-14">
-      <div className="border-b border-border pb-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-terracotta">
+    <div className="gallery-container py-6 sm:py-14">
+      <div className="border-b border-border pb-5 sm:pb-8">
+        <p className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-terracotta sm:text-xs sm:tracking-[0.25em]">
           {isRollerBlindsCategory
             ? 'The Story Art Window Architecture Collection'
             : 'The Story Art Canvas Collection'}
         </p>
-        <h1 className="mt-2 font-serif text-4xl font-medium text-brown sm:text-5xl">
+        <h1 className="mt-1.5 font-serif text-3xl font-medium text-brown sm:mt-2 sm:text-5xl">
           {isRollerBlindsCategory ? 'Designer Printed Roller Blinds' : 'Canvas Art for Every Room'}
         </h1>
-        <p className="mt-2 max-w-2xl text-sm text-brown-muted sm:text-base">
+        <p className="mt-1.5 max-w-2xl text-xs text-brown-muted sm:mt-2 sm:text-base">
           {isRollerBlindsCategory
             ? 'Architectural blackout and light-filtering canvas window blinds printed in botanical, Bauhaus, and heirloom motifs with weighted aluminum rails and chain-pull hardware.'
             : 'Find your favourite colours, textures, and subjects in unframed, gallery-wrapped canvas art, available in a range of sizes.'}
@@ -496,9 +496,9 @@ function ShopContent() {
 
         <div className="lg:col-span-9 2xl:col-span-10">
           {loading ? (
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="space-y-3 rounded-[4px] border border-border bg-white p-3">
+                <div key={i} className="space-y-2.5 rounded-[4px] border border-border bg-white p-2 sm:space-y-3 sm:p-3">
                   <Skeleton className="aspect-[4/5] w-full" />
                   <Skeleton className="h-4 w-3/4" />
                   <Skeleton className="h-4 w-1/3" />
@@ -517,7 +517,7 @@ function ShopContent() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
                 {products.map((product) => (
                   <ProductCard key={product._id} product={product} />
                 ))}

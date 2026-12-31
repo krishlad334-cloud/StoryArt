@@ -646,6 +646,42 @@ export function LivingRoomShowcase({
     [totalExperienceUnits, reducedMotion]
   );
 
+  const stationUnitsList = useMemo(() => {
+    const stations: number[] = [];
+    for (let i = 0; i < livingCount; i += 1) {
+      stations.push(getScrollUnitsForIndex(i, livingCount));
+    }
+    if (galleryCount > 0) {
+      stations.push(getScrollUnitsForGalleryOverview(livingCount, galleryCount));
+      for (let k = 0; k < galleryCount; k += 1) {
+        stations.push(getScrollUnitsForGalleryCollection(k, livingCount, galleryCount));
+      }
+      stations.push(Math.max(0, totalExperienceUnits - 0.25));
+    }
+    return stations;
+  }, [livingCount, galleryCount, totalExperienceUnits]);
+
+  const stepStation = useCallback(
+    (dir: -1 | 1) => {
+      if (stationUnitsList.length <= 1) return;
+      const curU = scrollStateRef.current.u;
+      let nearestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < stationUnitsList.length; i += 1) {
+        const d = Math.abs(stationUnitsList[i] - curU);
+        if (d < bestDist) {
+          bestDist = d;
+          nearestIdx = i;
+        }
+      }
+      const nextIdx = Math.max(0, Math.min(stationUnitsList.length - 1, nearestIdx + dir));
+      scrollToUnits(stationUnitsList[nextIdx]);
+    },
+    [stationUnitsList, scrollToUnits]
+  );
+
+  const touchSwipeRef = useRef<{ x: number; y: number; time: number } | null>(null);
+
   const handleSelectSlot = useCallback(
     (targetIdx: number) => {
       scrollToUnits(getScrollUnitsForIndex(targetIdx, livingCount));
@@ -657,6 +693,25 @@ export function LivingRoomShowcase({
     <div ref={wrapperRef} data-testid="showcase-scroll-track" className="relative w-full">
       <section
         ref={stageRef}
+        onTouchStart={(e) => {
+          if (e.touches.length !== 1) return;
+          touchSwipeRef.current = {
+            x: e.touches[0].clientX,
+            y: e.touches[0].clientY,
+            time: Date.now(),
+          };
+        }}
+        onTouchEnd={(e) => {
+          const start = touchSwipeRef.current;
+          touchSwipeRef.current = null;
+          if (!start || e.changedTouches.length !== 1 || !isMobile) return;
+          const dx = e.changedTouches[0].clientX - start.x;
+          const dy = e.changedTouches[0].clientY - start.y;
+          const dt = Date.now() - start.time;
+          if (dt < 700 && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+            stepStation(dx < 0 ? 1 : -1);
+          }
+        }}
         data-testid="storyart-3d-living-room"
         data-scene-id={expState.sceneId}
         data-active-index={safeLivingIdx}
@@ -770,6 +825,13 @@ export function LivingRoomShowcase({
           brandName={brandName}
           sections={sections}
           onBackToLivingRoom={() => handleSelectSlot(0)}
+          onEnterGallery={() =>
+            scrollToUnits(getScrollUnitsForGalleryOverview(livingCount, galleryCount))
+          }
+          onStepPrev={() => stepStation(-1)}
+          onStepNext={() => stepStation(1)}
+          canStepPrev={expState.sceneId !== 'living-room'}
+          canStepNext={expState.sceneId !== 'final-showcase'}
         />
       </section>
     </div>

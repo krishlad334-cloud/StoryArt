@@ -39,7 +39,7 @@ export function ProductCard({ product }: { product: Product }) {
   );
   const isLandscape = product.orientation === 'landscape';
   const cardBadgeClass =
-    'px-2 py-0.5 text-[9px] font-semibold leading-tight tracking-[0.12em] shadow-xs sm:px-2.5 sm:text-[10px]';
+    'px-1.5 py-0.5 text-[8px] font-semibold leading-tight tracking-[0.08em] shadow-xs sm:px-2.5 sm:text-[10px] sm:tracking-[0.12em]';
 
   const defaultVariant = product.variants[0];
   const totalAvailable =
@@ -85,7 +85,7 @@ export function ProductCard({ product }: { product: Product }) {
       className="group flex h-full flex-col overflow-hidden rounded-[3px] border border-[#DFD6C5] bg-white shadow-card transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-brown/30 hover:shadow-elevated"
     >
       {/* Framed Gallery Artwork Plate */}
-      <div className="p-2.5 pb-0 sm:p-3 sm:pb-0">
+      <div className="p-1.5 pb-0 sm:p-3 sm:pb-0">
         <div
           className={cn(
             'relative aspect-[4/5] w-full overflow-hidden rounded-[2px] ring-1 ring-inset ring-[#E3D9C7]',
@@ -113,7 +113,7 @@ export function ProductCard({ product }: { product: Product }) {
                 'h-full w-full object-center transition-all duration-700 ease-out group-hover:scale-[1.035]',
                 secondaryImageUrl && hoverLoaded && 'group-hover:opacity-0',
                 isLandscape
-                  ? 'object-contain p-3.5 drop-shadow-[0_12px_20px_rgba(24,61,52,0.16)] sm:p-4'
+                  ? 'object-contain p-2 drop-shadow-[0_12px_20px_rgba(24,61,52,0.16)] sm:p-4'
                   : 'object-cover'
               )}
             />
@@ -130,7 +130,7 @@ export function ProductCard({ product }: { product: Product }) {
                 className={cn(
                   'absolute inset-0 h-full w-full object-center opacity-0 transition-all duration-700 ease-out group-hover:scale-[1.035] group-hover:opacity-100',
                   isLandscape
-                    ? 'object-contain p-3.5 drop-shadow-[0_12px_20px_rgba(24,61,52,0.16)] sm:p-4'
+                    ? 'object-contain p-2 drop-shadow-[0_12px_20px_rgba(24,61,52,0.16)] sm:p-4'
                     : 'object-cover'
                 )}
               />
@@ -138,7 +138,7 @@ export function ProductCard({ product }: { product: Product }) {
           </Link>
 
           {/* Badges */}
-          <div className="pointer-events-none absolute left-2 top-2 right-11 flex flex-wrap gap-1 sm:left-2.5 sm:top-2.5 sm:right-12 sm:gap-1.5">
+          <div className="pointer-events-none absolute left-1.5 top-1.5 right-9 flex flex-wrap gap-1 sm:left-2.5 sm:top-2.5 sm:right-12 sm:gap-1.5">
             {product.isLimitedEdition && (
               <Badge variant="default" className={cardBadgeClass}>
                 Limited Edition
@@ -164,11 +164,11 @@ export function ProductCard({ product }: { product: Product }) {
             type="button"
             onClick={handleWishlistClick}
             aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-            className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full border border-[#DBD2C1]/90 bg-[#FAF6EE]/95 text-brown shadow-xs backdrop-blur-xs transition-[background-color,transform] hover:bg-white active:scale-90 sm:right-2.5 sm:top-2.5 sm:h-9 sm:w-9"
+            className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full border border-[#DBD2C1]/90 bg-[#FAF6EE]/95 text-brown shadow-xs backdrop-blur-xs transition-[background-color,transform] hover:bg-white active:scale-90 sm:right-2.5 sm:top-2.5 sm:h-9 sm:w-9"
           >
             <Heart
               className={cn(
-                'h-4 w-4 transition-colors',
+                'h-3.5 w-3.5 transition-colors sm:h-4 sm:w-4',
                 isWishlisted ? 'fill-terracotta text-terracotta' : 'text-brown'
               )}
             />
@@ -198,66 +198,77 @@ export function ProductCard({ product }: { product: Product }) {
       </div>
 
       {/* Product Card Body */}
-      <div className="flex flex-1 flex-col px-3 pb-3 pt-2.5 sm:px-3.5 sm:pb-3.5 sm:pt-3">
-        <div className="flex min-h-[1rem] items-center justify-between gap-2 text-[10px] font-medium uppercase tracking-[0.13em] text-brown-muted sm:text-[10.5px]">
+      <div className="flex flex-1 flex-col px-2 pb-2 pt-1.5 sm:px-3.5 sm:pb-3.5 sm:pt-3">
+        <div className="flex min-h-[1rem] items-center justify-between gap-1.5 text-[9px] font-medium uppercase tracking-[0.08em] text-brown-muted sm:gap-2 sm:text-[10.5px] sm:tracking-[0.13em]">
           <span className="truncate">
             {typeof product.category === 'object'
               ? getCanvasCategoryLabel(product.category.slug, product.category.name)
               : 'Canvas Art'}
           </span>
-          <span className="shrink-0">
+          <span className="hidden shrink-0 sm:inline">
             {isRollerBlindProduct(product) ? 'Roller Blind' : 'Gallery Wrap'}
           </span>
         </div>
 
         <Link
           href={`/product/${product.slug}`}
-          className="mt-1.5 line-clamp-2 min-h-[2.6rem] font-serif text-[18px] font-medium leading-[1.24] text-brown transition-colors hover:text-terracotta sm:min-h-[3.0rem] sm:text-[20px]"
+          className="mt-1 line-clamp-2 min-h-[2.15rem] font-serif text-[14px] font-medium leading-[1.2] text-brown transition-colors hover:text-terracotta sm:mt-1.5 sm:min-h-[3.0rem] sm:text-[20px] sm:leading-[1.24]"
         >
           {product.title}
         </Link>
 
-        <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-t border-border/55 pt-2.5 sm:pt-3">
-          <div className="flex items-baseline gap-1.5 sm:gap-2">
-            <span className="text-sm font-semibold tabular-nums text-brown sm:text-[15px]">
+        <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5 border-t border-border/55 pt-2 sm:gap-x-2 sm:pt-3">
+          <div className="flex items-baseline gap-1 sm:gap-2">
+            <span className="text-[13px] font-semibold tabular-nums text-brown sm:text-[15px]">
               {formatINR(activePrice)}
             </span>
             {hasDiscount && originalPrice !== null && (
-              <span className="text-[11px] text-brown-soft line-through tabular-nums sm:text-xs">
+              <span className="text-[10px] text-brown-soft line-through tabular-nums sm:text-xs">
                 {formatINR(originalPrice)}
               </span>
             )}
           </div>
           <span
             className={cn(
-              'text-[10px] font-medium sm:text-[11px]',
+              'text-[9.5px] font-medium sm:text-[11px]',
               totalAvailable > 0 ? 'text-terracotta' : 'text-[#9E4747]'
             )}
           >
-            {totalAvailable > 0
-              ? `${totalAvailable} in stock`
-              : 'Out of stock'}
+            {totalAvailable > 0 ? (
+              <>
+                <span className="sm:hidden">In stock</span>
+                <span className="hidden sm:inline">{totalAvailable} in stock</span>
+              </>
+            ) : (
+              <>
+                <span className="sm:hidden">Sold out</span>
+                <span className="hidden sm:inline">Out of stock</span>
+              </>
+            )}
           </span>
         </div>
 
         {/* Mobile & Tablet Touch-Friendly Action Row */}
-        <div className="mt-3 flex items-center gap-1.5 lg:hidden">
+        <div className="mt-2 flex items-center gap-1 sm:mt-3 sm:gap-1.5 lg:hidden">
           <button
             type="button"
             onClick={() => setQuickViewProduct(product)}
             aria-label={`Quick view ${product.title}`}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border border-border bg-ivory/70 text-brown hover:bg-champagne/40"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-border bg-ivory/70 text-brown hover:bg-champagne/40 sm:h-10 sm:w-10"
           >
-            <Eye className="h-4 w-4" />
+            <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </button>
           <button
             type="button"
             disabled={adding || totalAvailable <= 0}
             onClick={handleQuickAdd}
-            className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-brown/30 px-2 text-[11px] font-medium uppercase tracking-wider text-brown hover:bg-champagne/40 disabled:opacity-50"
+            className="flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-[2px] border border-brown/30 px-1.5 text-[10px] font-semibold uppercase tracking-wider text-brown hover:bg-champagne/40 disabled:opacity-50 sm:h-10 sm:gap-1.5 sm:px-2 sm:text-[11px]"
           >
-            <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">
+            <ShoppingBag className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+            <span className="truncate sm:hidden">
+              {totalAvailable <= 0 ? 'Out' : adding ? '...' : 'Add'}
+            </span>
+            <span className="hidden truncate sm:inline">
               {totalAvailable <= 0 ? 'Sold Out' : adding ? 'Adding...' : 'Add to Bag'}
             </span>
           </button>

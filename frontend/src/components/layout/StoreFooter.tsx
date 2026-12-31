@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ShieldCheck } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { apiFetch } from '@/lib/api';
 import { BRAND_INFO } from '@/lib/siteConfig';
@@ -15,7 +14,6 @@ export function StoreFooter() {
   const [submitting, setSubmitting] = useState(false);
   const user = useStoryArtStore((s) => s.user);
   const pushToast = useStoryArtStore((s) => s.pushToast);
-  const isAdminUser = Boolean(user && user.role !== 'customer');
   const protectedPrefetch = user ? undefined : false;
 
   const isLandingPage = pathname === '/' || pathname === '/landing';
@@ -173,17 +171,7 @@ export function StoreFooter() {
 
         <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 text-center text-xs text-brown-muted sm:mt-12 md:flex-row md:text-left">
           <p>© {new Date().getFullYear()} Story Art Studio (STORY ART Canvas Gallery). All rights reserved.</p>
-          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-            <span>Insured Pan-India Delivery · Secure Razorpay Payments</span>
-            <Link
-              href={isAdminUser ? '/admin/dashboard' : '/admin/login'}
-              prefetch={false}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[3px] border border-brown/30 bg-white/80 px-3.5 text-xs font-semibold uppercase tracking-wider text-brown transition-colors hover:border-brown hover:bg-white"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-terracotta" />
-              {isAdminUser ? 'Admin Dashboard' : 'Admin Login'}
-            </Link>
-          </div>
+          <span>Insured Pan-India Delivery · Secure Razorpay Payments</span>
         </div>
       </div>
     </footer>

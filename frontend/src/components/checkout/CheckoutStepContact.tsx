@@ -23,8 +23,8 @@ export function CheckoutStepContact({
   onContinue,
 }: Props) {
   return (
-    <div className="rounded-[4px] border border-border bg-white p-6 shadow-card">
-      <h2 className="font-serif text-2xl font-medium text-brown">Collector Information</h2>
+    <div className="min-w-0 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6">
+      <h2 className="font-serif text-xl font-medium text-brown sm:text-2xl">Collector Information</h2>
       {user ? (
         <div className="mt-4 rounded-[3px] bg-ivory p-4 text-sm">
           <p className="font-medium text-brown">Signed in as {user.name}</p>

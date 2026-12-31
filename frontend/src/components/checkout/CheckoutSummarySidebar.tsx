@@ -73,8 +73,8 @@ export function CheckoutSummarySidebar({ createdOrder, cart, shippingMethod }: P
   };
 
   return (
-    <aside className="lg:col-span-5">
-      <div className="sticky top-28 rounded-[4px] border border-border bg-white p-6 shadow-card">
+    <aside className="min-w-0 lg:col-span-5">
+      <div className="sticky top-28 rounded-[4px] border border-border bg-white p-4 shadow-card sm:p-6">
         <div className="flex items-center justify-between border-b border-border pb-3">
           <h2 className="font-serif text-2xl font-medium text-brown">Order Summary</h2>
           <span className="text-xs text-brown-muted">{items.length} item(s)</span>
@@ -126,18 +126,19 @@ export function CheckoutSummarySidebar({ createdOrder, cart, shippingMethod }: P
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleApplyCoupon} className="flex gap-2">
+              <form onSubmit={handleApplyCoupon} className="flex min-w-0 gap-2">
                 <Input
                   value={couponInput}
                   onChange={(e) => setCouponInput(e.target.value)}
                   placeholder="Promo code (e.g. STORY10)"
-                  className="h-9 flex-1 text-xs"
+                  className="h-9 min-w-0 flex-1 text-xs"
                 />
                 <Button
                   type="submit"
                   size="sm"
                   variant="outline"
                   disabled={applyingCoupon || !couponInput.trim()}
+                  className="shrink-0"
                 >
                   Apply
                 </Button>

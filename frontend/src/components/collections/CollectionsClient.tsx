@@ -47,16 +47,16 @@ export function CollectionsClient({ initialCategories }: { initialCategories: Ca
 
   if (loading && categories.length === 0) {
     return (
-      <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-10 sm:gap-6 lg:grid-cols-3 2xl:grid-cols-4">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-80 animate-pulse rounded-[4px] border border-border bg-champagne/30" />
+          <div key={i} className="h-52 animate-pulse rounded-[4px] border border-border bg-champagne/30 sm:h-80" />
         ))}
       </div>
     );
   }
 
   return (
-    <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+    <div className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-10 sm:gap-6 lg:grid-cols-3 2xl:grid-cols-4">
       {categories.map((cat) => (
         <Link
           key={cat._id}
@@ -75,15 +75,17 @@ export function CollectionsClient({ initialCategories }: { initialCategories: Ca
               className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
             />
           </div>
-          <div className="flex flex-1 flex-col p-6">
-            <h2 className="font-serif text-2xl font-medium text-brown group-hover:text-terracotta">
+          <div className="flex flex-1 flex-col p-3 sm:p-6">
+            <h2 className="font-serif text-base font-medium leading-snug text-brown group-hover:text-terracotta sm:text-2xl">
               {getCanvasCategoryLabel(cat.slug, cat.name)}
             </h2>
-            <p className="mt-2 flex-1 text-sm text-brown-muted">
+            <p className="mt-1 line-clamp-2 flex-1 text-[11px] leading-relaxed text-brown-muted sm:mt-2 sm:line-clamp-none sm:text-sm">
               {getCanvasCategoryDescription(cat.slug, cat.description)}
             </p>
-            <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brown">
-              Shop Collection <ArrowRight className="h-3.5 w-3.5" />
+            <span className="mt-2.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-brown sm:mt-5 sm:gap-1.5 sm:text-xs">
+              <span className="sm:hidden">Explore</span>
+              <span className="hidden sm:inline">Shop Collection</span>
+              <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
             </span>
           </div>
         </Link>

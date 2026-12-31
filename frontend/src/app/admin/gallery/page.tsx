@@ -379,7 +379,7 @@ export default function AdminGalleryCurationPage() {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
           {liveBays.map((bay, idx) => {
             const art = bay.artworks[0];
             const wall = getWallLabel(idx);
@@ -404,28 +404,37 @@ export default function AdminGalleryCurationPage() {
                     alt={art?.title || wall.label}
                     className="h-full w-full object-cover"
                   />
-                  <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
-                    <Badge variant={wall.isCenter ? 'terracotta' : 'champagne'}>{wall.label}</Badge>
-                    {isReplaced && <Badge variant="sage">Replaced</Badge>}
+                  <div className="absolute left-1.5 top-1.5 flex flex-wrap gap-1 sm:left-2.5 sm:top-2.5 sm:gap-1.5">
+                    <Badge
+                      variant={wall.isCenter ? 'terracotta' : 'champagne'}
+                      className="px-1.5 py-0.5 text-[9px] sm:px-2 sm:text-[10px]"
+                    >
+                      {wall.label}
+                    </Badge>
+                    {isReplaced && (
+                      <Badge variant="sage" className="px-1.5 py-0.5 text-[9px] sm:px-2 sm:text-[10px]">
+                        Replaced
+                      </Badge>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex flex-1 flex-col justify-between p-3.5">
+                <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-3.5">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-brown" title={art?.title}>
+                    <p className="truncate text-xs font-medium text-brown sm:text-sm" title={art?.title}>
                       {art?.title || `Gallery Wall #${idx + 1}`}
                     </p>
                     {typeof art?.sellingPrice === 'number' && art.sellingPrice > 0 && (
-                      <p className="mt-0.5 text-xs text-brown-muted">
+                      <p className="mt-0.5 text-[11px] text-brown-muted sm:text-xs">
                         {formatINR(art.sellingPrice)}
                       </p>
                     )}
                   </div>
 
                   {canWrite && (
-                    <div className="mt-3 flex items-center">
+                    <div className="mt-2.5 flex items-center sm:mt-3">
                       <label
-                        className={`inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[3px] bg-brown px-3 text-xs font-medium text-white transition-colors hover:bg-brown-deep ${
+                        className={`inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1 rounded-[3px] bg-brown px-2 text-[11px] font-medium text-white transition-colors hover:bg-brown-deep sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs ${
                           isBusy ? 'pointer-events-none opacity-65' : ''
                         }`}
                       >

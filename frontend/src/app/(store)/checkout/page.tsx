@@ -719,8 +719,8 @@ function CheckoutContent() {
         </div>
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-7">
+      <div className="mt-6 grid grid-cols-1 gap-6 sm:mt-8 sm:gap-8 lg:grid-cols-12">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
           {step === 1 && (
             <CheckoutStepContact
               user={user}

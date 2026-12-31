@@ -43,8 +43,8 @@ export default function CartPage() {
   };
 
   return (
-    <div className={cart.items.length > 0 ? 'gallery-container py-8 pb-28 sm:py-16 md:pb-16' : 'gallery-container py-10 sm:py-16'}>
-      <h1 className="font-serif text-4xl font-medium text-brown sm:text-5xl">Shopping Bag</h1>
+    <div className={cart.items.length > 0 ? 'gallery-container py-6 pb-28 sm:py-16 lg:pb-16' : 'gallery-container py-8 sm:py-16'}>
+      <h1 className="font-serif text-3xl font-medium text-brown sm:text-5xl">Shopping Bag</h1>
       <p className="mt-2 text-sm text-brown-muted">
         Your selected canvas artworks, ready for checkout.
       </p>
@@ -241,9 +241,9 @@ export default function CartPage() {
         </div>
       )}
 
-      {/* Mobile Sticky Cart Checkout Bar */}
+      {/* Mobile & Tablet Sticky Cart Checkout Bar */}
       {cart.items.length > 0 && (
-        <div className="safe-pb fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-border bg-white/95 px-4 pt-3 backdrop-blur-md shadow-[0_-4px_20px_rgba(24,61,52,0.08)] md:hidden">
+        <div className="safe-pb fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-border bg-white/95 px-4 pt-3 backdrop-blur-md shadow-[0_-4px_20px_rgba(24,61,52,0.08)] lg:hidden">
           <div className="min-w-0 flex-1">
             <div className="text-[11px] uppercase tracking-wider text-brown-muted">
               Total ({cart.items.reduce((s, i) => s + i.quantity, 0)} item

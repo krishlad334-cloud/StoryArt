@@ -2,7 +2,14 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowUpRight, Sparkles } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  Sparkles,
+} from 'lucide-react';
 import { formatINR } from '@/lib/utils';
 import type { HomepageSection } from '@/types';
 import type { GalleryCollectionSection, GallerySceneId } from './types';
@@ -15,6 +22,11 @@ interface GalleryOverlayHudProps {
   sections?: HomepageSection[];
   onSelectCollection?: (index: number) => void;
   onBackToLivingRoom: () => void;
+  onEnterGallery?: () => void;
+  onStepPrev?: () => void;
+  onStepNext?: () => void;
+  canStepPrev?: boolean;
+  canStepNext?: boolean;
 }
 
 /**
@@ -30,49 +42,129 @@ export function GalleryOverlayHud({
   brandName,
   sections = [],
   onBackToLivingRoom,
+  onEnterGallery,
+  onStepPrev,
+  onStepNext,
+  canStepPrev = true,
+  canStepNext = true,
 }: GalleryOverlayHudProps) {
-  if (sceneId === 'art-gallery' && activeCollectionIndex >= 0) {
-    const activeSection = collections[activeCollectionIndex];
+  if (sceneId === 'living-room') {
+    if (collections.length === 0 || !onEnterGallery) return null;
+    return (
+      <div
+        data-testid="mobile-enter-gallery-cta"
+        className="pointer-events-none fixed inset-x-3 top-[74px] z-30 flex justify-center md:hidden"
+      >
+        <button
+          type="button"
+          onClick={onEnterGallery}
+          className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-[#183D34]/25 bg-[#FBF8F1]/92 px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.06em] text-[#183D34] shadow-[0_6px_18px_-6px_rgba(16,44,37,0.22)] backdrop-blur-md transition-transform active:scale-95"
+        >
+          <Compass className="h-3.5 w-3.5 text-[#28594B]" />
+          <span>Explore 3D Gallery ({collections.length})</span>
+          <ChevronRight className="h-3.5 w-3.5 text-[#28594B]" />
+        </button>
+      </div>
+    );
+  }
+
+  if (sceneId === 'art-gallery' || sceneId === 'transition') {
+    const activeSection = activeCollectionIndex >= 0 ? collections[activeCollectionIndex] : undefined;
     const activeArt = activeSection?.artworks[0];
     const price = activeArt?.sellingPrice;
-
-    if (!activeSection || price === null || price === undefined || !Number.isFinite(price) || price <= 0) {
-      return null;
-    }
+    const hasPrice =
+      sceneId === 'art-gallery' &&
+      activeCollectionIndex >= 0 &&
+      activeSection &&
+      price !== null &&
+      price !== undefined &&
+      Number.isFinite(price) &&
+      price > 0;
 
     const targetHref = activeArt?.slug?.startsWith('shop?')
       ? `/${activeArt.slug}`
       : activeArt?.slug
         ? `/product/${activeArt.slug}`
-        : activeSection.href || '/shop';
+        : activeSection?.href || '/shop';
+
+    const labelText =
+      sceneId === 'transition'
+        ? 'Entering Gallery'
+        : activeCollectionIndex < 0
+          ? 'Gallery Overview'
+          : `Wall ${activeCollectionIndex + 1} / ${collections.length}`;
 
     return (
-      <div
-        data-testid="gallery-price-line"
-        className="pointer-events-none fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex justify-center lg:bottom-7"
-      >
-        <Link
-          href={targetHref}
-          aria-label={`View ${activeArt?.title || activeSection.name} priced at ${formatINR(price)}`}
-          className="pointer-events-auto group inline-flex items-center gap-3 rounded-[2px] border-y border-[#183D34]/25 bg-[#FBF8F1]/95 px-4 py-1.5 shadow-[0_8px_24px_-8px_rgba(16,44,37,0.18)] backdrop-blur-sm transition-colors hover:border-[#183D34] hover:bg-[#FBF8F1] sm:gap-4 sm:px-5 sm:py-2"
+      <>
+        {/* Dedicated Mobile Gallery Navigator Bar (< md) */}
+        <div
+          data-testid="mobile-gallery-controls"
+          className="pointer-events-none fixed inset-x-3 top-3.5 z-40 flex items-center justify-between gap-2 md:hidden"
         >
-          <span
-            className="h-px w-6 bg-[#B89B66] transition-all group-hover:w-8"
-            aria-hidden="true"
-          />
-          <span className="font-serif text-lg font-semibold leading-none tracking-[0.02em] tabular-nums text-[#183D34] sm:text-xl">
-            {formatINR(price)}
-          </span>
-          <ArrowUpRight
-            className="h-3.5 w-3.5 text-[#28594B]/70 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#183D34]"
-            aria-hidden="true"
-          />
-          <span
-            className="h-px w-6 bg-[#B89B66] transition-all group-hover:w-8"
-            aria-hidden="true"
-          />
-        </Link>
-      </div>
+          <button
+            type="button"
+            onClick={onBackToLivingRoom}
+            aria-label="Back to living room hall"
+            className="pointer-events-auto inline-flex h-9 items-center gap-1 rounded-full border border-[#D8CEBC] bg-[#FBF8F1]/92 px-3 text-[11px] font-semibold text-[#183D34] shadow-sm backdrop-blur-md active:scale-95"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Hall</span>
+          </button>
+
+          <div className="pointer-events-auto inline-flex h-9 items-center gap-1 rounded-full border border-[#D8CEBC] bg-[#FBF8F1]/92 p-1 shadow-sm backdrop-blur-md">
+            <button
+              type="button"
+              disabled={!canStepPrev}
+              onClick={onStepPrev}
+              aria-label="Previous gallery artwork"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#183D34] transition-colors hover:bg-[#EDE5D4] disabled:opacity-35"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="min-w-[82px] px-1 text-center text-[11px] font-semibold tracking-wide text-[#183D34]">
+              {labelText}
+            </span>
+            <button
+              type="button"
+              disabled={!canStepNext}
+              onClick={onStepNext}
+              aria-label="Next gallery artwork"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#183D34] transition-colors hover:bg-[#EDE5D4] disabled:opacity-35"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {hasPrice && (
+          <div
+            data-testid="gallery-price-line"
+            className="pointer-events-none fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex justify-center lg:bottom-7"
+          >
+            <Link
+              href={targetHref}
+              aria-label={`View ${activeArt?.title || activeSection.name} priced at ${formatINR(price)}`}
+              className="pointer-events-auto group inline-flex items-center gap-3 rounded-[2px] border-y border-[#183D34]/25 bg-[#FBF8F1]/95 px-4 py-1.5 shadow-[0_8px_24px_-8px_rgba(16,44,37,0.18)] backdrop-blur-sm transition-colors hover:border-[#183D34] hover:bg-[#FBF8F1] sm:gap-4 sm:px-5 sm:py-2"
+            >
+              <span
+                className="h-px w-6 bg-[#B89B66] transition-all group-hover:w-8"
+                aria-hidden="true"
+              />
+              <span className="font-serif text-lg font-semibold leading-none tracking-[0.02em] tabular-nums text-[#183D34] sm:text-xl">
+                {formatINR(price)}
+              </span>
+              <ArrowUpRight
+                className="h-3.5 w-3.5 text-[#28594B]/70 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#183D34]"
+                aria-hidden="true"
+              />
+              <span
+                className="h-px w-6 bg-[#B89B66] transition-all group-hover:w-8"
+                aria-hidden="true"
+              />
+            </Link>
+          </div>
+        )}
+      </>
     );
   }
 
