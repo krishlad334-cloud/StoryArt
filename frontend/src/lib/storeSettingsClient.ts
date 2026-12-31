@@ -18,7 +18,7 @@ export interface PublicStoreSettings {
 
 const DEFAULT_PUBLIC_SETTINGS: PublicStoreSettings = {
   brandName: BRAND_INFO.shortName,
-  brandTagline: 'Canvas Art For Your Home · Every Frame Tells a Story',
+  brandTagline: '',
   legalName: BRAND_INFO.studioName,
   freeShippingThreshold: 2999,
   defaultShippingFee: 199,
@@ -51,8 +51,7 @@ export async function fetchPublicStoreSettings(): Promise<PublicStoreSettings> {
 
       const parsed: PublicStoreSettings = {
         brandName: String(map.get('brand_name') || '').trim() || DEFAULT_PUBLIC_SETTINGS.brandName,
-        brandTagline:
-          String(map.get('brand_tagline') || '').trim() || DEFAULT_PUBLIC_SETTINGS.brandTagline,
+        brandTagline: String(map.get('brand_tagline') || '').trim(),
         legalName:
           String(map.get('studio_legal_name') || '').trim() || DEFAULT_PUBLIC_SETTINGS.legalName,
         ...(rawGstin ? { gstin: rawGstin } : {}),

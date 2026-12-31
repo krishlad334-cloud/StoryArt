@@ -278,7 +278,13 @@ export const generateOrderInvoicePdf = async (
       .font('Helvetica')
       .fontSize(8)
       .fillColor('#4D5A52')
-      .text(`${studioProfile.legalName} · ${studioProfile.brandTagline}`, pageLeft + (logoPath ? 40 : 0), y + 21);
+      .text(
+        studioProfile.brandTagline
+          ? `${studioProfile.legalName} · ${studioProfile.brandTagline}`
+          : studioProfile.legalName,
+        pageLeft + (logoPath ? 40 : 0),
+        y + 21
+      );
     doc
       .fontSize(7.5)
       .text(

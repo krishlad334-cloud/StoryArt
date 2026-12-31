@@ -64,9 +64,11 @@ export function OrderTaxInvoice({ order }: OrderTaxInvoiceProps) {
             />
             <div>
               <p className="text-lg font-bold tracking-[0.14em] text-[#111827]">{studioSettings.brandName}</p>
-              <p className="text-[10px] uppercase tracking-[0.18em] text-[#4B5563]">
-                {studioSettings.brandTagline}
-              </p>
+              {studioSettings.brandTagline ? (
+                <p className="text-[10px] uppercase tracking-[0.18em] text-[#4B5563]">
+                  {studioSettings.brandTagline}
+                </p>
+              ) : null}
             </div>
           </div>
           <p className="mt-2 text-[10px] text-[#374151]">

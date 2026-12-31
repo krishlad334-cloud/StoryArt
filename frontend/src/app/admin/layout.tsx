@@ -234,7 +234,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             className="min-w-0 shrink overflow-hidden"
             aria-label="Story Art Admin home"
           >
-            <StoryArtLogo compact showTagline={false} />
+            <StoryArtLogo compact />
           </Link>
         )}
         <button
@@ -333,7 +333,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 className="shrink-0 lg:hidden"
                 aria-label="Story Art Admin home"
               >
-                <StoryArtLogo compact showTagline={false} />
+                <StoryArtLogo compact />
               </Link>
               <span
                 className="h-6 w-px shrink-0 bg-border lg:hidden"

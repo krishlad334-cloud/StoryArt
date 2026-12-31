@@ -336,7 +336,7 @@ const completeVerifiedRegistration = async (
       'Your verified collector account is ready. Explore curated canvas works, custom framing, and our Seven Days Live Auction.',
     link: '/shop',
     emailTo: user.email,
-    emailSubject: 'Welcome to STORY ART — Every Frame Tells a Story',
+    emailSubject: 'Welcome to STORY ART',
     emailBodyHtml: `<p>Welcome, ${escapeHtml(user.name)}.</p><p>Your Story Art collector account is verified and ready. You can sign in anytime using your email address or mobile number.</p>`,
     ctaLabel: 'Explore Collections',
     ctaUrl: `${env.frontendUrl}/shop`,

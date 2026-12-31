@@ -406,7 +406,7 @@ function CheckoutContent() {
       amount: payRes.data.amountPaise,
       currency: payRes.data.currency || 'INR',
       name: 'STORY ART',
-      description: `Order ${order.orderNumber} · Every Frame Tells a Story`,
+      description: `Order ${order.orderNumber} · Story Art Studio`,
       ...(brandLogoUrl ? { image: brandLogoUrl } : {}),
       order_id: payRes.data.gatewayOrderId,
       prefill: prefillPayload,

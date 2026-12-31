@@ -5,14 +5,12 @@ import { cn } from '@/lib/utils';
 interface LogoProps {
   compact?: boolean;
   iconOnly?: boolean;
-  showTagline?: boolean;
   className?: string;
 }
 
 export function StoryArtLogo({
   compact = false,
   iconOnly = false,
-  showTagline = true,
   className,
 }: LogoProps) {
   return (
@@ -41,19 +39,6 @@ export function StoryArtLogo({
         >
           STORY ART
         </span>
-      )}
-
-      {!compact && !iconOnly && showTagline && (
-        <>
-          <span
-            className="hidden h-7 w-px bg-border min-[520px]:inline-block lg:hidden min-[1380px]:inline-block"
-            aria-hidden="true"
-          />
-          <span className="hidden flex-col text-[9px] font-medium uppercase leading-[1.35] tracking-[0.18em] text-brown-muted min-[520px]:flex lg:hidden min-[1380px]:flex">
-            <span>Canvas Art</span>
-            <span>For Your Home</span>
-          </span>
-        </>
       )}
     </span>
   );

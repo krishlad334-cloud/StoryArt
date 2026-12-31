@@ -45,8 +45,8 @@ export const invalidatePricingConfigCache = (): void => {
 export const getStudioBillingProfile = async (): Promise<StudioBillingProfile> => {
   const fallback: StudioBillingProfile = {
     brandName: 'STORY ART',
-    brandTagline: 'Every Frame Tells a Story',
-    legalName: 'STORY ART Gallery & Framing Atelier',
+    brandTagline: '',
+    legalName: 'Story Art Studio',
     codMaxOrderAmount: 0,
     address: STUDIO_FULL_ADDRESS,
   };
@@ -84,7 +84,7 @@ export const getStudioBillingProfile = async (): Promise<StudioBillingProfile> =
 
     const resolved: StudioBillingProfile = {
       brandName: String(map.get('brand_name') || '').trim() || fallback.brandName,
-      brandTagline: String(map.get('brand_tagline') || '').trim() || fallback.brandTagline,
+      brandTagline: String(map.get('brand_tagline') || '').trim(),
       legalName: String(map.get('studio_legal_name') || '').trim() || fallback.legalName,
       ...(rawGstin && isValidIndianGstin(rawGstin) ? { gstin: rawGstin } : {}),
       ...(rawHsn ? { hsnCode: rawHsn } : {}),

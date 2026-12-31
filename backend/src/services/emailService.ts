@@ -51,7 +51,6 @@ export const wrapStoryArtEmail = (
     <div style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #E8D8C5;padding:36px;">
       <div style="text-align:center;border-bottom:1px solid #E8D8C5;padding-bottom:20px;margin-bottom:24px;">
         <div style="font-size:22px;letter-spacing:0.22em;font-weight:600;color:#675548;">STORY ART</div>
-        <div style="font-size:11px;letter-spacing:0.16em;color:#D8A878;text-transform:uppercase;margin-top:4px;">Every Frame Tells a Story</div>
       </div>
       <h1 style="font-size:24px;font-weight:500;color:#675548;margin:0 0 16px 0;">${title}</h1>
       <div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.65;color:#675548;">
@@ -65,7 +64,7 @@ export const wrapStoryArtEmail = (
           : ''
       }
       <div style="margin-top:32px;padding-top:20px;border-top:1px solid #E8D8C5;font-family:Arial,sans-serif;font-size:12px;color:#8D7B6E;text-align:center;">
-        STORY ART Gallery &amp; Fine Framing Atelier &middot; Pan-India Insured Delivery
+        Story Art Studio &middot; Pan-India Insured Delivery
       </div>
     </div>
   </div>`;
