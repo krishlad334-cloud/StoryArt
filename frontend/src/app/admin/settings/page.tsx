@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Upload, Shield, KeyRound, FileLock2, LockKeyhole, Sliders } from 'lucide-react';
+import { Upload, KeyRound, FileLock2, LockKeyhole, Sliders } from 'lucide-react';
 import { GallerySelect } from '@/components/ui/GallerySelect';
 import { Badge, Button, Input } from '@/components/ui/primitives';
 import { apiFetch, setStoredAuthTokens } from '@/lib/api';
-import { formatBytes, formatDateTime } from '@/lib/utils';
+import { formatBytes } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 import { User } from '@/types';
 
@@ -40,9 +40,6 @@ export default function AdminSettingsPage() {
   });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [savingPlatform, setSavingPlatform] = useState(false);
-  const [auditLogs, setAuditLogs] = useState<
-    Array<{ _id: string; action: string; resourceType: string; actorRole: string; createdAt: string; actor?: { email: string } }>
-  >([]);
   const [assets, setAssets] = useState<
     Array<{ _id: string; title: string; fileFormat: string; fileSizeBytes: number }>
   >([]);
@@ -72,9 +69,6 @@ export default function AdminSettingsPage() {
     if (user?.role === 'super_admin') {
       apiFetch<typeof staff>('/admin/roles')
         .then((res) => setStaff(res.data))
-        .catch(() => undefined);
-      apiFetch<typeof auditLogs>('/admin/audit-logs')
-        .then((res) => setAuditLogs(res.data))
         .catch(() => undefined);
     }
     if (canReadSettings) {
@@ -684,26 +678,6 @@ export default function AdminSettingsPage() {
                     <span className="text-brown-muted">{s.email}</span>
                   </div>
                   <Badge variant="champagne">{s.role}</Badge>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-[4px] border border-border bg-white p-6 shadow-card">
-            <h2 className="flex items-center gap-2 font-serif text-2xl font-medium text-brown">
-              <Shield className="h-5 w-5 text-terracotta" /> Immutable Admin Audit Logs
-            </h2>
-            <div className="mt-4 space-y-2 text-xs">
-              {auditLogs.map((log) => (
-                <div key={log._id} className="flex flex-wrap justify-between border-b border-border/60 pb-2">
-                  <div>
-                    <Badge variant="outline">{log.action}</Badge>{' '}
-                    <span className="font-medium text-brown">{log.resourceType}</span> by{' '}
-                    <span className="text-brown-muted">{log.actor?.email || log.actorRole}</span>
-                  </div>
-                  <span className="text-brown-soft">
-                    {formatDateTime(log.createdAt)}
-                  </span>
                 </div>
               ))}
             </div>

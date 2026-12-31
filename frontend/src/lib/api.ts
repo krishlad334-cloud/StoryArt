@@ -162,6 +162,29 @@ export function hasStoredSessionTokens(): boolean {
   return Boolean(getStoredAccessToken() || getStoredRefreshToken());
 }
 
+export function isJwtExpired(token?: string | null, bufferMs = 30_000): boolean {
+  if (!token) return true;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const parsed = JSON.parse(atob(padded)) as { exp?: number };
+    if (typeof parsed.exp !== 'number') return false;
+    return parsed.exp * 1000 <= Date.now() + bufferMs;
+  } catch {
+    return true;
+  }
+}
+
+export function hasUsableSession(): boolean {
+  const accessToken = getStoredAccessToken();
+  if (accessToken && !isJwtExpired(accessToken, 5_000)) {
+    return true;
+  }
+  return Boolean(getStoredRefreshToken());
+}
+
 export function setStoredAccessToken(token?: string | null): void {
   memoryAccessToken = token || null;
   writeStorage(TOKEN_STORAGE_KEY, token);
@@ -255,6 +278,27 @@ export class ApiClientError extends Error {
   }
 }
 
+const unauthorizedListeners = new Set<() => void>();
+let unauthorizedNotifyEpoch = 0;
+
+export function subscribeUnauthorizedSession(onUnauthorized: () => void): () => void {
+  unauthorizedListeners.add(onUnauthorized);
+  return () => {
+    unauthorizedListeners.delete(onUnauthorized);
+  };
+}
+
+function notifyUnauthorizedSession(): void {
+  unauthorizedNotifyEpoch += 1;
+  unauthorizedListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // Ignore listener errors
+    }
+  });
+}
+
 let refreshPromise: Promise<boolean> | null = null;
 
 export async function tryRefreshSession(): Promise<boolean> {
@@ -270,6 +314,7 @@ export async function tryRefreshSession(): Promise<boolean> {
         if (!res.ok) {
           if (res.status === 401 || res.status === 403) {
             clearStoredAccessToken();
+            notifyUnauthorizedSession();
           }
           return false;
         }
@@ -351,11 +396,20 @@ export async function apiFetch<T>(
     options.cache !== 'no-store' &&
     isCacheablePublicPath(path);
 
+  const canDedupeInflightGet =
+    typeof window !== 'undefined' &&
+    method === 'GET' &&
+    !options.signal &&
+    !options.headers;
+
   if (canUseClientCache) {
     const hit = clientGetCache.get(path);
     if (hit && hit.expiresAt > Date.now()) {
       return { data: hit.data as T, message: hit.message, meta: hit.meta };
     }
+  }
+
+  if (canUseClientCache || canDedupeInflightGet) {
     const pending = clientInflightGet.get(path);
     if (pending) {
       const res = await pending;
@@ -416,8 +470,6 @@ export async function apiFetch<T>(
   };
 
   const runRequest = async (): Promise<{ data: T; message: string; meta?: ApiMeta }> => {
-    let response = await executeFetch();
-
     const skipRefreshPaths = [
       '/auth/login',
       '/auth/register',
@@ -428,10 +480,34 @@ export async function apiFetch<T>(
     const shouldSkipRefresh =
       Boolean(options.skipAuthRefresh) || skipRefreshPaths.some((p) => path.includes(p));
 
+    if (typeof window !== 'undefined' && !shouldSkipRefresh) {
+      const storedAccess = getStoredAccessToken();
+      if (storedAccess && isJwtExpired(storedAccess, 20_000)) {
+        const refreshed = await tryRefreshSession();
+        if (!refreshed && !getStoredAccessToken()) {
+          throw new ApiClientError(
+            'Your session has expired. Please sign in again.',
+            401,
+            'SESSION_EXPIRED'
+          );
+        }
+      }
+    }
+
+    let response = await executeFetch();
+
+    const epochBeforeRefresh = unauthorizedNotifyEpoch;
     if (response.status === 401 && !shouldSkipRefresh) {
       const refreshed = await tryRefreshSession();
       if (refreshed) {
         response = await executeFetch();
+      }
+    }
+
+    if (response.status === 401 && !shouldSkipRefresh) {
+      clearStoredAccessToken();
+      if (unauthorizedNotifyEpoch === epochBeforeRefresh) {
+        notifyUnauthorizedSession();
       }
     }
 
@@ -475,7 +551,7 @@ export async function apiFetch<T>(
     return result;
   };
 
-  if (canUseClientCache) {
+  if (canUseClientCache || canDedupeInflightGet) {
     const promise = runRequest().finally(() => {
       clientInflightGet.delete(path);
     });

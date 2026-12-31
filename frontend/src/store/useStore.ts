@@ -89,6 +89,8 @@ interface StoryArtState {
   prependNotification: (item: NotificationItem) => void;
 }
 
+let authMutationEpoch = 0;
+
 export const useStoryArtStore = create<StoryArtState>((set, get) => ({
   user: null,
   authLoaded: false,
@@ -104,12 +106,17 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
   notificationsLoading: false,
   notificationsError: null,
 
-  setUser: (user) => set({ user, authLoaded: true }),
+  setUser: (user) => {
+    authMutationEpoch += 1;
+    set({ user, authLoaded: true });
+  },
   setAuthLoaded: (authLoaded) => set({ authLoaded }),
 
   fetchMe: async () => {
+    const startEpoch = authMutationEpoch;
     const hasLocalTokens = hasStoredSessionTokens();
     if (!hasLocalTokens) {
+      if (authMutationEpoch !== startEpoch) return get().user;
       set({
         user: null,
         authLoaded: true,
@@ -129,14 +136,18 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
         skipAuthRefresh: true,
       });
 
+      if (authMutationEpoch !== startEpoch) return get().user;
+
       if (!res.data.authenticated && (res.data.hasRefreshCookie || getStoredRefreshToken())) {
         const refreshed = await tryRefreshSession();
+        if (authMutationEpoch !== startEpoch) return get().user;
         if (refreshed) {
           res = await apiFetch<{
             authenticated: boolean;
             user: User | null;
             hasRefreshCookie?: boolean;
           }>('/auth/session', { skipAuthRefresh: true });
+          if (authMutationEpoch !== startEpoch) return get().user;
         }
       }
 
@@ -156,6 +167,7 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
       });
       return null;
     } catch (err) {
+      if (authMutationEpoch !== startEpoch) return get().user;
       const status =
         typeof err === 'object' && err !== null && 'status' in err
           ? Number((err as { status?: number }).status)
@@ -179,6 +191,7 @@ export const useStoryArtStore = create<StoryArtState>((set, get) => ({
   },
 
   logout: async () => {
+    authMutationEpoch += 1;
     const refreshToken = getStoredRefreshToken();
     try {
       await apiFetch('/auth/logout', {

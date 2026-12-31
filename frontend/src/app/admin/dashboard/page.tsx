@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import { GalleryDatePicker } from '@/components/ui/GalleryDatePicker';
 import { Badge, Button, Skeleton } from '@/components/ui/primitives';
-import { apiFetch } from '@/lib/api';
+import { ApiClientError, apiFetch, hasUsableSession } from '@/lib/api';
+import { useStoryArtStore } from '@/store/useStore';
 import {
   formatINR,
   formatNumber,
@@ -78,6 +79,9 @@ export default function AdminDashboardPage() {
 
   const loadDashboard = useCallback(
     (silent = false) => {
+      if (!useStoryArtStore.getState().user || !hasUsableSession()) {
+        return;
+      }
       if (silent) {
         setRefreshing(true);
       } else {
@@ -91,6 +95,9 @@ export default function AdminDashboardPage() {
       apiFetch<DashboardData>(`/admin/dashboard?${params.toString()}`)
         .then((res) => setData(res.data))
         .catch((err) => {
+          if (err instanceof ApiClientError && err.status === 401) {
+            return;
+          }
           setError(err instanceof Error ? err.message : 'Unable to load dashboard analytics');
         })
         .finally(() => {

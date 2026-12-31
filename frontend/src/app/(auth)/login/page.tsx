@@ -7,7 +7,7 @@ import { Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Input } from '@/components/ui/primitives';
-import { apiFetch, setStoredAuthTokens, warmBackendOnce } from '@/lib/api';
+import { apiFetch, hasUsableSession, setStoredAuthTokens, warmBackendOnce } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 import { User } from '@/types';
 
@@ -54,7 +54,7 @@ function LoginForm() {
   }, [verifyToken]);
 
   useEffect(() => {
-    if (submittedNavRef.current || !authLoaded || !user) return;
+    if (submittedNavRef.current || !authLoaded || !user || !hasUsableSession()) return;
     if (user.role !== 'customer') {
       router.replace(
         redirect && redirect.startsWith('/admin') && redirect !== '/admin/login'

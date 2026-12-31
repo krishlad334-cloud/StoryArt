@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
+import { hasUsableSession } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 
 export default function AdminIndexPage() {
@@ -17,7 +18,7 @@ export default function AdminIndexPage() {
 
   useEffect(() => {
     if (!authLoaded) return;
-    if (user && user.role !== 'customer') {
+    if (user && user.role !== 'customer' && hasUsableSession()) {
       router.replace('/admin/dashboard');
     } else {
       router.replace('/admin/login');

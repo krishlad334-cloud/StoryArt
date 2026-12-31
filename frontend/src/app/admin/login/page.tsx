@@ -7,7 +7,7 @@ import { Eye, EyeOff, Loader2, Lock, ShieldCheck } from 'lucide-react';
 import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Button, Input } from '@/components/ui/primitives';
-import { apiFetch, setStoredAuthTokens, warmBackendOnce } from '@/lib/api';
+import { apiFetch, hasUsableSession, setStoredAuthTokens, warmBackendOnce } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 import { User } from '@/types';
 
@@ -37,7 +37,7 @@ function AdminLoginForm() {
 
   useEffect(() => {
     if (submittedNavRef.current) return;
-    if (authLoaded && user && user.role !== 'customer') {
+    if (authLoaded && user && user.role !== 'customer' && hasUsableSession()) {
       const target = redirect.startsWith('/admin') && redirect !== '/admin/login'
         ? redirect
         : '/admin/dashboard';

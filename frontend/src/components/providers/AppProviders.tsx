@@ -12,6 +12,7 @@ import {
   hasStoredSessionTokens,
   purgeLegacyAuthLocalStorage,
   subscribeAuthEvents,
+  subscribeUnauthorizedSession,
   warmBackendOnce,
 } from '@/lib/api';
 import { detectDevicePerformanceTier } from '@/lib/devicePerformance';
@@ -44,7 +45,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     purgeLegacyAuthLocalStorage();
-    return subscribeAuthEvents(() => {
+    const unsubBroadcast = subscribeAuthEvents(() => {
       clearStoredAccessToken();
       useStoryArtStore.setState({
         user: null,
@@ -65,7 +66,43 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         }
       }
     });
-  }, []);
+
+    const unsubUnauthorized = subscribeUnauthorizedSession(() => {
+      const hadUser = Boolean(useStoryArtStore.getState().user);
+      clearStoredAccessToken();
+      if (hadUser) {
+        useStoryArtStore.setState({
+          user: null,
+          authLoaded: true,
+          wishlistIds: [],
+          notifications: [],
+          unreadNotificationsCount: 0,
+          notificationsError: null,
+        });
+      }
+      if (typeof window !== 'undefined') {
+        const pathname = window.location.pathname || '/';
+        const isProtectedAdmin =
+          pathname === '/admin' ||
+          (pathname.startsWith('/admin/') && pathname !== '/admin/login');
+        const isProtectedCustomer =
+          pathname === '/account' ||
+          pathname.startsWith('/account/') ||
+          pathname === '/checkout' ||
+          pathname === '/cart';
+        if (isProtectedAdmin) {
+          router.replace(`/admin/login?redirect=${encodeURIComponent(pathname)}`);
+        } else if (isProtectedCustomer) {
+          router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+        }
+      }
+    });
+
+    return () => {
+      unsubBroadcast();
+      unsubUnauthorized();
+    };
+  }, [router]);
 
   useEffect(() => {
     const hydrate = async () => {

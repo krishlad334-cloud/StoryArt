@@ -36,7 +36,7 @@ export function StoryArtLoader({
     };
   }, [fullScreen]);
 
-  return (
+  const content = (
     <div
       role="status"
       aria-live="polite"
@@ -70,4 +70,11 @@ export function StoryArtLoader({
       <span className="sr-only">{label}</span>
     </div>
   );
+
+  if (fullScreen) {
+    // Non-fixed wrapper prevents Next.js ScrollAndFocusHandler from warning about fixed root elements in loading.tsx
+    return <div className="relative min-h-dvh w-full bg-ivory print:hidden">{content}</div>;
+  }
+
+  return content;
 }

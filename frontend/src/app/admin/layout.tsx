@@ -20,6 +20,7 @@ import {
   MessageSquareQuote,
   Package,
   Settings,
+  Shield,
   ShoppingBag,
   TicketPercent,
   Truck,
@@ -31,6 +32,7 @@ import { StoryArtLogo } from '@/components/brand/StoryArtLogo';
 import { NotificationBellMenu } from '@/components/layout/NotificationBellMenu';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
 import { Badge } from '@/components/ui/primitives';
+import { hasUsableSession } from '@/lib/api';
 import { cn, formatStatusLabel } from '@/lib/utils';
 import { useStoryArtStore } from '@/store/useStore';
 
@@ -49,6 +51,7 @@ const ADMIN_NAV = [
   { href: '/admin/gallery', label: '3D Luxury Gallery', shortLabel: '3D Gallery', icon: Images, perm: 'homepage:read' },
   { href: '/admin/homepage', label: 'Homepage CMS', shortLabel: 'Homepage', icon: LayoutTemplate, perm: 'homepage:read' },
   { href: '/admin/reports', label: 'Reports & Export', shortLabel: 'Reports', icon: BarChart3, perm: 'reports:read' },
+  { href: '/admin/audit-logs', label: 'Audit Logs', shortLabel: 'Logs', icon: Shield, perm: 'audit_logs:read' },
   { href: '/admin/settings', label: 'Settings & Roles', shortLabel: 'Settings', icon: Settings, perm: 'dashboard:read' },
 ];
 
@@ -70,6 +73,7 @@ const MOBILE_NAV_GROUPS: Array<{ title: string; hrefs: string[] }> = [
       '/admin/gallery',
       '/admin/homepage',
       '/admin/reports',
+      '/admin/audit-logs',
       '/admin/settings',
     ],
   },
@@ -115,7 +119,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [isLoginPage, router]);
 
   useEffect(() => {
-    if (!isLoginPage && authLoaded && !user && !isSigningOutRef.current) {
+    if (!isLoginPage && authLoaded && (!user || !hasUsableSession()) && !isSigningOutRef.current) {
       const target =
         pathname && pathname !== '/admin'
           ? `/admin/login?redirect=${encodeURIComponent(pathname)}`
@@ -138,7 +142,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  if (!user) {
+  if (!user || !hasUsableSession()) {
     return (
       <StoryArtLoader
         fullScreen
