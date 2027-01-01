@@ -111,6 +111,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       className={`${cormorantGaramond.variable} ${manrope.variable}`}
     >
       <head>
+        <link rel="shortcut icon" href="/favicon.ico" />
+        <link rel="icon" href="/favicon.ico" sizes="48x48" />
+        <link rel="icon" href="/favicon-48.png" type="image/png" sizes="48x48" />
+        <link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96" />
+        <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" type="image/png" />
+        <link rel="manifest" href="/manifest.webmanifest" />
         {apiOrigin && apiOrigin.startsWith('https://') && (
           <link rel="preconnect" href={apiOrigin} crossOrigin="anonymous" />
         )}

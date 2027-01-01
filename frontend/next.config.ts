@@ -4,6 +4,8 @@ import path from 'path';
 const nextConfig: NextConfig = {
   compress: true,
   poweredByHeader: false,
+  htmlLimitedBots:
+    /Google|Googlebot|Googlebot-Image|Google Favicon|Google-InspectionTool|[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight/i,
   serverExternalPackages: ['nodemailer'],
   distDir:
     process.env.NODE_ENV === 'development'
