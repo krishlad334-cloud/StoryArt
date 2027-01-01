@@ -171,7 +171,7 @@ export default function AdminInventoryPage() {
                 <p className="font-semibold text-brown">{row.soldStock}</p>
               </div>
             </div>
-            <Button size="sm" variant="outline" className="w-full" onClick={() => setAdjusting(row)}>
+            <Button size="sm" variant="outline" className="w-fit" onClick={() => setAdjusting(row)}>
               Adjust Stock
             </Button>
           </div>

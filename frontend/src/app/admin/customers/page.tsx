@@ -232,11 +232,10 @@ function AdminCustomersContent() {
                     {c.accountStatus}
                   </Badge>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
                     variant="outline"
-                    className="flex-1"
                     onClick={() => void inspectCustomer(c._id)}
                   >
                     Inspect History

@@ -299,19 +299,19 @@ export default function AdminReportsPage() {
         </div>
 
         <div className="flex flex-col gap-3 border-t border-border/70 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap items-center gap-2">
             <Input
               type="email"
               value={recipientEmail}
               onChange={(e) => setRecipientEmail(e.target.value)}
               placeholder="Recipient email"
               aria-label="Report email recipient"
-              className="w-full sm:w-60"
+              className="min-w-0 flex-1 sm:w-60 sm:flex-initial"
             />
             <Button
               size="sm"
               variant="secondary"
-              className="w-full sm:w-auto"
+              className="shrink-0"
               disabled={downloading !== null}
               onClick={() => void handleEmailReport()}
             >
@@ -320,11 +320,11 @@ export default function AdminReportsPage() {
             </Button>
           </div>
 
-          <div className="flex w-full gap-2 sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 sm:w-auto">
             <Button
               size="sm"
               variant="outline"
-              className="flex-1 whitespace-nowrap sm:flex-initial"
+              className="whitespace-nowrap"
               disabled={downloading !== null}
               onClick={() => void handleExport('csv')}
             >
@@ -333,7 +333,7 @@ export default function AdminReportsPage() {
             </Button>
             <Button
               size="sm"
-              className="flex-1 whitespace-nowrap sm:flex-initial"
+              className="whitespace-nowrap"
               disabled={downloading !== null}
               onClick={() => void handleExport('xlsx')}
             >

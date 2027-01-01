@@ -193,7 +193,11 @@ export default function AdminCategoriesPage() {
             />
           </div>
           <div className="sm:col-span-2">
-            <Button type="submit" className="w-full whitespace-nowrap px-4">
+            <Button
+              type="submit"
+              size="sm"
+              className="w-auto whitespace-nowrap px-4 sm:h-11 sm:w-full"
+            >
               {editingId ? (
                 <>
                   <Save className="h-3.5 w-3.5 shrink-0" /> Save

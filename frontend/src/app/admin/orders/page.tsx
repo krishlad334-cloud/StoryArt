@@ -326,16 +326,15 @@ export default function AdminOrdersPage() {
                   onChange={(e) => setStatusNote(e.target.value)}
                   placeholder="Optional tracking note"
                 />
-                <Button size="sm" onClick={handleUpdateStatus} className="w-full">
+                <Button size="sm" onClick={handleUpdateStatus} className="w-fit">
                   Save Status
                 </Button>
               </div>
 
-              <div className="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:flex-wrap">
+              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
                 <Button
                   size="sm"
                   variant="secondary"
-                  className="w-full sm:w-auto"
                   onClick={() => triggerPrint('invoice')}
                 >
                   <Printer className="h-3.5 w-3.5" /> Print Bill / Invoice
@@ -344,7 +343,6 @@ export default function AdminOrdersPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="w-full sm:w-auto"
                     onClick={() => triggerPrint('label')}
                   >
                     <Tag className="h-3.5 w-3.5" /> Print 4×6 Label
@@ -353,7 +351,6 @@ export default function AdminOrdersPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="w-full sm:w-auto"
                   onClick={() => {
                     downloadOrderInvoicePdf(selected._id, selected.orderNumber, true).catch(
                       (err) =>
@@ -371,7 +368,6 @@ export default function AdminOrdersPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="w-full sm:w-auto"
                     onClick={() => void handleCreateShipment(selected._id)}
                   >
                     <Truck className="h-3.5 w-3.5" /> Generate Shipment
@@ -381,7 +377,6 @@ export default function AdminOrdersPage() {
                   <Button
                     size="sm"
                     variant="danger"
-                    className="w-full sm:w-auto"
                     onClick={() => void handleRefund(selected._id)}
                   >
                     <RefreshCcw className="h-3.5 w-3.5" /> Issue Refund

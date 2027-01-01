@@ -150,11 +150,10 @@ export default function AdminReviewsPage() {
               By {r.user?.name || 'Patron'} ({r.user?.email || '—'}) · Reports: {r.reportedCount}
             </p>
           </div>
-          <div className="flex w-full gap-2 sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 sm:w-auto">
             <Button
               size="sm"
               variant="outline"
-              className="flex-1 sm:flex-initial"
               onClick={() => void moderate(r._id, 'approved')}
             >
               Approve
@@ -162,7 +161,6 @@ export default function AdminReviewsPage() {
             <Button
               size="sm"
               variant="danger"
-              className="flex-1 sm:flex-initial"
               onClick={() => void moderate(r._id, 'hidden')}
             >
               Hide

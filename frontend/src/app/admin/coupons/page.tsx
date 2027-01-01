@@ -177,8 +177,12 @@ export default function AdminCouponsPage() {
           />
         </div>
         <div className="sm:col-span-2 lg:col-span-2">
-          <Button type="submit" className="w-full whitespace-nowrap px-4">
-            <Plus className="h-4 w-4 shrink-0" strokeWidth={2.25} /> Create
+          <Button
+            type="submit"
+            size="sm"
+            className="w-auto whitespace-nowrap px-4 sm:h-11 sm:w-full"
+          >
+            <Plus className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" strokeWidth={2.25} /> Create
           </Button>
         </div>
       </form>

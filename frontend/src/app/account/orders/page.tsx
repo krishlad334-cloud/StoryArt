@@ -75,14 +75,14 @@ export default function AccountOrdersPage() {
                   <span className="text-base font-semibold tabular-nums text-brown">
                     {formatINR(order.pricing.grandTotal)}
                   </span>
-                  <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Link href={`/orders/${order._id}/track`}>
-                      <Button variant="outline" size="sm" className="w-full sm:w-auto">
+                      <Button variant="outline" size="sm">
                         Track
                       </Button>
                     </Link>
                     <Link href={`/account/orders/${order._id}`}>
-                      <Button size="sm" className="w-full sm:w-auto">
+                      <Button size="sm">
                         Details
                       </Button>
                     </Link>

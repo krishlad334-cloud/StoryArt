@@ -203,7 +203,8 @@ export default function AdminAuctionsPage() {
           Link each auction to a published canvas product, then set its opening bid and schedule.
         </p>
         <Button
-          className="w-full sm:w-auto"
+          size="sm"
+          className="w-fit sm:h-10 sm:px-4 sm:text-xs"
           onClick={() => {
             if (showCreate) {
               setShowCreate(false);
@@ -213,7 +214,7 @@ export default function AdminAuctionsPage() {
             }
           }}
         >
-          <Plus className="h-4 w-4" /> Create Canvas Auction
+          <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Create Canvas Auction
         </Button>
       </div>
 
@@ -392,18 +393,20 @@ export default function AdminAuctionsPage() {
             </label>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <Button
               type="submit"
-              className="w-full sm:w-auto"
+              size="sm"
+              className="sm:h-10 sm:px-5 sm:text-xs"
               disabled={!selectedProduct || !selectedProductImage}
             >
               Create Auction
             </Button>
             <Button
               type="button"
+              size="sm"
               variant="outline"
-              className="w-full sm:w-auto"
+              className="sm:h-10 sm:px-5 sm:text-xs"
               onClick={() => setShowCreate(false)}
             >
               Cancel
@@ -467,22 +470,22 @@ export default function AdminAuctionsPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {a.status === 'draft' && (
-                  <Button size="sm" variant="outline" className="flex-1" onClick={() => void handlePublish(a._id)}>
+                  <Button size="sm" variant="outline" onClick={() => void handlePublish(a._id)}>
                     <CheckCircle className="h-3.5 w-3.5" /> Publish
                   </Button>
                 )}
-                <Button size="sm" variant="outline" className="flex-1" onClick={() => void loadParticipants(a)}>
+                <Button size="sm" variant="outline" onClick={() => void loadParticipants(a)}>
                   <Users className="h-3.5 w-3.5" /> Bids ({a.totalBidsCount})
                 </Button>
                 {['awaiting_payment', 'ended_unsold', 'completed', 'cancelled'].includes(a.status) && (
-                  <Button size="sm" variant="secondary" className="flex-1" onClick={() => handleRelist(a)}>
+                  <Button size="sm" variant="secondary" onClick={() => handleRelist(a)}>
                     <RotateCcw className="h-3.5 w-3.5" /> Relist (7D)
                   </Button>
                 )}
                 {['live', 'scheduled', 'draft'].includes(a.status) && (
-                  <Button size="sm" variant="danger" className="flex-1" onClick={() => void handleCancel(a._id)}>
+                  <Button size="sm" variant="danger" onClick={() => void handleCancel(a._id)}>
                     <XCircle className="h-3.5 w-3.5" /> Cancel
                   </Button>
                 )}

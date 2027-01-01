@@ -24,17 +24,17 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     };
 
     const sizes: Record<NonNullable<ButtonProps['size']>, string> = {
-      sm: 'h-9 px-3.5 text-xs tracking-wider uppercase',
-      md: 'h-11 px-6 text-xs sm:text-sm font-medium tracking-wider uppercase',
-      lg: 'h-12 px-8 text-sm font-medium tracking-wider uppercase',
-      icon: 'h-10 w-10 p-0',
+      sm: 'h-8 px-3 text-[11px] font-medium tracking-wider uppercase sm:h-9 sm:px-3.5 sm:text-xs',
+      md: 'h-9 px-4 text-xs font-medium tracking-wider uppercase sm:h-11 sm:px-6 sm:text-sm',
+      lg: 'h-10 px-5 text-xs font-medium tracking-wider uppercase sm:h-12 sm:px-8 sm:text-sm',
+      icon: 'h-9 w-9 p-0 sm:h-10 sm:w-10',
     };
 
     return (
       <button
         ref={ref}
         className={cn(
-          'inline-flex items-center justify-center gap-2 rounded-[3px] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0',
+          'inline-flex items-center justify-center gap-1.5 rounded-[3px] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta disabled:pointer-events-none disabled:opacity-50 sm:gap-2 [&_svg]:shrink-0',
           variants[variant],
           sizes[size],
           className

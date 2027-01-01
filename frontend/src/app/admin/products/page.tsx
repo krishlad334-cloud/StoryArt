@@ -601,25 +601,31 @@ export default function AdminProductsPage() {
             ))}
           </div>
         </div>
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+        <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:gap-2">
           <Button
+            size="sm"
             variant="outline"
             onClick={() => setExportModalOpen(true)}
             title="Export product catalog as 4-per-page PDF or Word"
-            className="w-full sm:w-auto"
+            className="h-8 gap-1 px-2 text-[11px] sm:h-10 sm:gap-2 sm:px-4 sm:text-xs"
           >
-            <Download className="h-4 w-4" /> Export
+            <Download className="h-3.5 w-3.5" /> Export
           </Button>
           <Button
+            size="sm"
             variant="outline"
             onClick={() => setBulkModalOpen(true)}
             title="Bulk import images or multi-photo PDF catalogs"
-            className="w-full sm:w-auto"
+            className="h-8 gap-1 px-2 text-[11px] sm:h-10 sm:gap-2 sm:px-4 sm:text-xs"
           >
-            <Upload className="h-4 w-4" /> Bulk Import
+            <Upload className="h-3.5 w-3.5" /> Bulk Import
           </Button>
-          <Button onClick={openCreate} className="w-full sm:w-auto">
-            <Plus className="h-4 w-4" /> Add Product
+          <Button
+            size="sm"
+            onClick={openCreate}
+            className="h-8 gap-1 px-2.5 text-[11px] sm:h-10 sm:gap-2 sm:px-4 sm:text-xs"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add Product
           </Button>
         </div>
       </div>
@@ -996,18 +1002,18 @@ export default function AdminProductsPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="flex items-center gap-2">
                   <Input
                     value={newImageUrl}
                     onChange={(e) => setNewImageUrl(e.target.value)}
                     placeholder="Paste image URL (https://... or /uploads/...)"
-                    className="flex-1 bg-white"
+                    className="min-w-0 flex-1 bg-white"
                   />
                   <Button
                     type="button"
                     size="sm"
                     variant="secondary"
-                    className="w-full sm:w-auto"
+                    className="shrink-0"
                     onClick={() => handleAddImageUrl()}
                   >
                     Add URL
@@ -1246,16 +1252,22 @@ export default function AdminProductsPage() {
                 </label>
               </div>
 
-              <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end sm:gap-3">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4 sm:gap-3">
                 <Button
                   type="button"
+                  size="sm"
                   variant="outline"
-                  className="w-full sm:w-auto"
+                  className="sm:h-10 sm:px-5 sm:text-xs"
                   onClick={() => setModalOpen(false)}
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={saving} className="w-full sm:w-auto">
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={saving}
+                  className="sm:h-10 sm:px-5 sm:text-xs"
+                >
                   {saving ? 'Saving...' : 'Save Product'}
                 </Button>
               </div>

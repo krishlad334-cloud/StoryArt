@@ -199,12 +199,12 @@ export default function AdminHomepagePage() {
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
           <Link href="/admin/gallery">
-            <Button size="sm" variant="secondary" className="w-full sm:w-auto">
+            <Button size="sm" variant="secondary">
               <Images className="h-3.5 w-3.5" /> 3D Luxury Gallery Walls
             </Button>
           </Link>
           <Link href="/" target="_blank">
-            <Button size="sm" variant="outline" className="w-full sm:w-auto">
+            <Button size="sm" variant="outline">
               <ExternalLink className="h-3.5 w-3.5" /> Preview Storefront
             </Button>
           </Link>
@@ -249,7 +249,12 @@ export default function AdminHomepagePage() {
             onChange={(e) => setNewSection((p) => ({ ...p, subtitle: e.target.value }))}
           />
         </div>
-        <Button type="submit" size="sm" disabled={creating}>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={creating}
+          className="w-fit justify-self-start sm:h-11 sm:w-full"
+        >
           <Plus className="h-3.5 w-3.5" /> {creating ? 'Adding...' : 'Add Section'}
         </Button>
       </form>
@@ -308,7 +313,6 @@ export default function AdminHomepagePage() {
                 )}
                 <Button
                   size="sm"
-                  className="w-full sm:w-auto"
                   disabled={savingId === sec._id}
                   onClick={() => void handleSave(sec)}
                 >

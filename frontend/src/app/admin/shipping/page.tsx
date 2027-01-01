@@ -102,15 +102,14 @@ export default function AdminShippingPage() {
               { value: 'delivered', label: 'Delivered' },
             ]}
           />
-          <div className="flex gap-2 sm:justify-end">
-            <Button type="submit" size="sm" className="flex-1 sm:flex-initial">
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            <Button type="submit" size="sm">
               Update
             </Button>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="flex-1 sm:flex-initial"
               onClick={() => setEditing(null)}
             >
               Cancel
@@ -136,7 +135,7 @@ export default function AdminShippingPage() {
             <Button
               size="sm"
               variant="outline"
-              className="w-full"
+              className="w-fit"
               onClick={() => {
                 setEditing(s);
                 setCourier(s.courierName);

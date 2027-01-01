@@ -1160,21 +1160,23 @@ export function BulkImportModal({
                 : `${selectedItems.length} product(s) ready to import`
               : `Max ${MAX_BULK_ITEMS} photos per batch`}
           </span>
-          <div className="flex w-full gap-2.5 sm:w-auto">
+          <div className="flex flex-wrap items-center justify-end gap-2 sm:w-auto">
             <Button
               type="button"
+              size="sm"
               variant="outline"
               onClick={() => void handleCancelModal()}
-              className="flex-1 sm:flex-none"
+              className="sm:h-10 sm:px-5 sm:text-xs"
             >
               Cancel
             </Button>
             {stagedItems.length > 0 && (
               <Button
                 type="button"
+                size="sm"
                 disabled={saving || extracting || selectedItems.length === 0}
                 onClick={() => void handleBulkSave()}
-                className="flex-1 sm:flex-none"
+                className="sm:h-10 sm:px-5 sm:text-xs"
               >
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                 {saving
