@@ -75,6 +75,7 @@ function RegisterFlow() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [wakingServer, setWakingServer] = useState(false);
   const [error, setError] = useState('');
 
   const digitRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -129,7 +130,9 @@ function RegisterFlow() {
   const handleStep1Check = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setWakingServer(false);
     setError('');
+    const wakeTimer = window.setTimeout(() => setWakingServer(true), 2500);
     try {
       const res = await apiFetch<{
         available: boolean;
@@ -152,7 +155,9 @@ function RegisterFlow() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to validate registration details');
     } finally {
+      window.clearTimeout(wakeTimer);
       setLoading(false);
+      setWakingServer(false);
     }
   };
 
@@ -175,7 +180,9 @@ function RegisterFlow() {
     }
     sendingOtpRef.current = true;
     setLoading(true);
+    setWakingServer(false);
     setError('');
+    const wakeTimer = window.setTimeout(() => setWakingServer(true), 2500);
     try {
       const res = await apiFetch<{
         verificationId: string;
@@ -222,8 +229,10 @@ function RegisterFlow() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send verification OTP');
     } finally {
+      window.clearTimeout(wakeTimer);
       sendingOtpRef.current = false;
       setLoading(false);
+      setWakingServer(false);
     }
   };
 
@@ -495,6 +504,11 @@ function RegisterFlow() {
               {loading ? 'Checking Details...' : 'Continue to Verification'}
               {!loading && <ArrowRight className="h-4 w-4" />}
             </Button>
+            {wakingServer && loading && (
+              <p className="text-center text-[11px] text-brown-muted">
+                Connecting to studio server — first request after idle may take a few seconds…
+              </p>
+            )}
           </form>
         )}
 
@@ -600,6 +614,11 @@ function RegisterFlow() {
                 {!loading && <ArrowRight className="h-4 w-4" />}
               </Button>
             </div>
+            {wakingServer && loading && (
+              <p className="text-center text-[11px] text-brown-muted">
+                Connecting to studio server — first request after idle may take a few seconds…
+              </p>
+            )}
           </div>
         )}
 

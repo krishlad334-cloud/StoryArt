@@ -133,10 +133,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         cancelIdleCallback?: (id: number) => void;
       };
       if (w.requestIdleCallback) {
-        const idleId = w.requestIdleCallback(() => warmBackendOnce(), { timeout: 2500 });
+        const idleId = w.requestIdleCallback(() => warmBackendOnce(), { timeout: 800 });
         return () => w.cancelIdleCallback?.(idleId);
       }
-      const timerId = window.setTimeout(() => warmBackendOnce(), 1800);
+      const timerId = window.setTimeout(() => warmBackendOnce(), 300);
       return () => window.clearTimeout(timerId);
     }
     return undefined;

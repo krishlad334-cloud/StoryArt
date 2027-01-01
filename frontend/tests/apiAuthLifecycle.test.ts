@@ -151,4 +151,47 @@ describe('Frontend auth token & 401 session lifecycle', () => {
     expect(hasUsableSession()).toBe(false);
     unsub();
   });
+
+  it('retries transient network errors and 502/503 wake-up responses on safe auth endpoints', async () => {
+    installMinimalBrowserMocks();
+    let calls = 0;
+    globalThis.fetch = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) {
+        throw new TypeError('Failed to fetch');
+      }
+      if (calls === 2) {
+        return new Response('Bad Gateway', { status: 502 });
+      }
+      return new Response(
+        JSON.stringify({ success: true, data: { verificationId: 'v1' } }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }) as unknown as typeof fetch;
+
+    const res = await apiFetch<{ verificationId: string }>('/auth/register/send-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'patron@example.com' }),
+      retryDelaysMs: [1, 1],
+    });
+    expect(res.data.verificationId).toBe('v1');
+    expect(calls).toBe(3);
+  });
+
+  it('aborts immediately without sleeping through wake-up retries when AbortSignal triggers', async () => {
+    installMinimalBrowserMocks();
+    const controller = new AbortController();
+    controller.abort();
+
+    globalThis.fetch = vi.fn(async () => {
+      throw new DOMException('The operation was aborted.', 'AbortError');
+    }) as unknown as typeof fetch;
+
+    await expect(
+      apiFetch('/homepage', {
+        signal: controller.signal,
+        retryDelaysMs: [5000, 5000],
+      })
+    ).rejects.toMatchObject({ code: 'REQUEST_TIMEOUT', status: 0 });
+  });
 });

@@ -20,15 +20,20 @@ export const SOCKET_BASE_URL = getSocketBaseUrl();
 
 let warmStartedAt = 0;
 
-/** Sends at most one background health ping per 60s to wake Render/Atlas without crowding login requests. */
+/** Sends at most one background health ping per 60s (retrying once on cold wake-up) to warm Render/Atlas. */
 export function warmBackendOnce(): void {
   if (typeof window === 'undefined') return;
   const now = Date.now();
   if (now - warmStartedAt < 60_000) return;
   warmStartedAt = now;
-  void fetch(`${getApiBaseUrl()}/health`, { method: 'GET', keepalive: true }).catch(
-    () => undefined
-  );
+  const healthUrl = `${getApiBaseUrl()}/health`;
+  void fetch(healthUrl, { method: 'GET', keepalive: true }).catch(() => {
+    window.setTimeout(() => {
+      void fetch(healthUrl, { method: 'GET', keepalive: true }).catch(() => {
+        warmStartedAt = 0;
+      });
+    }, 1800);
+  });
 }
 
 const TOKEN_STORAGE_KEY = 'story_art_access_token';
@@ -304,13 +309,24 @@ let refreshPromise: Promise<boolean> | null = null;
 export async function tryRefreshSession(): Promise<boolean> {
   if (!refreshPromise) {
     const storedRefresh = getStoredRefreshToken();
-    refreshPromise = fetch(`${getApiBaseUrl()}/auth/refresh`, {
-      method: 'POST',
-      headers: storedRefresh ? { 'Content-Type': 'application/json' } : undefined,
-      body: storedRefresh ? JSON.stringify({ refreshToken: storedRefresh }) : undefined,
-      credentials: 'include',
-    })
+    const requestRefresh = () =>
+      fetch(`${getApiBaseUrl()}/auth/refresh`, {
+        method: 'POST',
+        headers: storedRefresh ? { 'Content-Type': 'application/json' } : undefined,
+        body: storedRefresh ? JSON.stringify({ refreshToken: storedRefresh }) : undefined,
+        credentials: 'include',
+      });
+
+    refreshPromise = requestRefresh()
+      .catch(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        return requestRefresh();
+      })
       .then(async (res) => {
+        if (TRANSIENT_GATEWAY_STATUSES.has(res.status)) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          res = await requestRefresh();
+        }
         if (!res.ok) {
           if (res.status === 401 || res.status === 403) {
             clearStoredAccessToken();
@@ -346,6 +362,37 @@ export interface RequestOptions extends RequestInit {
   skipAuthRefresh?: boolean;
   skipNetworkRetry?: boolean;
   skipClientCache?: boolean;
+  retryDelaysMs?: number[];
+}
+
+const WAKEUP_RETRY_DELAYS_MS = [1500, 3000, 5000];
+const TRANSIENT_GATEWAY_STATUSES = new Set([502, 503, 504]);
+const RETRYABLE_SAFE_POST_PATHS = [
+  '/auth/login',
+  '/auth/session',
+  '/auth/refresh',
+  '/auth/register/check',
+  '/auth/register/send-otp',
+  '/auth/register/verify-otp',
+  '/auth/forgot-password',
+  '/cart/merge',
+];
+
+function waitWithAbort(ms: number, signal?: AbortSignal | null): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('The operation was aborted.', 'AbortError'));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 const CLIENT_PUBLIC_GET_TTL_MS = 15_000;
@@ -434,30 +481,53 @@ export async function apiFetch<T>(
     return headers;
   };
 
-  const executeFetch = async (): Promise<Response> => {
+  const canRetryNetwork =
+    !options.skipNetworkRetry &&
+    (isIdempotent || RETRYABLE_SAFE_POST_PATHS.some((p) => path.includes(p)));
+  const retryDelays = options.retryDelaysMs ?? WAKEUP_RETRY_DELAYS_MS;
+
+  const executeFetch = async (attemptIndex = 0): Promise<Response> => {
     try {
-      return await fetch(url, {
+      const response = await fetch(url, {
         ...options,
         cache: options.cache ?? 'no-store',
         headers: buildHeaders(),
         credentials: 'include',
       });
+      if (
+        canRetryNetwork &&
+        TRANSIENT_GATEWAY_STATUSES.has(response.status) &&
+        attemptIndex < retryDelays.length &&
+        !options.signal?.aborted
+      ) {
+        await waitWithAbort(retryDelays[attemptIndex], options.signal);
+        return executeFetch(attemptIndex + 1);
+      }
+      return response;
     } catch (err) {
       const isAbort =
-        typeof DOMException !== 'undefined' &&
-        err instanceof DOMException &&
-        err.name === 'AbortError';
-      if (isIdempotent && !options.skipNetworkRetry && !isAbort) {
-        await new Promise((resolve) => setTimeout(resolve, 1200));
+        (typeof DOMException !== 'undefined' &&
+          err instanceof DOMException &&
+          err.name === 'AbortError') ||
+        Boolean(options.signal?.aborted);
+      if (canRetryNetwork && !isAbort && attemptIndex < retryDelays.length) {
         try {
-          return await fetch(url, {
-            ...options,
-            cache: options.cache ?? 'no-store',
-            headers: buildHeaders(),
-            credentials: 'include',
-          });
-        } catch {
-          // Fall through to structured error
+          await waitWithAbort(retryDelays[attemptIndex], options.signal);
+          return executeFetch(attemptIndex + 1);
+        } catch (waitErr) {
+          if (
+            (typeof DOMException !== 'undefined' &&
+              waitErr instanceof DOMException &&
+              waitErr.name === 'AbortError') ||
+            Boolean(options.signal?.aborted)
+          ) {
+            throw new ApiClientError(
+              'Unable to connect to the STORY ART server. Please check your internet connection or wait a moment while the server wakes up and try again.',
+              0,
+              'REQUEST_TIMEOUT',
+              waitErr instanceof Error ? waitErr.message : undefined
+            );
+          }
         }
       }
       throw new ApiClientError(
