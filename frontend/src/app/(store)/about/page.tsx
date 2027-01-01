@@ -1,8 +1,24 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { BRAND_INFO } from '@/lib/siteConfig';
+
+export const metadata: Metadata = {
+  title: 'About Story Art Studio',
+  description:
+    'Learn about Story Art Studio in Dindoli, Surat — unframed gallery-wrapped canvas artwork and printed architectural roller blinds built for modern interiors.',
+  alternates: {
+    canonical: '/about',
+  },
+  openGraph: {
+    title: `About Story Art Studio | ${BRAND_INFO.studioName}`,
+    description:
+      'Story Art Studio creates unframed gallery-wrapped canvas art and custom-printed roller blinds.',
+    url: '/about',
+  },
+};
 
 export default function AboutPage() {
   return (

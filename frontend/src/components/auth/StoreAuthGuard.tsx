@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { StoryArtLoader } from '@/components/ui/StoryArtLoader';
+import { hasUsableSession } from '@/lib/api';
 import { useStoryArtStore } from '@/store/useStore';
 
 const PUBLIC_STORE_EXACT = new Set([
@@ -41,13 +42,13 @@ export function StoreAuthGuard({ children }: { children: React.ReactNode }) {
   }, [isPublicStorefront, router]);
 
   useEffect(() => {
-    if (isPublicStorefront || !authLoaded || user) return;
+    if (isPublicStorefront || !authLoaded || (user && hasUsableSession())) return;
     const search = typeof window !== 'undefined' ? window.location.search || '' : '';
     const target = `${pathname}${search}`;
     router.replace(`/login?redirect=${encodeURIComponent(target)}`);
   }, [isPublicStorefront, authLoaded, user, pathname, router]);
 
-  if (!isPublicStorefront && (!authLoaded || !user)) {
+  if (!isPublicStorefront && (!authLoaded || !user || !hasUsableSession())) {
     return <StoryArtLoader fullScreen />;
   }
 

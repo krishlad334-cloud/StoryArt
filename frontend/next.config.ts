@@ -30,6 +30,15 @@ const nextConfig: NextConfig = {
       { protocol: 'http', hostname: '127.0.0.1' },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: '/customize',
+        destination: '/shop',
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {
@@ -42,8 +51,30 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: '/:icon(favicon\\.ico|favicon-\\d+\\.png|apple-touch-icon\\.png|icon\\.png|apple-icon\\.png)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=86400, stale-while-revalidate=604800',
+          },
+        ],
+      },
+      {
+        source: '/:privatePath(admin|account|cart|checkout|login|register|forgot-password|reset-password|track-order)/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        source: '/:privateRoot(admin|account|cart|checkout|login|register|forgot-password|reset-password|track-order)',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        source: '/orders/:id/track',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
         source: '/:path*',
         headers: [
+          { key: 'X-DNS-Prefetch-Control', value: 'on' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },

@@ -19,6 +19,8 @@ const PUBLIC_STORE_EXACT = new Set([
 ]);
 const PUBLIC_STORE_PREFIXES = ['/policies', '/product', '/auction'];
 const PUBLIC_ASSET_PREFIXES = ['/_next', '/api', '/images', '/uploads'];
+const PROTECTED_USER_EXACT = new Set(['/cart', '/checkout', '/account']);
+const PROTECTED_USER_PREFIXES = ['/account', '/orders'];
 const PUBLIC_EXACT_PATHS = new Set([
   '/favicon.ico',
   '/favicon-48.png',
@@ -120,6 +122,12 @@ export function middleware(request: NextRequest) {
     const response = NextResponse.next();
     response.headers.set('Cache-Control', 'private, no-store, max-age=0');
     return response;
+  }
+
+  const isProtectedUserRoute =
+    PROTECTED_USER_EXACT.has(pathname) || matchesPrefix(pathname, PROTECTED_USER_PREFIXES);
+  if (!isProtectedUserRoute) {
+    return NextResponse.next();
   }
 
   if (!hasAuthCookie) {

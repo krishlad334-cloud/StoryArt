@@ -4,7 +4,7 @@ import { Types } from 'mongoose';
 import { z } from 'zod';
 import { env, integrationStatus } from '../../config/env';
 import { authenticate } from '../../middlewares/auth';
-import { telemetryRateLimiter } from '../../middlewares/rateLimiter';
+import { inquiryRateLimiter, telemetryRateLimiter } from '../../middlewares/rateLimiter';
 import { validateRequest } from '../../middlewares/validateRequest';
 import { Auction } from '../../models/Auction';
 import { Category } from '../../models/Category';
@@ -239,7 +239,9 @@ router.get(
     const publicSettings = await getOrSetCache('settings:public', 60_000, () =>
       Setting.find({
         group: { $in: ['general', 'shipping', 'tax', 'auction'] },
-      }).lean()
+      })
+        .select('key value group -_id')
+        .lean()
     );
 
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -343,6 +345,7 @@ router.post(
 
 router.post(
   '/newsletter',
+  inquiryRateLimiter,
   validateRequest({ body: newsletterSchema }),
   asyncHandler(async (req, res) => {
     const subscriberEmail = req.body.email.toLowerCase().trim();
@@ -361,34 +364,43 @@ router.post(
       });
     }
 
-    await ContactInquiry.create({
-      name: derivedName,
+    const recentWindowStart = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const recentSameEmailInquiry = await ContactInquiry.exists({
       email: subscriberEmail,
       subject: 'Private Collector List Inquiry',
-      message: `Collector submitted ${subscriberEmail} via the landing page Private Collector List form.`,
-      inquiryType: 'general',
-    }).catch(() => undefined);
+      createdAt: { $gte: recentWindowStart },
+    });
 
-    await Promise.all([
-      notifyAdminsOfVisitorInquiry({
-        visitorEmail: subscriberEmail,
-        visitorName: req.body.name?.trim(),
-        subject: `New Collector Inquiry from ${subscriberEmail}`,
-        title: 'New Landing Page Collector Email Inquiry',
-        detailsHtml: `<p style="margin:0 0 6px;"><strong>Source:</strong> Private Collector List (Landing Page)</p><p style="margin:0;"><strong>Status:</strong> Subscribed &amp; logged in Admin Inquiries</p>`,
-        textSummary: `New landing page collector email inquiry from ${subscriberEmail}. View in ${env.frontendUrl}/admin/customers`,
-      }),
-      sendEmail({
-        to: subscriberEmail,
-        subject: 'Welcome to the STORY ART Private Collector List',
-        html: wrapStoryArtEmail(
-          'Welcome to STORY ART',
-          `<p>Thank you for joining the STORY ART Private Collector List (${escapeHtml(subscriberEmail)}).</p><p>Our gallery team has received your email and will share private auction previews, new canvas editions, and bespoke sizing guidance with you.</p>`,
-          { label: 'Explore Canvas Collection', url: `${env.frontendUrl}/shop` }
-        ),
-        text: 'Thank you for joining the STORY ART Private Collector List. Our team has received your inquiry.',
-      }).catch(() => undefined),
-    ]);
+    if (!recentSameEmailInquiry) {
+      await ContactInquiry.create({
+        name: derivedName,
+        email: subscriberEmail,
+        subject: 'Private Collector List Inquiry',
+        message: `Collector submitted ${subscriberEmail} via the landing page Private Collector List form.`,
+        inquiryType: 'general',
+      }).catch(() => undefined);
+
+      await Promise.all([
+        notifyAdminsOfVisitorInquiry({
+          visitorEmail: subscriberEmail,
+          visitorName: req.body.name?.trim(),
+          subject: `New Collector Inquiry from ${subscriberEmail}`,
+          title: 'New Landing Page Collector Email Inquiry',
+          detailsHtml: `<p style="margin:0 0 6px;"><strong>Source:</strong> Private Collector List (Landing Page)</p><p style="margin:0;"><strong>Status:</strong> Subscribed &amp; logged in Admin Inquiries</p>`,
+          textSummary: `New landing page collector email inquiry from ${subscriberEmail}. View in ${env.frontendUrl}/admin/customers`,
+        }),
+        sendEmail({
+          to: subscriberEmail,
+          subject: 'Welcome to the STORY ART Private Collector List',
+          html: wrapStoryArtEmail(
+            'Welcome to STORY ART',
+            `<p>Thank you for joining the STORY ART Private Collector List (${escapeHtml(subscriberEmail)}).</p><p>Our gallery team has received your email and will share private auction previews, new canvas editions, and bespoke sizing guidance with you.</p>`,
+            { label: 'Explore Canvas Collection', url: `${env.frontendUrl}/shop` }
+          ),
+          text: 'Thank you for joining the STORY ART Private Collector List. Our team has received your inquiry.',
+        }).catch(() => undefined),
+      ]);
+    }
 
     return sendSuccess(
       res,

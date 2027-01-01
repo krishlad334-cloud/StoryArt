@@ -2665,4 +2665,25 @@ describe('STORY ART Backend Full-Stack Integration Tests', () => {
       .send({ livingRoomProductId: null, bays: [] });
     expect(resetRes.status).toBe(200);
   });
+
+  it('Redacts internal DB/admin fields from public settings and deduplicates repeated newsletter inquiries', async () => {
+    const settingsRes = await request(app).get('/api/v1/settings');
+    expect(settingsRes.status).toBe(200);
+    const settingsList = settingsRes.body.data.settings as Array<Record<string, unknown>>;
+    expect(Array.isArray(settingsList)).toBe(true);
+    expect(settingsList.every((s) => !('updatedBy' in s) && !('_id' in s))).toBe(true);
+
+    const uniqueEmail = `dedupe-${Date.now()}@example.com`;
+    const first = await request(app).post('/api/v1/newsletter').send({ email: uniqueEmail });
+    expect(first.status).toBe(201);
+    const second = await request(app).post('/api/v1/newsletter').send({ email: uniqueEmail });
+    expect(second.status).toBe(200);
+
+    const { ContactInquiry } = await import('../src/models/Engagement');
+    const inquiryCount = await ContactInquiry.countDocuments({
+      email: uniqueEmail,
+      subject: 'Private Collector List Inquiry',
+    });
+    expect(inquiryCount).toBe(1);
+  });
 });

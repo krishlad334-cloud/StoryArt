@@ -1,9 +1,25 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import { CollectionsClient } from '@/components/collections/CollectionsClient';
 import { API_BASE_URL } from '@/lib/api';
+import { BRAND_INFO } from '@/lib/siteConfig';
 import { Category } from '@/types';
 
 export const revalidate = 60;
+
+export const metadata: Metadata = {
+  title: 'Canvas Art Collections',
+  description:
+    'Explore Story Art Studio canvas collections across abstract, spiritual, botanical, landscape, and modern wall art categories.',
+  alternates: {
+    canonical: '/collections',
+  },
+  openGraph: {
+    title: `Canvas Art Collections | ${BRAND_INFO.studioName}`,
+    description: 'Browse curated canvas wall art collections for modern homes.',
+    url: '/collections',
+  },
+};
 
 async function getCategories(): Promise<Category[]> {
   try {

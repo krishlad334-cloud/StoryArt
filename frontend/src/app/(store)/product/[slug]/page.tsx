@@ -1,17 +1,19 @@
 import type { Metadata } from 'next';
-import React from 'react';
+import React, { cache } from 'react';
+import { notFound } from 'next/navigation';
 import { ProductDetailClient, ProductReviewRecord } from '@/components/shop/ProductDetailClient';
 import { API_BASE_URL } from '@/lib/api';
 import { BRAND_INFO, getSiteUrl } from '@/lib/siteConfig';
-import { getCanvasArtworkImageUrl, resolveProductPrice } from '@/lib/utils';
+import { getCanvasArtworkImageUrl, isRollerBlindProduct, resolveProductPrice } from '@/lib/utils';
 import { Product } from '@/types';
 
 export const revalidate = 60;
 
-async function fetchProductDetail(slug: string): Promise<{
+const fetchProductDetail = cache(async function fetchProductDetail(slug: string): Promise<{
   product: Product | null;
   reviews: ProductReviewRecord[];
   related: Product[];
+  notFoundOnServer: boolean;
 }> {
   try {
     const [prodRes, relRes] = await Promise.allSettled([
@@ -27,20 +29,25 @@ async function fetchProductDetail(slug: string): Promise<{
 
     let product: Product | null = null;
     let reviews: ProductReviewRecord[] = [];
-    if (prodRes.status === 'fulfilled' && prodRes.value.ok) {
-      const json = (await prodRes.value.json()) as {
-        data?: {
-          product: Product;
-          reviews?: ProductReviewRecord[];
-          digitalMetadata?: Product['digitalAsset'];
+    let notFoundOnServer = false;
+    if (prodRes.status === 'fulfilled') {
+      if (prodRes.value.status === 404) {
+        notFoundOnServer = true;
+      } else if (prodRes.value.ok) {
+        const json = (await prodRes.value.json()) as {
+          data?: {
+            product: Product;
+            reviews?: ProductReviewRecord[];
+            digitalMetadata?: Product['digitalAsset'];
+          };
         };
-      };
-      if (json.data?.product) {
-        product = {
-          ...json.data.product,
-          digitalAsset: json.data.digitalMetadata || json.data.product.digitalAsset,
-        };
-        reviews = json.data.reviews || [];
+        if (json.data?.product) {
+          product = {
+            ...json.data.product,
+            digitalAsset: json.data.digitalMetadata || json.data.product.digitalAsset,
+          };
+          reviews = json.data.reviews || [];
+        }
       }
     }
 
@@ -50,11 +57,11 @@ async function fetchProductDetail(slug: string): Promise<{
       related = json.data || [];
     }
 
-    return { product, reviews, related };
+    return { product, reviews, related, notFoundOnServer };
   } catch {
-    return { product: null, reviews: [], related: [] };
+    return { product: null, reviews: [], related: [], notFoundOnServer: false };
   }
-}
+});
 
 export async function generateMetadata({
   params,
@@ -62,8 +69,12 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const { product } = await fetchProductDetail(slug);
+  const { product, notFoundOnServer } = await fetchProductDetail(slug);
   const siteUrl = getSiteUrl();
+
+  if (!product && notFoundOnServer) {
+    notFound();
+  }
 
   if (!product) {
     return {
@@ -83,10 +94,11 @@ export async function generateMetadata({
     : `${siteUrl}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`;
 
   const title = product.seo?.title || `${product.title} — ₹${sellingPrice.toLocaleString('en-IN')}`;
+  const isBlind = isRollerBlindProduct(product);
   const description =
     product.seo?.description ||
     product.shortDescription ||
-    `${product.title} curated by Story Art Studio. Unframed gallery-wrapped canvas artwork with Pan-India insured delivery.`;
+    `${product.title} — ${isBlind ? 'custom-printed architectural roller blind' : 'unframed gallery-wrapped canvas artwork'} curated by Story Art Studio.`;
 
   return {
     title,
@@ -115,7 +127,11 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const { product, reviews, related } = await fetchProductDetail(slug);
+  const { product, reviews, related, notFoundOnServer } = await fetchProductDetail(slug);
+
+  if (!product && notFoundOnServer) {
+    notFound();
+  }
 
   return (
     <ProductDetailClient

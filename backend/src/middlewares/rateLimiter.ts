@@ -143,6 +143,20 @@ export const telemetryRateLimiter = rateLimit({
   },
 });
 
+export const inquiryRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: env.isTest ? 500 : 12,
+  store: new AdaptiveRedisStore('rl:inquiry'),
+  skip: (req) => req.method === 'OPTIONS',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many inquiry requests from this network. Please wait a few minutes.',
+    code: 'INQUIRY_RATE_LIMITED',
+  },
+});
+
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 const LOGIN_LOCK_WINDOW_MS = 10 * 60 * 1000;
 

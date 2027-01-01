@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -52,6 +53,29 @@ const POLICIES: Record<string, { title: string; updated: string; sections: Array
     ],
   },
 };
+
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return Object.keys(POLICIES).map((slug) => ({ slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const policy = POLICIES[slug];
+  if (!policy) {
+    notFound();
+  }
+  return {
+    title: policy.title,
+    description: policy.sections[0]?.body || `${policy.title} for Story Art Studio.`,
+    alternates: { canonical: `/policies/${slug}` },
+  };
+}
 
 export default async function PolicyPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

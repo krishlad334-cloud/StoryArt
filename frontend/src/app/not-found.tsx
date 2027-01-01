@@ -11,7 +11,7 @@ export default function NotFound() {
         404 · Gallery Room Not Found
       </p>
       <h1 className="mt-2 font-serif text-4xl font-medium text-brown sm:text-5xl">
-        This Frame Has Moved
+        This Artwork Has Moved
       </h1>
       <p className="mt-3 max-w-md text-sm text-brown-muted">
         The artwork or exhibition page you are looking for is unavailable or has moved to another

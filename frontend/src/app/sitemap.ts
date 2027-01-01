@@ -34,16 +34,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   try {
-    const res = await fetch(`${API_BASE_URL}/products?limit=48`, {
-      next: { revalidate: 3600 },
-      signal: AbortSignal.timeout(3500),
-    });
-    if (res.ok) {
+    const seenSlugs = new Set<string>();
+    const maxPages = 10;
+    for (let page = 1; page <= maxPages; page += 1) {
+      const res = await fetch(`${API_BASE_URL}/products?limit=48&page=${page}`, {
+        next: { revalidate: 3600 },
+        signal: AbortSignal.timeout(5500),
+      });
+      if (!res.ok) break;
       const json = (await res.json()) as {
         data?: Array<{ slug?: string; updatedAt?: string }>;
+        meta?: { totalPages?: number };
       };
-      for (const prod of json.data || []) {
-        if (!prod.slug) continue;
+      const items = json.data || [];
+      for (const prod of items) {
+        if (!prod.slug || seenSlugs.has(prod.slug)) continue;
+        seenSlugs.add(prod.slug);
         entries.push({
           url: `${baseUrl}/product/${prod.slug}`,
           lastModified: prod.updatedAt ? new Date(prod.updatedAt) : lastModified,
@@ -51,9 +57,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           priority: 0.8,
         });
       }
+      const totalPages = Number(json.meta?.totalPages || 1);
+      if (page >= totalPages || items.length === 0) break;
+    }
+
+    const aucRes = await fetch(`${API_BASE_URL}/auctions?status=live`, {
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (aucRes.ok) {
+      const aucJson = (await aucRes.json()) as {
+        data?: Array<{ _id?: string; updatedAt?: string }>;
+      };
+      for (const auc of aucJson.data || []) {
+        if (!auc._id) continue;
+        entries.push({
+          url: `${baseUrl}/auction/${auc._id}`,
+          lastModified: auc.updatedAt ? new Date(auc.updatedAt) : lastModified,
+          changeFrequency: 'daily',
+          priority: 0.75,
+        });
+      }
     }
   } catch {
-    // Gracefully fall back to static public URLs if backend is unavailable during offline build
+    // Gracefully fall back to collected URLs if backend is unavailable during offline build
   }
 
   return entries;
