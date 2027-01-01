@@ -199,37 +199,23 @@ function ShopContent() {
       {/* Categories */}
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-brown">Category</h3>
-        <div className="mt-2.5 space-y-1.5 max-h-60 overflow-y-auto pr-1">
-          <button
-            type="button"
-            onClick={() => {
-              setCategory('');
-              setPage(1);
-            }}
-            className={`block w-full rounded-[2px] px-2.5 py-1.5 text-left text-xs transition-colors ${
-              !category ? 'bg-champagne font-semibold text-brown' : 'text-brown-muted hover:bg-ivory'
-            }`}
-          >
-            All Canvas Art
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat._id}
-              type="button"
-              onClick={() => {
-                setCategory(cat.slug);
-                setPage(1);
-              }}
-              className={`block w-full rounded-[2px] px-2.5 py-1.5 text-left text-xs transition-colors ${
-                category === cat.slug
-                  ? 'bg-champagne font-semibold text-brown'
-                  : 'text-brown-muted hover:bg-ivory'
-              }`}
-            >
-              {getCanvasCategoryLabel(cat.slug, cat.name)}
-            </button>
-          ))}
-        </div>
+        <GallerySelect
+          size="sm"
+          value={category}
+          onChange={(val) => {
+            setCategory(val);
+            setPage(1);
+          }}
+          ariaLabel="Filter by category"
+          className="mt-2"
+          options={[
+            { value: '', label: 'All Canvas Art' },
+            ...categories.map((cat) => ({
+              value: cat.slug,
+              label: getCanvasCategoryLabel(cat.slug, cat.name),
+            })),
+          ]}
+        />
       </div>
 
       {/* Price Range */}
